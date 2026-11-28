@@ -39,6 +39,25 @@ async function enter(first){stopTimers();try{var d=first;if(!d){var t=await sb.r
 function after(d){try{window.__COUNTRIES=COUNTRIES;if(window.__social)window.__social.start({sb:sb,server:serverId,me:me.id,flush:flush,country:d.country_id})}catch(e){}try{setTimeout(function(){window.toast&&window.toast("👑 مرحبًا بك في "+BR.ar+"، "+d.name)},1800)}catch(e){}try{GS().st2=GS().st2||{};GS().st2.dia=d.dia}catch(e){}
  var tb=document.querySelector(".top .row div:last-child")||document.querySelector(".top");var b=document.createElement("button");b.id="acbtn";b.textContent="👤";b.setAttribute("style","background:#22365a;color:#fff;border:0;border-radius:6px;font-size:12px;padding:2px 8px");b.onclick=accountView;var st=$("stbtn");if(st&&st.parentNode)st.parentNode.insertBefore(b,st);else if(tb)tb.appendChild(b);
  var nm0=window.head;if(typeof nm0=="function"){window.head=function(){nm0();var n=$("nm");if(n&&window.__cloud){var c=COUNTRIES.filter(function(x){return x[0]==window.__cloud.country})[0];n.textContent="👑 "+(window.MYT?MYT()+" ":"")+window.__cloud.name+(c?" • "+c[1]:"")}}}
+ window.__srvPx={};window.__trades=[];var tradeBusy=false;
+ async function pxRefresh(){try{var r=await sb.rpc("get_stock_prices",{p_server:serverId});if(!r.error&&r.data){var m={};r.data.forEach(function(x){m[x.sym]=Number(x.price)});window.__srvPx=m}}catch(e){}}
+ async function trRefresh(){try{var r=await sb.rpc("my_trades",{p_server:serverId,p_limit:30});if(!r.error&&r.data)window.__trades=r.data}catch(e){}}
+ async function resync(){try{var t=await sb.rpc("load_state",{p_server:serverId});if(t.error||!t.data||!t.data.state)return;var G=GS(),s=t.data.state;G.res.gold=s.res.gold;G.sh=s.sh||{};G.shc=s.shc||{};version=t.data.version}catch(e){}}
+ var TERR={NOT_LISTED:"🏢 الشركة غير مُدرجة — أسّسها وأدرجها أولًا",OWN_COUNTRY_COMPANY:"لا يمكنك شراء شركة دولتك كشركة أجنبية",INSUFFICIENT_FUNDS:"رصيدك لا يكفي",INSUFFICIENT_SHARES:"لا تملك هذا العدد من الأسهم",HOLD_PERIOD:"انتظر دقيقة بعد الشراء قبل بيع نفس السهم",BAD_QTY:"كمية غير صالحة",BANNED:"الحساب محظور"};
+ window.__cloudTrade=async function(side,sym,qty){
+  if(tradeBusy)return{busy:true};if(navigator.onLine===false){window.toast&&window.toast("📴 لا اتصال بالخادم — التداول متوقف");return{offline:true}}
+  tradeBusy=true;var op=(window.crypto&&crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9-]/g,"").slice(0,48);
+  try{
+   if(dirty||Date.now()-lastSave>1000){await flush(true)}if(conflict)return{conflict:true};
+   if(Date.now()<rejUntil&&dirty){window.toast&&window.toast("⚠️ تعذر مزامنة حسابك — حاول لاحقًا");return{unsynced:true}}
+   var r=await sb.rpc("trade_stock",{p_server:serverId,p_op:op,p_sym:sym,p_qty:qty,p_side:side,p_version:version});
+   if(r.error){var m=(r.error.message||"");if(m.indexOf("VERSION_CONFLICT")>=0){conflict=true;modal("⚠️ جلسة أخرى","تم اللعب بهذا الحساب من جهاز آخر. أعد التحميل لمتابعة آخر تقدم.","إعادة التحميل",function(){location.reload()});return{err:"conflict"}}var k=Object.keys(TERR).filter(function(c){return m.indexOf(c)>=0})[0];
+    if(k){window.toast&&window.toast(TERR[k]);if(m.indexOf("VERSION")<0)await resync();return{err:k}}
+    await resync();window.toast&&window.toast("⚠️ تعذر تنفيذ العملية — تحقق من اتصالك");return{err:"net"}}
+   var d=r.data,G=GS();G.res.gold=d.gold;G.sh=G.sh||{};G.shc=G.shc||{};if(d.hold>0){G.sh[sym]=d.hold;G.shc[sym]=d.basis}else{delete G.sh[sym];delete G.shc[sym]}
+   version=d.version;pxRefresh();trRefresh();return d
+  }catch(e){await resync();window.toast&&window.toast("⚠️ تعذر تنفيذ العملية — تحقق من اتصالك");return{err:"net"}}finally{tradeBusy=false}};
+ pxRefresh();trRefresh();setInterval(pxRefresh,20000);
  window.__cloudSave=function(){dirty=true;if(Date.now()-lastSave>15000)flush()};setInterval(function(){if(dirty)flush()},20000);
  document.addEventListener("visibilitychange",function(){if(document.hidden&&dirty)flush()});window.addEventListener("pagehide",function(){if(dirty)flush()});
  window.addEventListener("error",function(e){try{sb.rpc("log_error",{p_msg:e.message,p_ctx:{src:e.filename,line:e.lineno}})}catch(x){}});

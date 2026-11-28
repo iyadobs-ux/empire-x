@@ -52,7 +52,7 @@ begin
 end $$;
 
 -- تداول الأسهم: ذرّي، مقفل، idempotent، بسعر الخادم فقط
-create or replace function public.trade_stock(p_server uuid,p_op text,p_sym text,p_qty int,p_side text) returns jsonb language plpgsql security definer set search_path=public as $$
+create or replace function public.trade_stock(p_server uuid,p_op text,p_sym text,p_qty int,p_side text,p_version int default null) returns jsonb language plpgsql security definer set search_path=public as $$
 declare r public.server_players; me public.profiles; c public.stock_catalog; price numeric; amt numeric; gold numeric; hold numeric; shc numeric; avg numeric; ex public.econ_ledger; res jsonb; st jsonb; lastbuy timestamptz;
 begin
   if auth.uid() is null then raise exception 'AUTH_REQUIRED'; end if;
@@ -64,6 +64,7 @@ begin
   select * into ex from public.econ_ledger where user_id=auth.uid() and op_id=p_op;
   if found then return ex.result||jsonb_build_object('duplicate',true); end if;
   if r.state is null then raise exception 'NO_STATE'; end if;
+  if p_version is not null and r.state_version<>p_version then raise exception 'VERSION_CONFLICT:%',r.state_version; end if;
   select * into c from public.stock_catalog where sym=p_sym; if not found then raise exception 'UNKNOWN_SYMBOL'; end if;
   st:=r.state; gold:=coalesce((st->'res'->>'gold')::numeric,0); hold:=coalesce((st->'sh'->>p_sym)::numeric,0); shc:=coalesce((st->'shc'->>p_sym)::numeric,0);
   price:=public.stock_price(p_server,p_sym);
@@ -89,12 +90,17 @@ begin
     update public.server_players set state=st,state_version=state_version+1 where id=r.id;
     insert into public.stock_state(server_id,sym,net_shares) values(p_server,p_sym,-p_qty) on conflict(server_id,sym) do update set net_shares=public.stock_state.net_shares-p_qty,updated_at=now();
   end if;
-  res:=jsonb_build_object('ok',true,'side',p_side,'sym',p_sym,'qty',p_qty,'price',price,'amount',amt,'gold',(st->'res'->>'gold')::numeric,'version',r.state_version+1);
+  res:=jsonb_build_object('ok',true,'side',p_side,'sym',p_sym,'qty',p_qty,'price',price,'amount',amt,'gold',(st->'res'->>'gold')::numeric,'hold',coalesce((st->'sh'->>p_sym)::numeric,0),'basis',coalesce((st->'shc'->>p_sym)::numeric,0),'version',r.state_version+1);
   insert into public.econ_ledger(user_id,server_id,op_id,kind,detail,result) values(auth.uid(),p_server,p_op,'stock_'||p_side,jsonb_build_object('sym',p_sym,'qty',p_qty,'price',price,'amount',amt,'gold_before',gold,'gold_after',(st->'res'->>'gold')::numeric),res);
   return res;
 end $$;
-revoke execute on function public.trade_stock(uuid,text,text,int,text),public.get_stock_prices(uuid),public.admin_set_stock_perf(uuid,text,numeric) from public, anon;
-grant execute on function public.trade_stock(uuid,text,text,int,text),public.get_stock_prices(uuid),public.admin_set_stock_perf(uuid,text,numeric) to authenticated, service_role;
+revoke execute on function public.trade_stock(uuid,text,text,int,text,int),public.get_stock_prices(uuid),public.admin_set_stock_perf(uuid,text,numeric) from public, anon;
+grant execute on function public.trade_stock(uuid,text,text,int,text,int),public.get_stock_prices(uuid),public.admin_set_stock_perf(uuid,text,numeric) to authenticated, service_role;
+-- سجل عمليات التداول للاعب (قراءة فقط)
+create or replace function public.my_trades(p_server uuid,p_limit int default 50) returns table(created_at timestamptz,kind text,sym text,qty int,price numeric,amount numeric) language sql stable security definer set search_path=public as $$
+  select l.created_at,l.kind,l.detail->>'sym',(l.detail->>'qty')::int,(l.detail->>'price')::numeric,(l.detail->>'amount')::numeric
+  from public.econ_ledger l where l.user_id=auth.uid() and l.server_id=p_server and l.kind like 'stock\_%' order by l.id desc limit least(greatest(p_limit,1),200) $$;
+revoke execute on function public.my_trades(uuid,int) from public, anon; grant execute on function public.my_trades(uuid,int) to authenticated, service_role;
 revoke execute on function public.stock_price(uuid,text) from public, anon, authenticated;
 
 create or replace function public.save_state(p_server uuid,p_state jsonb,p_version int,p_score numeric default 0) returns jsonb language plpgsql security definer set search_path=public as $$

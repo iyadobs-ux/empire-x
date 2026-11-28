@@ -83,6 +83,8 @@ cur=await gs(A);r=await save(A,{...cur.state,comp:{...cur.state.comp,cars:1}},cu
 cur=await gs(A);const sh2={...cur.state.sh};delete sh2.us;r=await save(A,{...cur.state,sh:sh2},cur.v);ok(!r.r[0].s.rejected,'تقليل الأسهم بالحفظ مسموح');
 // ---- تعارض نسخة: العميل القديم لا يكتب فوق صفقة الخادم
 cur=await gs(A);await as(A,`select public.trade_stock('${SV}','op-ver-0001','kr',1,'buy')`);r=await save(A,cur.state,cur.v);ok(r.e&&/VERSION_CONFLICT/.test(r.e),'حفظ بنسخة قديمة بعد صفقة يُرفض (لا محو للصفقة)');
+cur=await gs(A);r=await as(A,`select public.trade_stock('${SV}','op-ver-0002','kr',1,'buy',${cur.v-1})`);ok(r.e&&/VERSION_CONFLICT/.test(r.e),'تداول بنسخة قديمة مرفوض (جهاز قديم)');
+r=await as(A,`select public.trade_stock('${SV}','op-ver-0003','kr',1,'buy',${cur.v}) t`);ok(!r.e&&r.r[0].t.version==cur.v+1,'تداول بنسخة حالية ينجح ويرفع النسخة '+r.e);
 // ---- صلاحيات الدفتر
 r=await as(B,`select count(*)::int c from public.econ_ledger where user_id='${A}'`);ok(r.r[0].c==0,'RLS: لا يرى دفتر غيره');
 r=await as(A,`insert into public.econ_ledger(user_id,server_id,op_id,kind) values('${A}','${SV}','forged-op-1','x')`);ok(r.e,'لا كتابة مباشرة في الدفتر');

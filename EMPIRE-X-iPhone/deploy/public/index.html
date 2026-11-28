@@ -1660,6 +1660,14 @@ if(!S.tutDone)setTimeout(()=>tut(0),700);
 
  try{var bs0=buySh;buySh=function(id,n){if(SEC.some(function(a){return a[0]==id})&&!(S.comp||{})[id])return toast("🏢 الشركة غير مُدرجة — أسّسها وأدرجها أولًا");return bs0(id,n)}}catch(e){}
  try{var sa0=stkAny;stkAny=function(id){return SEC.some(function(a){return a[0]==id})||FRC.some(function(a){return a[0]==id})?sa0(id):0}}catch(e){}
+ // ECON: في وضع السحابة الخادم هو المرجع الوحيد لأسعار وأرصدة الأسهم (trade_stock)؛ لا تنفيذ محلي ولا بديل دون اتصال
+ try{var sa1=stkAny;stkAny=function(id){var x=window.__cloud&&window.__srvPx&&window.__srvPx[id];return x?x:sa1(id)}}catch(e){}
+ try{var bs1=buySh,ss1=sellSh;
+  var tdone=function(side,id,n){return function(d){if(d&&d.ok)toast((side=="buy"?"✅ شراء ":"💰 بيع ")+d.qty+" × "+nf(d.price)+" = "+nf(d.amount)+" 🪙");try{head();view()}catch(e){}}};
+  buySh=function(id,n){if(window.__cloud&&window.__cloudTrade){if(SEC.some(function(a){return a[0]==id})&&!(S.comp||{})[id])return toast("🏢 الشركة غير مُدرجة — أسّسها وأدرجها أولًا");window.__cloudTrade("buy",id,n).then(tdone("buy"));return}return bs1(id,n)};
+  sellSh=function(id,n){if(window.__cloud&&window.__cloudTrade){window.__cloudTrade("sell",id,n).then(tdone("sell"));return}return ss1(id,n)};
+  var vb1=vBourse;vBourse=function(){var h=vb1();if(!window.__cloud||!window.__trades||!window.__trades.length)return h;var rows=window.__trades.slice(0,15).map(function(t){var b=t.kind=="stock_buy";return '<div class="row" style="font-size:12px"><span>'+(b?"🟢 شراء":"🔴 بيع")+" "+t.qty+" × "+t.sym+'</span><span>'+nf(Number(t.price))+" → "+nf(Number(t.amount))+" 🪙</span></div>"}).join("");var hold=Object.keys(S.sh).map(function(k){var q=S.sh[k],c=(S.shc||{})[k]||0,v=q*stkAny(k)*.99,pl=v-c;return '<div class="row" style="font-size:12px"><span>'+k+" ×"+q+'</span><span style="color:'+(pl>=0?"#3ddc84":"#ff6b6b")+'">'+(pl>=0?"▲ +":"▼ ")+nf(pl)+" 🪙</span></div>"}).join("");return h+'<div class="card"><b>📒 سجل العمليات</b>'+(hold?'<br><small>الربح/الخسارة غير المحققة</small>'+hold:"")+'<br><small>آخر العمليات (من الخادم)</small>'+rows+"</div>"}
+ }catch(e){}
  // 004: سجل التعيينات والإقالات + مرشحون جدد بعد كل تغيير
  try{
   cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5)}};
