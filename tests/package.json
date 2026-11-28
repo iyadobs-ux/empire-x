@@ -1,0 +1,21 @@
+{
+  "name": "empire-x-tests",
+  "version": "1.0.0",
+  "description": "EMPIRE X tests: PostgreSQL (PGlite) + JSDOM + real Chrome (playwright)",
+  "scripts": {
+    "test:db": "node db.test.mjs && node social.test.mjs && node sync.test.mjs",
+    "test:e2e": "node e2e.test.mjs",
+    "test:browser": "node browser.test.mjs && node resilience.test.mjs && node sw.test.mjs && node social-e2e.test.mjs && node recovery.test.mjs && node devices.test.mjs",
+    "test": "npm run test:db && npm run test:e2e && npm run test:browser",
+    "test:live": "node live.check.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@supabase/supabase-js": "^2.119.2",
+    "jsdom": "^31.0.1"
+  },
+  "private": true
+}

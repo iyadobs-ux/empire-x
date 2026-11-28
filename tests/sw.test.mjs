@@ -1,0 +1,13 @@
+process.argv[3]='lib';
+const {ok,port,b,srv}=await import('./browser.test.mjs');
+const url=`http://localhost:${port}/`;
+const ctx=await b.newContext({viewport:{width:390,height:844}});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GAME_CONFIG={};'}));const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto(url);await p.waitForTimeout(2500);
+const len=()=>p.evaluate(()=>document.getElementById('main').innerText.length);
+ok(await len()>200,'الزيارة الأولى');
+const reg=await p.evaluate(async()=>{const r=await navigator.serviceWorker.getRegistration();return !!r});ok(reg,'service worker مسجّل');
+await p.reload();await p.waitForTimeout(2500);ok(await len()>200,'الزيارة الثانية مع SW');
+const keys=await p.evaluate(async()=>{const c=await caches.keys();const k=await caches.open(c[0]);return (await k.keys()).map(r=>new URL(r.url).pathname)});ok(keys.includes('/index.html')&&keys.includes('/cloud.js')&&keys.includes('/social.js'),'ملفات الصدفة في الكاش: '+keys.join(','));
+await ctx.setOffline(true);await p.reload();await p.waitForTimeout(2500);ok(await len()>200,'تعمل بلا اتصال من الكاش');
+ok(!errs.length,'بلا أخطاء: '+errs.join('|'));
+console.log('SW: '+globalThis.__sum());await b.close();srv.close();process.exit(globalThis.__fail()?1:0);
