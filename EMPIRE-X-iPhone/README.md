@@ -107,3 +107,19 @@ cd tests && npm i && node db.test.mjs && node e2e.test.mjs
 ## ربط Supabase (مشروع empire-x) والتحديث 0004
 - الإطار: موقع ثابت (HTML) بلا Next.js؛ يقرأ `deploy/public/config.js`. على Vercel يولّده `deploy/write-config.py` من `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (انظر `.env.example`)، وإن لم تُضبط تُستعمل القيم الموجودة في `config.js`. يفشل البناء إن وُضع مفتاح secret/service_role.
 - `supabase/migrations/0004_hardening.sql`: تحديث تدريجي (لا يحذف شيئًا) يجعل الحفظ المرفوض يُسجَّل فعلًا (عدّاد المخالفات + audit_log)، ويحدّ السيرفرات بـ174 لاعبًا، ويقيّد النقاط. نفّذه في SQL Editor إن كانت قاعدتك منفّذًا عليها `empire-x-full.sql` القديم.
+
+## فحص النشر الحقيقي: `/diag.html`
+بعد النشر افتح `https://موقعك/diag.html` من متصفحك. تقرأ الصفحة إعدادات مشروعك الحقيقي وتعرض: نوع المفتاح، تأكيد البريد، تفعيل Google، حماية الدوال، اتصال Realtime، وعند تسجيل دخولك: السيرفرات والمقاعد وسعة 174 والحفظ والدردشة. زر «نسخ التقرير» يعطيك نصًا يمكن إرساله للمراجعة.
+
+## ما يحتاج إعدادًا من لوحة Supabase (لا يمكن من الكود)
+1. **Authentication ← URL Configuration:** Site URL = رابط Vercel، وأضف `https://رابطك/**` إلى Redirect URLs (لروابط تأكيد البريد واستعادة كلمة المرور وGoogle).
+2. **Authentication ← Providers ← Email:** فعّل Confirm email إن أردت تأكيد البريد. الخدمة المدمجة للبريد محدودة الإرسال؛ للإطلاق العام اربط SMTP خاصًا (Resend/SendGrid...).
+3. **Google:** أنشئ OAuth Client في Google Cloud، ضع Client ID/Secret في Providers ← Google، وأضف رابط callback الذي تعرضه Supabase إلى Google. بعدها يظهر زر Google تلقائيًا في اللعبة.
+4. **Realtime:** تأكد أنه مفعّل (Database ← Replication) وأن الجداول الخمسة في publication.
+5. **حدود الخطة المجانية:** 200 اتصال Realtime متزامن؛ 174 لاعبًا يقتربون من الحد، فاحسب الخطة قبل الإطلاق العام.
+
+## 0005_server_capacity.sql
+سعة السيرفر 1..174 (قيد على الجدول ومدخلات الإدارة)، ولا يمكن خفضها دون عدد اللاعبين الحاليين. نفّذه إن كان `0004` منفّذًا سابقًا.
+
+## الاختبارات
+`tests/db.test.mjs` `social.test.mjs` `servers.test.mjs` (حمل 174 لاعبًا) `auth.test.mjs` (تأكيد البريد، Google، الاستعادة، السيرفرات اللحظية، الأجهزة، الإدارة) `browser.test.mjs` `resilience.test.mjs` `sw.test.mjs` `diag.test.mjs` `e2e.test.mjs` `social-e2e.test.mjs`.

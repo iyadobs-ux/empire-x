@@ -1,0 +1,47 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص النشر — {{EN}}</title>
+<style>body{margin:0;background:#0a1424;color:#e8eefb;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:14px}h1{font-size:20px;margin:6px 0}.c{max-width:640px;margin:0 auto}.r{background:#111e34;border:1px solid #22365a;border-radius:10px;padding:10px;margin:7px 0;display:flex;gap:8px}.r b{display:block}.r small{color:#9fb0cf;display:block;margin-top:3px;word-break:break-word}.ok{border-right:4px solid #2ecc71}.wn{border-right:4px solid #f5b73a}.er{border-right:4px solid #e74c3c}.in{border-right:4px solid #3b82f6}button{background:#2f7de1;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;margin:4px 2px}a{color:#f5b73a}</style></head><body><div class="c">
+<h1>🩺 فحص ربط {{EN}} بالنشر و Supabase</h1><small style="color:#9fb0cf">تعمل هذه الصفحة من متصفحك مباشرة على نسختك المنشورة، وتفحص إعدادات المشروع الحقيقي. لا ترسل أي بيانات لجهة ثالثة.</small>
+<div id="o"></div><div id="sm" class="r in"><b>جارٍ الفحص…</b></div><button id="cp">📋 نسخ التقرير</button> <button onclick="location.reload()">🔄 إعادة الفحص</button> <a href="./">← للّعبة</a></div>
+<script src="config.js"></script><script src="vendor/supabase.js"></script>
+<script>
+(async function(){var C=window.GAME_CONFIG||{},R=[],O=document.getElementById("o");
+function add(k,t,d){R.push([k,t,d]);var e=document.createElement("div");e.className="r "+k;e.innerHTML='<span>'+({ok:"✅",wn:"⚠️",er:"❌",in:"ℹ️"})[k]+'</span><div><b></b><small></small></div>';e.querySelector("b").textContent=t;e.querySelector("small").textContent=d||"";O.appendChild(e)}
+var U=String(C.SUPABASE_URL||"").replace(/\/+$/,""),K=String(C.SUPABASE_ANON_KEY||"");
+if(!U||!K){add("er","config.js فارغ","لم تُضبط SUPABASE_URL أو المفتاح. اللعبة ستعمل بالوضع المحلي فقط.");return fin()}
+add("in","المشروع",U);
+if(/^sb_secret_/.test(K))add("er","مفتاح سري في الواجهة!","هذا خطر أمني. استخدم Publishable key فقط.");
+else if(/^sb_publishable_/.test(K))add("ok","نوع المفتاح: Publishable","آمن للواجهة الأمامية");
+else{try{var pl=JSON.parse(atob(K.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));add(pl.role=="anon"?"ok":"er","مفتاح JWT قديم: دور "+pl.role,pl.role=="anon"?"مقبول (anon)":"لا تستخدم هذا المفتاح في الواجهة")}catch(e){add("wn","نوع المفتاح غير معروف","")}}
+add("in","رابط إعادة التوجيه المطلوب إضافته في Supabase ← Authentication ← URL Configuration",location.origin+"/  (Site URL) و "+location.origin+"/** (Redirect URLs)");
+// إعدادات المصادقة
+var st=null;try{var r=await fetch(U+"/auth/v1/settings",{headers:{apikey:K}});if(r.ok)st=await r.json();else add("er","تعذّر قراءة إعدادات المصادقة","HTTP "+r.status+" — تأكد من الرابط والمفتاح")}catch(e){add("er","لا يمكن الوصول إلى Supabase",String(e.message||e))}
+if(st){var em=st.external&&st.external.email;add(em?"ok":"er","تسجيل الدخول بالبريد",em?"مفعّل":"معطّل: فعّله من Authentication ← Providers ← Email");
+ add(st.disable_signup?"er":"ok","إنشاء حسابات جديدة",st.disable_signup?"معطّل (disable_signup): لن يستطيع أحد التسجيل":"مسموح");
+ add(st.mailer_autoconfirm?"wn":"ok","تأكيد البريد الإلكتروني",st.mailer_autoconfirm?"معطّل — الحساب يُفعَّل فورًا بلا رسالة تأكيد. فعّل Confirm email إن أردت التأكيد.":"مفعّل — يصل اللاعب رابط تأكيد قبل الدخول. (تأكد أن خدمة البريد تعمل؛ الخدمة المدمجة محدودة الإرسال)");
+ add(st.external&&st.external.google?"ok":"wn","تسجيل الدخول عبر Google",st.external&&st.external.google?"مفعّل — يظهر زر Google تلقائيًا في اللعبة":"غير مفعّل: يلزم إعداد Client ID/Secret من Google Cloud ثم تفعيله في Authentication ← Providers ← Google")}
+var sb=window.supabase&&window.supabase.createClient(U,K);if(!sb){add("er","مكتبة Supabase لم تُحمَّل","ملف vendor/supabase.js مفقود");return fin()}
+// حماية: دوال الزائر
+var ra=await sb.rpc("list_servers");add(ra.error?"ok":"wn","حماية قاعدة البيانات من الزوار",ra.error?"الزائر غير المسجّل لا يستطيع استدعاء دوال اللعبة ✓":"الزائر استطاع استدعاء list_servers! تأكد من تنفيذ قسم تقييد الصلاحيات");
+var rl=await sb.rpc("push_delivery",{u:"00000000-0000-0000-0000-000000000000",srv:"00000000-0000-0000-0000-000000000000",o:null,d:{},g:{},why:"x"});add(rl.error?"ok":"er","إغلاق الدوال الداخلية",rl.error?"push_delivery غير قابلة للاستدعاء ✓ (يعني أن قسم تقييد الصلاحيات مُنفَّذ)":"دالة داخلية قابلة للاستدعاء! نفّذ empire-x-full.sql أو 0003/0004");
+// Realtime
+var rt=await new Promise(function(res){var done=false,ch=sb.channel("diag-"+Date.now());var t=setTimeout(function(){if(!done){done=true;res("TIMEOUT")}},9000);try{ch.subscribe(function(s){if(done)return;if(s=="SUBSCRIBED"||s=="CHANNEL_ERROR"||s=="TIMED_OUT"||s=="CLOSED"){done=true;clearTimeout(t);res(s)}})}catch(e){res(String(e))}});
+add(rt=="SUBSCRIBED"?"ok":"er","اتصال Realtime (WebSocket)",rt=="SUBSCRIBED"?"يعمل — الدردشة والإشعارات لحظية":"الحالة: "+rt+". تحقق من Realtime في Project Settings ومن عدم حجب WebSocket. بدونه تعمل اللعبة بالاستطلاع كل 8 ثوانٍ.");
+// الحساب الحالي
+var ss=await sb.auth.getSession(),se=ss.data&&ss.data.session;
+if(!se){add("in","لست مسجّلًا","سجّل الدخول من اللعبة ثم افتح هذه الصفحة مجددًا لفحص حسابك وسيرفراتك والمقاعد.")}
+else{add("ok","الجلسة","مسجّل: "+(se.user.email||se.user.id));
+ var p=await sb.rpc("my_profile");add(p.error?"er":"ok","الملف الشخصي (my_profile)",p.error?p.error.message:(p.data.name+(p.data.is_admin?" — مدير":"")+(p.data.banned?" — محظور":"")));
+ var l=await sb.rpc("list_servers");
+ if(l.error)add("er","قائمة السيرفرات",l.error.message);
+ else{add(l.data.length?"ok":"wn","السيرفرات",l.data.length+" سيرفر");l.data.forEach(function(s){var left=s.max_players-s.players;add(s.max_players>174?"er":"in",(s.is_private?"🔒 ":"")+s.name+" — "+(s.status=="open"?"مفتوح":"مغلق"),"اللاعبون "+s.players+" / "+s.max_players+" • المقاعد المتبقية "+left+(s.max_players>174?" — السعة فوق 174! نفّذ 0005_server_capacity.sql":""))})}
+ var h=await sb.rpc("heartbeat");add(h.error?"er":"ok","النظام الاجتماعي (0003)",h.error?h.error.message:"يعمل");
+ var sid=null;try{sid=localStorage.getItem("wk_server")}catch(e){}
+ if(sid){var ls=await sb.rpc("load_state",{p_server:sid});add(ls.error?"er":"ok","حفظ التقدم (load_state)",ls.error?ls.error.message:("الدولة "+ls.data.country_id+" — إصدار الحفظ "+ls.data.version));
+  var ms=await sb.rpc("my_channels",{p_server:sid});add(ms.error?"er":"ok","قنوات الدردشة",ms.error?ms.error.message:ms.data.length+" قناة");
+  var tk=await sb.rpc("taken_countries",{p_server:sid});add(tk.error?"er":"in","الدول المحجوزة في سيرفرك",tk.error?tk.error.message:tk.data.length+" من 174")}
+ else add("in","لم تدخل سيرفرًا بعد","ادخل سيرفرًا من اللعبة لفحص الحفظ والدردشة")}
+fin();
+function fin(){var c={ok:0,wn:0,er:0};R.forEach(function(x){if(c[x[0]]!=null)c[x[0]]++});var s=document.getElementById("sm");s.className="r "+(c.er?"er":c.wn?"wn":"ok");s.innerHTML="<div><b>النتيجة: "+c.ok+" سليم • "+c.wn+" تنبيه • "+c.er+" خطأ</b><small>"+(c.er?"عالج الأخطاء أولًا":"لا أخطاء حرجة")+"</small></div>";
+ document.getElementById("cp").onclick=function(){var t=R.map(function(x){return({ok:"[OK]",wn:"[WARN]",er:"[FAIL]",in:"[INFO]"})[x[0]]+" "+x[1]+" — "+x[2]}).join("\n");try{navigator.clipboard.writeText(t)}catch(e){}this.textContent="✅ تم النسخ"}}
+})();
+</script></body></html>

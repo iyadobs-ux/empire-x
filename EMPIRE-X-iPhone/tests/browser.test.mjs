@@ -7,9 +7,9 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,password text,raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;`);
-for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
+for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 await db.exec(`insert into public.servers(id,name,max_players) values('00000000-0000-0000-0000-0000000000a1','سيرفر 1',50)`);
-const SETS=new Set(['list_servers','get_roster','pending_gifts','my_channels','fetch_messages','list_friends','list_blocks','search_players','get_offers','my_deliveries','my_offers']);
+const SETS=new Set(['list_servers','get_roster','pending_gifts','my_channels','fetch_messages','admin_reports','admin_players','admin_settings','admin_purchases','admin_logs','admin_server_countries','admin_sanctions','list_friends','list_blocks','search_players','get_offers','my_deliveries','my_offers']);
 let q=Promise.resolve();const serial=f=>{const p=q.then(f,f);q=p.catch(()=>{});return p};
 const mt={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.webmanifest':'application/manifest+json'};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -17,15 +17,20 @@ const jwt=id=>b64({alg:'none',typ:'JWT'})+'.'+b64({sub:id,role:'authenticated',a
 const sess=(id,email,meta)=>({access_token:jwt(id),token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,refresh_token:'r'+id,user:{id,aud:'authenticated',role:'authenticated',email,user_metadata:meta||{},app_metadata:{},created_at:new Date().toISOString()}});
 const uidOf=rq=>{try{return JSON.parse(Buffer.from((rq.headers.authorization||'').replace('Bearer ','').split('.')[1],'base64url').toString()).sub}catch(e){return null}};
 const J=(rs,code,o)=>{rs.writeHead(code,{'content-type':'application/json','access-control-allow-origin':'*'});rs.end(JSON.stringify(o))};
-const rpcCalls={n:0};
+const rpcCalls={n:0};const FAKE={confirm:false,google:false,autoconfirm:true,confirmed:new Set(),recover:[],authorize:[],pwUpdates:[]};globalThis.__FAKE=FAKE;
 const srv=http.createServer(async(rq,rs)=>{const url=new URL(rq.url,'http://x');let u=decodeURIComponent(url.pathname);
  if(u.startsWith('/auth/v1/')||u.startsWith('/rest/v1/')){let body='';for await(const c of rq)body+=c;const bj=body?JSON.parse(body):{};
   if(rq.method=='OPTIONS'){rs.writeHead(204,{'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'});return rs.end()}
-  if(u=='/auth/v1/signup'){const r=await node('signup',bj.email,bj.password,bj.data);if(r.error)return J(rs,422,{code:422,msg:'User already registered'});return J(rs,200,sess(r.id,bj.email,bj.data))}
-  if(u=='/auth/v1/token'){const r=await node('signin',bj.email,bj.password);if(r.error)return J(rs,400,{error:'invalid_grant',error_description:'Invalid login credentials'});return J(rs,200,sess(r.id,bj.email))}
+  if(u=='/auth/v1/settings')return J(rs,200,{external:{email:true,google:FAKE.google},disable_signup:false,mailer_autoconfirm:!FAKE.confirm});
+  if(u=='/auth/v1/signup'){const r=await node('signup',bj.email,bj.password,bj.data);if(r.error)return J(rs,422,{code:422,msg:'User already registered'});if(FAKE.confirm)return J(rs,200,{...sess(r.id,bj.email,bj.data).user,identities:[{id:r.id}]});FAKE.confirmed.add(bj.email);return J(rs,200,sess(r.id,bj.email,bj.data))}
+  if(u=='/auth/v1/token'){const r=await node('signin',bj.email,bj.password);if(r.error)return J(rs,400,{error:'invalid_grant',error_description:'Invalid login credentials'});if(FAKE.confirm&&!FAKE.confirmed.has(bj.email))return J(rs,400,{error:'invalid_grant',error_code:'email_not_confirmed',error_description:'Email not confirmed',msg:'Email not confirmed'});return J(rs,200,sess(r.id,bj.email))}
+  if(u=='/auth/v1/recover'){FAKE.recover.push(bj.email);return J(rs,200,{})}
+  if(u=='/auth/v1/user'&&rq.method=='PUT'){const id=uidOf(rq);if(bj.password){await db.query(`update auth.users set password=$1 where id=$2`,[bj.password,id]);FAKE.pwUpdates.push(id)}return J(rs,200,sess(id,'x').user)}
   if(u=='/auth/v1/user'){const id=uidOf(rq);return J(rs,200,sess(id,'x').user)}
   if(u=='/auth/v1/logout'){rs.writeHead(204);return rs.end()}
   if(u.startsWith('/rest/v1/rpc/')){rpcCalls.n++;const r=await node('rpc',u.split('/').pop(),bj,uidOf(rq));if(r.error)return J(rs,400,{message:r.error.message,code:'P0001',details:null,hint:null});return J(rs,200,r.data===undefined?null:r.data)}
+  if(u=='/rest/v1/servers'&&rq.method=='GET'){const id=uidOf(rq);const rr=await node('rpc','__select_servers',{},id);return J(rs,200,rr.data||[])}
+  if(u=='/auth/v1/authorize'){FAKE.authorize.push(url.search);rs.writeHead(200,{'content-type':'text/html'});return rs.end('<h1>google</h1>')}
   return J(rs,200,[])}
  if(u.endsWith('/'))u+='index.html';const f=path.resolve(ROOT+u);if(!fs.existsSync(f)||fs.statSync(f).isDirectory()){rs.writeHead(404);return rs.end('nf')}rs.writeHead(200,{'content-type':mt[path.extname(f)]||'application/octet-stream'});fs.createReadStream(f).pipe(rs)}).listen(0);
 const port=srv.address().port;
@@ -38,11 +43,12 @@ rpc:function(n,a){return R(n,a)},channel:function(){var c={on:function(){return 
 async function node(kind,a,b,c,d){return serial(async()=>{
  if(kind=='signup'){try{const r=await db.query(`insert into auth.users(email,password,raw_user_meta_data) values($1,$2,$3) returning id`,[a,b,JSON.stringify(c||{})]);return{id:r.rows[0].id}}catch(e){return{error:{message:'User already registered'}}}}
  if(kind=='signin'){const r=await db.query(`select id from auth.users where email=$1 and password=$2`,[a,b]);return r.rows.length?{id:r.rows[0].id}:{error:{message:'Invalid login credentials'}}}
+ if(a=='__select_servers'){try{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${c||''}',false)`);const r=await db.query(`select id,name,max_players,is_private,status,season,created_at from public.servers order by created_at`);await db.exec('reset role');return{data:r.rows}}catch(e){await db.exec('reset role');return{data:[]}}}
  const name=a,args=b||{},uid=c;await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${uid||''}',false)`);const keys=Object.keys(args);const call=`${name}(${keys.map((k,i)=>`${k} => $${i+1}${['p_state','p_payload','p_counter'].includes(k)?'::jsonb':''}`).join(',')})`;const vals=keys.map(k=>['p_state','p_payload','p_counter'].includes(k)?JSON.stringify(args[k]):args[k]);
  try{const r=SETS.has(name)?await db.query(`select * from ${call}`,vals):await db.query(`select ${call} as v`,vals);await db.exec('reset role');return{data:SETS.has(name)?r.rows:r.rows[0].v,error:null}}catch(e){await db.exec('reset role');return{data:null,error:{message:e.message}}}})}
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 async function mk(vp,cfg=true){const ctx=await b.newContext({viewport:vp||{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[],bad=[];
- p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/WebSocket|realtime|404/i.test(m.text()))errs.push('console:'+m.text())});p.on('response',r=>{if(r.status()>=400&&!/realtime/.test(r.url()))bad.push(r.status()+' '+r.url())});
+ p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/WebSocket|realtime|404|status of 400/i.test(m.text()))errs.push('console:'+m.text())});p.on('response',r=>{if(r.status()>=400&&!/realtime/.test(r.url()))bad.push(r.status()+' '+r.url())});
  if(cfg){await p.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:'window.GAME_CONFIG={SUPABASE_URL:"http://localhost:'+port+'",SUPABASE_ANON_KEY:"anon",GOOGLE:false};'}))}
  return{ctx,p,errs,bad}}
 const stat=p=>p.evaluate(()=>{const m=document.getElementById('main')||document.querySelector('main')||document.body;return{len:(document.getElementById('v')||m).innerText.length,title:document.title,body:document.body.innerText.length,sv:typeof S}});

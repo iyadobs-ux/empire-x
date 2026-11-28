@@ -32,6 +32,7 @@ tpl=(root/'deploy'/'cloud.template.js').read_text(encoding='utf-8').replace('/*C
 tail='<script src="config.js"></script>\n<script src="vendor/supabase.js"></script>\n<script src="cloud.js"></script>\n<script src="social.js"></script>\n<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(function(){})</script>\n</body>'
 assert '</body>' in h;h=h.replace('</body>',tail,1)
 (out/'index.html').write_text(h,encoding='utf-8')
+(out/'diag.html').write_text((root/'deploy'/'diag.template.html').read_text(encoding='utf-8').replace('{{EN}}',B['en']),encoding='utf-8')
 (out/'admin.html').write_text((root/'deploy'/'admin.template.html').read_text(encoding='utf-8').replace('{{EN}}',B['en']).replace('{{AR}}',B['ar']),encoding='utf-8')
 man={"name":f"{B['en']} | {B['ar']}","short_name":B['en'],"description":B['descAr'],"lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":B['navy'],"theme_color":B['navy'],"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 (out/'manifest.webmanifest').write_text(json.dumps(man,ensure_ascii=False),encoding='utf-8')

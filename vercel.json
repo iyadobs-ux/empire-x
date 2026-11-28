@@ -1,0 +1,4 @@
+{
+ "buildCommand": "python3 EMPIRE-X-iPhone/deploy/write-config.py",
+ "outputDirectory": "EMPIRE-X-iPhone/deploy/public"
+}
