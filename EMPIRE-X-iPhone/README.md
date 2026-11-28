@@ -123,3 +123,7 @@ cd tests && npm i && node db.test.mjs && node e2e.test.mjs
 
 ## الاختبارات
 `tests/db.test.mjs` `social.test.mjs` `servers.test.mjs` (حمل 174 لاعبًا) `auth.test.mjs` (تأكيد البريد، Google، الاستعادة، السيرفرات اللحظية، الأجهزة، الإدارة) `browser.test.mjs` `resilience.test.mjs` `sw.test.mjs` `diag.test.mjs` `e2e.test.mjs` `social-e2e.test.mjs`.
+
+## هوية الدولة (IDL)
+مصدر واحد لهوية اللاعب هو `country_id` (من `server_players` عبر `window.__cloud.country`). طبقة `IDL` في `src/game.html` تربط به: ملكية الخريطة، العلم والمسمّى، أسماء الوزراء (حسب الثقافة)، الدوري والأندية، شركات المؤشر واسم المؤشر، المعالم السياحية، المناسبات الوطنية، ميزة التجارة، وأخبار الأحداث. الحفظ القديم (سعودي بلا `myc`) يُرحَّل تلقائيًا دون فقد التقدم. الاختبار: `node tests/identity.test.mjs` (174 دولة + الترحيل).
+**قيد معروف:** الأندية والمعالم لـ~25 دولة حقيقية، وللبقية أسماء مولَّدة من العاصمة/الدولة.
