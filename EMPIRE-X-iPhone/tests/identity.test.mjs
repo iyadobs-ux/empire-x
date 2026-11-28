@@ -19,9 +19,10 @@ for(const c of ids){const q=await ctx.newPage();q.on('pageerror',e=>errs.add(c+e
  if(!mineOk||r.undef||leak)bad.push([c,r]);await q.close()}
 ok(bad.length==0,'تسرّب/خلل: '+JSON.stringify(bad.slice(0,3)));ok(errs.size==0,'أخطاء JS: '+[...errs].slice(0,3));
 // ترحيل حفظ قديم (سعودي، بلا myc) إلى ألمانيا: يبقى التقدم، وتتبدّل الملكية، وتُبدَّل أسماء الوزراء
-const save=await p.evaluate(()=>{const o=JSON.parse(JSON.stringify(S));delete o.myc;o.own={sa0:1,sa1:1,sa2:1,de0:1};o.res.gold=12345;o.cab={fin:{name:"خالد العتيبي",comp:70,loy:60,sal:30}};return JSON.stringify(o)});
+const save=await p.evaluate(()=>{const o=JSON.parse(JSON.stringify(S));delete o.myc;o.own={sa0:1,sa1:1,sa2:1,de0:1};o.res.gold=12345;o.sh={de:5,cars:3};o.shc={de:100};o.cab={fin:{name:"خالد العتيبي",comp:70,loy:60,sal:30}};return JSON.stringify(o)});
 await p.close();
-async function load(cc){const q=await ctx.newPage();await q.addInitScript(([s,c])=>{localStorage.setItem('wk2',s);if(c)window.__cloud={country:c,name:'T',server:'x'}},[save,cc]);await q.goto(url);await q.waitForTimeout(700);const r=await q.evaluate(()=>({myc:S.myc,own:Object.keys(S.own).sort().join(),gold:Math.floor(S.res.gold),fin:S.cab.fin.name,comp:S.cab.fin.comp}));await q.close();return r}
+async function load(cc){const q=await ctx.newPage();await q.addInitScript(([s,c])=>{localStorage.setItem('wk2',s);if(c)window.__cloud={country:c,name:'T',server:'x'}},[save,cc]);await q.goto(url);await q.waitForTimeout(700);const r=await q.evaluate(()=>({myc:S.myc,own:Object.keys(S.own).sort().join(),gold:Math.floor(S.res.gold),fin:S.cab.fin.name,comp:S.cab.fin.comp,sh:JSON.stringify(S.sh),px:isFinite(stkAny('sa'))&&stkAny('de')==0}));await q.close();return r}
 const de=await load('de');ok(de.myc=='de'&&de.own=='de0,de1,de2,sa0'&&de.gold==12345&&de.comp==70&&!/العتيبي/.test(de.fin),'ترحيل ألمانيا '+JSON.stringify(de));
+ok(de.sh=='{"cars":3,"sa":5}'&&de.px,'أسهم الشركة الأجنبية تُنقل ولا ينهار السعر '+de.sh);
 const sa=await load(null);ok(sa.myc=='sa'&&sa.own=='de0,sa0,sa1,sa2'&&sa.fin=='خالد العتيبي','السعودية لا تتغير '+JSON.stringify(sa));
 await b.close();console.log('IDENTITY:',pass,'passed,',fail,'failed');process.exit(fail?1:0);
