@@ -1634,5 +1634,34 @@ function vSet(){return `<div class="card"><b>⚙️ الإعدادات</b><br><s
 <div class="card"><b>🔐 تسجيل الدخول والسيرفرات</b><br><small>غير مفعّلة بعد: تحتاج خادمًا حقيقيًا. التقدم محفوظ على جهازك ومتصفحك فقط، وكل رابط أو متصفح له حفظ مستقل (فتح رابط آخر يبدأ لعبة جديدة). آخر حفظ: ${ago(S.last)}.</small></div>
 <div class="card row"><div><b>🗑️ بدء لعبة جديدة</b><br><small>يمسح كل التقدم</small></div><button class="b r" onclick="resetGame()">مسح</button></div>`}
 if(!S.tutDone)setTimeout(()=>tut(0),700);
+/* ===== UXP — تحسينات المرحلة 2: سوق الوقود/الأدوية، إغلاق النوافذ، شريط الموارد، سجل الوزراء ===== */
+(function(){
+ // 016/017: الوقود والأدوية في السوق وعقود التوريد (يقرأ الاثنان من MKB)
+ try{MKB.fuel=1.5;MKB.meds=1.8}catch(e){}
+ try{var ev0=evMk;evMk=function(k){return k=="fuel"?ev0("oil"):ev0(k)}}catch(e){}
+ // 010: زر إغلاق ثابت في كل النوافذ المنبثقة
+ var st=document.createElement("style");st.textContent=".xcl{position:sticky;top:0;float:left;z-index:3;width:38px;height:38px;border-radius:50%;border:1px solid #3a4f78;background:#22365a;color:#fff;font-size:18px;line-height:1;margin:-4px 0 0 0}"
+  +".tk{overflow:hidden;direction:ltr;margin-top:6px;border-radius:8px;background:#0c1830;border:1px solid var(--line);touch-action:pan-y}.tkin{display:inline-flex;white-space:nowrap;animation:tkm 55s linear infinite;will-change:transform}.tk.p .tkin,.tk:active .tkin{animation-play-state:paused}.tkin span{padding:4px 12px;font-size:12px;border-inline-end:1px solid var(--line);direction:rtl}@keyframes tkm{from{transform:translateX(0)}to{transform:translateX(-50%)}}@media(prefers-reduced-motion:reduce){.tkin{animation:none}.tk{overflow-x:auto}}";document.head.appendChild(st);
+ var md=document.getElementById("mod");
+ if(md)new MutationObserver(function(){var d=md.querySelector(".modal>div");if(d&&!d.querySelector(".xcl")){var b=document.createElement("button");b.className="xcl";b.textContent="✕";b.setAttribute("aria-label","إغلاق");b.onclick=function(e){e.stopPropagation();closeM()};d.insertBefore(b,d.firstChild)}}).observe(md,{childList:true,subtree:true});
+ // 015: شريط الموارد المتحرك (يتوقف باللمس، والضغط على مورد يعرض تفاصيله). الزر القديم يبدّل إلى العرض الثابت
+ function tickHtml(){var r=rate(),cp=capv();return Object.keys(RN).map(function(k){var p=r[k]*3600;return '<span data-k="'+k+'">'+RN[k]+" "+fmt(S.res[k])+' <small style="color:'+(p<0?"#ff6b6b":"#3ddc84")+'">'+(p<0?"":"+")+fmt(p)+"/س</small></span>"}).join("")}
+ function tick(){var res=document.getElementById("res");if(!res)return;var w=document.getElementById("tkw");
+  if(S.allRes){if(w)w.style.display="none";res.style.display="";return}
+  res.style.display="none";
+  if(!w){w=document.createElement("div");w.id="tkw";w.className="tk";w.innerHTML='<div class="tkin" id="tkin"></div>';res.parentNode.insertBefore(w,res.nextSibling);
+   w.addEventListener("click",function(e){var s=e.target.closest&&e.target.closest("span[data-k]");if(!s){w.classList.toggle("p");return}var k=s.getAttribute("data-k"),r=rate(),p=r[k]*3600,cp=capv();w.classList.add("p");toast(RN[k]+" "+RNM[k]+": الرصيد "+fmt(S.res[k])+" • "+(p<0?"استهلاك ":"إنتاج ")+fmt(Math.abs(p))+"/س • السعة "+fmt(cp)+(p<0&&S.res[k]>0?" • ينفد خلال "+hms(S.res[k]/(-r[k])|0):""))})}
+  w.style.display="";var h=tickHtml(),i=document.getElementById("tkin");if(i.dataset.h!==h){i.dataset.h=h;i.innerHTML=h+h}}
+ try{var hd0=head;head=function(){hd0();try{tick();var t=document.getElementById("rtog");if(t)t.textContent=S.allRes?"⇆ شريط متحرك":"▦ عرض ثابت"}catch(e){}}}catch(e){}
+ // 004: سجل التعيينات والإقالات + مرشحون جدد بعد كل تغيير
+ try{
+  cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5)}};
+  function hist(a,m,nm){S.cabHist=(S.cabHist||[]).concat([{t:Date.now(),a:a,m:m,n:nm}]).slice(-60);S.cabN=(S.cabN||0)+1}
+  var hire0=hire,fire0=fire;
+  hire=function(m,i){var b=cabOf(m).name;hire0(m,i);var a=cabOf(m).name;if(a!=b)hist("تعيين",m,a)};
+  fire=function(m){var b=cabOf(m).name;fire0(m);S.cabN=(S.cabN||0)+1;S.cabHist=(S.cabHist||[]).concat([{t:Date.now(),a:"إقالة",m:m,n:b}]).slice(-60);save();try{toast("🔄 ظهر 3 مرشحين جدد لهذه الوزارة")}catch(e){}view()};
+  var vc0=vCab;vCab=function(){var h=(S.cabHist||[]).slice(-10).reverse().map(function(x){var mi=MIN.find(function(y){return y[0]==x.m});return '<div class="row" style="padding:3px 0"><small>'+(x.a=="إقالة"?"⛔":"✅")+" "+x.a+" • "+(mi?mi[2]:x.m)+" • "+x.n+"</small><small>"+new Date(x.t).toLocaleDateString("ar",{day:"numeric",month:"short"})+"</small></div>"}).join("");return vc0()+'<details class="card"><summary style="cursor:pointer;color:var(--gold)">📜 سجل التعيينات والإقالات</summary>'+(h||"<small>لا سجل بعد.</small>")+"</details>"}
+ }catch(e){}
+})();
 IDL.apply();nav();view();head();
 </script></body></html>
