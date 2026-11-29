@@ -30,6 +30,19 @@
      "value": "no-cache"
     }
    ]
+  },
+  {
+   "source": "/(diag|admin).html",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    },
+    {
+     "key": "Cache-Control",
+     "value": "no-store"
+    }
+   ]
   }
  ],
  "buildCommand": "python3 write-config.py",

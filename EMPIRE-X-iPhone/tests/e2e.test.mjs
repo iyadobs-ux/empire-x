@@ -10,7 +10,7 @@ const SETS=new Set(['list_servers','get_roster','pending_gifts','admin_players',
 let session=null;let queue=Promise.resolve();
 const serial=f=>{const p=queue.then(f,f);queue=p.catch(()=>{});return p};
 function mkClient(store){return{auth:{
- getSession:async()=>({data:{session:store.s}}),
+ getSession:async()=>({data:{session:store.s}}),getUser:async()=>store.s?({data:{user:store.s.user},error:null}):({data:{user:null},error:{message:'Auth session missing!'}}),
  signUp:async({email,password,options})=>serial(async()=>{try{const r=await db.query(`insert into auth.users(email,password,raw_user_meta_data) values($1,$2,$3) returning id`,[email,password,JSON.stringify(options.data||{})]);store.s={user:{id:r.rows[0].id}};return{data:{session:store.s},error:null}}catch(e){return{data:{},error:{message:'User already registered'}}}}),
  signInWithPassword:async({email,password})=>serial(async()=>{const r=await db.query(`select id from auth.users where email=$1 and password=$2`,[email,password]);if(!r.rows.length)return{error:{message:'Invalid login credentials'}};store.s={user:{id:r.rows[0].id}};return{data:{session:store.s},error:null}}),
  signOut:async()=>{store.s=null;return{}},onAuthStateChange:()=>{},updateUser:async()=>({}),resetPasswordForEmail:async()=>({}),signInWithOAuth:async()=>({})},
@@ -52,11 +52,11 @@ $(p2.w,'sw').click();$(p2.w,'em').value='p2@x.com';$(p2.w,'pw').value='secret2';
 p2.w.document.querySelector('.pick').click();await wait(800);
 const opt=[...p2.w.document.getElementById('cs').options].find(o=>o.value=='eg');ok(opt&&opt.disabled,'taken country disabled in picker');
 // persisted session: reload page -> straight into game with cloud state
-w.close();let p3=page(store,true,{wk_server:'00000000-0000-0000-0000-0000000000a1'});await wait(2500);
+w.close();let p3=page(store,true,{['wk_server_'+store.s.user.id]:'00000000-0000-0000-0000-0000000000a1'});await wait(2500);
 ok(p3.w.eval('typeof S==="object"&&S.res.gold>=1888'),'reload restores cloud state: '+p3.w.eval('typeof S==="object"?S.res.gold:"nostate"'));
 ok(p3.w.eval('Date.now()-new Date().getTime()')!==undefined,'server clock offset installed');
 // two-device conflict: device A (p3) and device B (p4) on same account
-let p4=page(store,true,{wk_server:'00000000-0000-0000-0000-0000000000a1'});await wait(2500);
+let p4=page(store,true,{['wk_server_'+store.s.user.id]:'00000000-0000-0000-0000-0000000000a1'});await wait(2500);
 p4.w.eval('S.res.gold=2000;save();window.__cloudSave()');p4.w.document.getElementById('acbtn').click();await wait(900);p4.w.document.querySelector('#ac_s').click();await wait(1200);
 p3.w.eval('S.res.gold=2100');p3.w.document.getElementById('acbtn').click();await wait(900);p3.w.document.querySelector('#ac_s').click();await wait(1500);
 ok(/جلسة أخرى/.test(p3.w.document.body.textContent),'conflict modal on stale device');

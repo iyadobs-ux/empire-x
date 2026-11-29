@@ -11,7 +11,7 @@ const SETS=new Set(['list_servers','get_roster','pending_gifts','admin_players',
 let queue=Promise.resolve();const serial=f=>{const p=queue.then(f,f);queue=p.catch(()=>{});return p};
 const hub=[];
 async function asUser(uid,sql,vals){await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${uid}',false)`);try{return await db.query(sql,vals||[])}finally{await db.exec('reset role')}}
-function mkClient(store){return{auth:{getSession:async()=>({data:{session:store.s}}),signOut:async()=>{store.s=null;return{}},onAuthStateChange:()=>{}},
+function mkClient(store){return{auth:{getSession:async()=>({data:{session:store.s}}),getUser:async()=>store.s?({data:{user:store.s.user},error:null}):({data:{user:null},error:{message:'Auth session missing!'}}),signOut:async()=>{store.s=null;return{}},onAuthStateChange:()=>{}},
  rpc:(name,args)=>serial(async()=>{const uid=store.s&&store.s.user.id;await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${uid||''}',false)`);const keys=Object.keys(args||{});const call=`${name}(${keys.map((k,i)=>`${k} => $${i+1}${k=='p_state'?'::jsonb':k=='p_payload'||k=='p_counter'?'::jsonb':''}`).join(',')})`;const vals=keys.map(k=>(k=='p_state'||k=='p_payload'||k=='p_counter')?JSON.stringify(args[k]):args[k]);try{const r=SETS.has(name)?await db.query(`select * from ${call}`,vals):await db.query(`select ${call} as v`,vals);await db.exec('reset role');return{data:SETS.has(name)?r.rows:r.rows[0].v,error:null}}catch(e){await db.exec('reset role');return{data:null,error:{message:e.message}}}}),
  channel:()=>{const h=[];const ch={on(t,cfg,cb){h.push({cfg,cb});return ch},subscribe(cb){hub.push({uid:store.s.user.id,h,seen:{m:0,o:{},f:{},d:new Set()},init:false});cb&&cb('SUBSCRIBED');return ch}};return ch},from:()=>({select:async()=>({data:[]})})}}
 // emulated Realtime: pushes only rows the subscriber can see through RLS
@@ -32,7 +32,7 @@ await db.exec(`update public.profiles set is_admin=true where id='${U[3].id}'`);
 for(const u of U.slice(0,3)){await asUser(u.id,`select join_server($1,$2)`,[S1,u.c])}
 await db.exec(`update public.game_settings set value='0' where key='gift_min_age_hours'`);
 const stores=U.map(u=>({s:{user:{id:u.id}}}));
-const boot=async i=>{const p=page(stores[i],{wk_server:S1});await wait(2200);p.w.toast=t=>p.toasts.push(t);return p};
+const boot=async i=>{const p=page(stores[i],{['wk_server_'+stores[i].s.user.id]:S1});await wait(2200);p.w.toast=t=>p.toasts.push(t);return p};
 let P=[await boot(0),await boot(1),await boot(2)];
 const $=(p,i)=>p.w.document.getElementById(i);const q=(p,s)=>p.w.document.querySelector(s);const qa=(p,s)=>[...p.w.document.querySelectorAll(s)];
 const click=async(p,s,ms=400)=>{const e=q(p,s);if(!e){if(s=='[data-a=back]'){await wait(ms);return}throw new Error('missing '+s)}e.dispatchEvent(new p.w.MouseEvent('click',{bubbles:true}));await wait(ms)};

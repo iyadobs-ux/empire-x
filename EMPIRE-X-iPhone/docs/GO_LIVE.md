@@ -49,3 +49,22 @@
 - **خطوات يدوية مرتبطة (Supabase → Authentication → URL Configuration):** Site URL = `https://empirexgame.com`؛ Redirect URLs = `https://empirexgame.com/**` + `https://empire-x-*-empire-x3.vercel.app/**` + `http://localhost:*/**`. (لا حاجة لإضافة `www` لأنه يحوَّل قبل الدخول.) بدون هذه الخطوة سيفشل رابط التأكيد.
 - **Google:** Authorized JavaScript origins = `https://empirexgame.com` فقط؛ redirect URI = رابط callback الخاص بـSupabase (انظر القسم 4).
 - **Vercel:** اجعل `empirexgame.com` هو Primary Domain؛ ولا تحذف نطاق `*.vercel.app` (يستخدمه Vercel للمعاينات).
+
+## 8) Redirect URLs المطلوبة فعليًا من الكود (مستخرجة من `siteBase()`)
+الكود يطلب الرجوع إلى هذه العناوين فقط:
+| العملية | العنوان المُرسَل | يطابق |
+|---|---|---|
+| تأكيد البريد بعد التسجيل (`emailRedirectTo`) | `https://empirexgame.com/` | `https://empirexgame.com/**` |
+| استعادة كلمة المرور (`resetPasswordForEmail`) | `https://empirexgame.com/` (ثم `#…type=recovery`) | نفسه |
+| Google OAuth (`signInWithOAuth`) | `https://empirexgame.com/` | نفسه |
+| من رابط معاينة Vercel | العنوان نفسه (`https://empire-x-git-…-empire-x3.vercel.app/`) | `https://empire-x-*-empire-x3.vercel.app/**` |
+| تطوير محلي | `http://localhost:<port>/` | `http://localhost:*/**` |
+**القائمة النهائية في Supabase:** Site URL = `https://empirexgame.com` — Redirect URLs = `https://empirexgame.com/**` · `https://empire-x-*-empire-x3.vercel.app/**` · `http://localhost:*/**`. لا حاجة لـ `www` (يحوَّل قبل الدخول). إن لم يُطابق العنوان قائمة Supabase فسيعيد التوجيه إلى Site URL.
+
+## 9) الجلسة والدخول (ما غُيّر بعد ملاحظتك)
+- **السبب المحتمل للدخول التلقائي دون شاشة تسجيل:** مساران: (أ) جلسة Supabase محفوظة في المتصفح (سلوك متوقع: `persistSession`)، (ب) **ثغرة وجدتها:** إن لم تُحمَّل مكتبة Supabase أو كانت الإعدادات خاطئة كانت اللعبة تبدأ بالوضع المحلي بتقدم محفوظ في المتصفح دون مصادقة. أُصلحت: **فشل مغلق** (شاشة خطأ بزر إعادة محاولة، ولا وضع محلي على `empirexgame.com`).
+- الاستئناف التلقائي لا يتم إلا بعد التحقق من الجلسة من الخادم (`getUser`)؛ جلسة منتهية/ملغاة → شاشة الدخول مع رسالة.
+- كل البيانات الحساسة على الخادم محمية بـ `auth.uid()`؛ لا يمكن استدعاء دوال اللعبة دون جلسة (ويفحص `live_check.mjs`/`diag.html` ذلك).
+- **تبديل الحساب / تسجيل الخروج** ظاهران في شاشة السيرفرات وفي قائمة 👤. الخروج يزامن أولًا ثم يحفظ نسخة احتياطية محلية `wk2_bak_<uid>` ويزيل `wk2`.
+- **Local Storage:** `wk2` موسوم بمالكه (`wk2_owner`)؛ تقدم حساب آخر أو الوضع المحلي القديم **لا يُنقل ولا يُحذف**: يُنسخ احتياطيًا في `wk2_bak_<owner|local>` ولا يدخل الحساب الجديد. مفتاح السيرفر الأخير صار لكل حساب `wk_server_<uid>`.
+- **diag.html:** البريد مقنّع ولا يظهر معرّف المستخدم، الأخطاء مقطوعة الطول، `noindex` + `X-Robots-Tag` + `no-store`، لا مفاتيح ولا أسرار، ولا تعرض إلا ما يراه اللاعب أصلًا بعد دخوله. الصفحة عامة (تعرض إعدادات Auth العامة وهي متاحة أصلًا عبر `/auth/v1/settings`).

@@ -1,4 +1,4 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فحص النشر — {{EN}}</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>فحص النشر — {{EN}}</title>
 <style>body{margin:0;background:#0a1424;color:#e8eefb;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:14px}h1{font-size:20px;margin:6px 0}.c{max-width:640px;margin:0 auto}.r{background:#111e34;border:1px solid #22365a;border-radius:10px;padding:10px;margin:7px 0;display:flex;gap:8px}.r b{display:block}.r small{color:#9fb0cf;display:block;margin-top:3px;word-break:break-word}.ok{border-right:4px solid #2ecc71}.wn{border-right:4px solid #f5b73a}.er{border-right:4px solid #e74c3c}.in{border-right:4px solid #3b82f6}button{background:#2f7de1;color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:14px;margin:4px 2px}a{color:#f5b73a}</style></head><body><div class="c">
 <h1>🩺 فحص ربط {{EN}} بالنشر و Supabase</h1><small style="color:#9fb0cf">تعمل هذه الصفحة من متصفحك مباشرة على نسختك المنشورة، وتفحص إعدادات المشروع الحقيقي. لا ترسل أي بيانات لجهة ثالثة.</small>
 <div id="o"></div><div id="sm" class="r in"><b>جارٍ الفحص…</b></div><button id="cp">📋 نسخ التقرير</button> <button onclick="location.reload()">🔄 إعادة الفحص</button> <a href="./">← للّعبة</a></div>
@@ -12,7 +12,7 @@ add("in","المشروع",U);
 if(/^sb_secret_/.test(K))add("er","مفتاح سري في الواجهة!","هذا خطر أمني. استخدم Publishable key فقط.");
 else if(/^sb_publishable_/.test(K))add("ok","نوع المفتاح: Publishable","آمن للواجهة الأمامية");
 else{try{var pl=JSON.parse(atob(K.split(".")[1].replace(/-/g,"+").replace(/_/g,"/")));add(pl.role=="anon"?"ok":"er","مفتاح JWT قديم: دور "+pl.role,pl.role=="anon"?"مقبول (anon)":"لا تستخدم هذا المفتاح في الواجهة")}catch(e){add("wn","نوع المفتاح غير معروف","")}}
-add("in","رابط إعادة التوجيه المطلوب إضافته في Supabase ← Authentication ← URL Configuration",location.origin+"/  (Site URL) و "+location.origin+"/** (Redirect URLs)");
+add("in","روابط Supabase المطلوبة (Authentication ← URL Configuration)","Site URL: https://empirexgame.com — Redirect URLs: https://empirexgame.com/** و https://empire-x-*-empire-x3.vercel.app/** (المعاينات) و http://localhost:*/**");
 // إعدادات المصادقة
 var st=null;try{var r=await fetch(U+"/auth/v1/settings",{headers:{apikey:K}});if(r.ok)st=await r.json();else add("er","تعذّر قراءة إعدادات المصادقة","HTTP "+r.status+" — تأكد من الرابط والمفتاح")}catch(e){add("er","لا يمكن الوصول إلى Supabase",String(e.message||e))}
 if(st){var em=st.external&&st.external.email;add(em?"ok":"er","تسجيل الدخول بالبريد",em?"مفعّل":"معطّل: فعّله من Authentication ← Providers ← Email");
@@ -29,13 +29,13 @@ add(rt=="SUBSCRIBED"?"ok":"er","اتصال Realtime (WebSocket)",rt=="SUBSCRIBED
 // الحساب الحالي
 var ss=await sb.auth.getSession(),se=ss.data&&ss.data.session;
 if(!se){add("in","لست مسجّلًا","سجّل الدخول من اللعبة ثم افتح هذه الصفحة مجددًا لفحص حسابك وسيرفراتك والمقاعد.")}
-else{add("ok","الجلسة","مسجّل: "+(se.user.email||se.user.id));
- var p=await sb.rpc("my_profile");add(p.error?"er":"ok","الملف الشخصي (my_profile)",p.error?p.error.message:(p.data.name+(p.data.is_admin?" — مدير":"")+(p.data.banned?" — محظور":"")));
+else{var em=String(se.user.email||""),ei=em.indexOf("@");add("ok","الجلسة","مسجّل: "+(ei>0?em.charAt(0)+"•••"+em.slice(ei,ei+2)+"•••"+em.slice(em.lastIndexOf(".")):"•••"));
+ var p=await sb.rpc("my_profile");add(p.error?"er":"ok","الملف الشخصي (my_profile)",p.error?String(p.error.message).slice(0,80):(p.data.name+(p.data.is_admin?" — مدير":"")+(p.data.banned?" — محظور":"")));
  var l=await sb.rpc("list_servers");
  if(l.error)add("er","قائمة السيرفرات",l.error.message);
  else{add(l.data.length?"ok":"wn","السيرفرات",l.data.length+" سيرفر");l.data.forEach(function(s){var left=s.max_players-s.players;add(s.max_players>174?"er":"in",(s.is_private?"🔒 ":"")+s.name+" — "+(s.status=="open"?"مفتوح":"مغلق"),"اللاعبون "+s.players+" / "+s.max_players+" • المقاعد المتبقية "+left+(s.max_players>174?" — السعة فوق 174! نفّذ 0005_server_capacity.sql":""))})}
  var h=await sb.rpc("heartbeat");add(h.error?"er":"ok","النظام الاجتماعي (0003)",h.error?h.error.message:"يعمل");
- var sid=null;try{sid=localStorage.getItem("wk_server")}catch(e){}
+ var sid=null;try{sid=localStorage.getItem("wk_server_"+se.user.id)}catch(e){}
  if(sid){var ls=await sb.rpc("load_state",{p_server:sid});add(ls.error?"er":"ok","حفظ التقدم (load_state)",ls.error?ls.error.message:("الدولة "+ls.data.country_id+" — إصدار الحفظ "+ls.data.version));
   var ms=await sb.rpc("my_channels",{p_server:sid});add(ms.error?"er":"ok","قنوات الدردشة",ms.error?ms.error.message:ms.data.length+" قناة");
   var tk=await sb.rpc("taken_countries",{p_server:sid});add(tk.error?"er":"in","الدول المحجوزة في سيرفرك",tk.error?tk.error.message:tk.data.length+" من 174")}
