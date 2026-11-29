@@ -44,6 +44,7 @@ jobs:
           [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE يجب أن تكون 20 حرفًا على الأقل"; exit 1; }
           case "$PROD_DB_URL" in *"$PRODREF"*) ;; *) echo "::error::الرابط لا يخص مشروع الإنتاج"; exit 1;; esac
           case "$PROD_DB_URL" in *:6543/*) echo "::error::استخدم Session pooler (منفذ 5432) لا Transaction pooler"; exit 1;; esac
+          python3 ops/backup/check_url.py || { echo "::error::صحّح شكل PROD_DB_URL في أسرار البيئة production-backup (التفاصيل أعلاه، دون إظهار القيم)"; exit 1; }
           echo "OK: production project (${PRODREF:0:4}…) request $REQ"
       - name: Install PostgreSQL 17 (official repo, key fingerprint verified)
         run: |
