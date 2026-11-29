@@ -1,109 +1,85 @@
-# نسخة احتياطية كاملة لقاعدة Production — للقراءة فقط من القاعدة، مجانية (GitHub Actions)، مشفّرة قبل الرفع.
-# التشغيل: عدّل ملف ops/backup-request.txt على فرع review/auth-multiplayer-check (من موقع GitHub على الجوال) واحفظ.
-# الأسرار المطلوبة (Settings → Secrets and variables → Actions): PROD_DB_URL و BACKUP_PASSPHRASE. لا تُكتب في أي ملف أو محادثة.
+# نسخة احتياطية كاملة لقاعدة Production — قراءة فقط من القاعدة، مجانية، مشفّرة، مُتحقَّق منها بالاستعادة وتطابق البصمة.
+# الطلب (لمرة واحدة): اجعل السطر الأول في ops/backup-request.txt «RUN <YYYYMMDD-HHMM>» بالوقت الحالي UTC ثم Commit على review/auth-multiplayer-check.
+# الأسرار PROD_DB_URL و BACKUP_PASSPHRASE في البيئة «production-backup» فقط (مع موافقة يدوية وتقييد الفرع). لا أسرار على مستوى المستودع.
 name: prod-backup
 on:
   push:
     branches: ['review/auth-multiplayer-check']
     paths: ['ops/backup-request.txt']
-  workflow_dispatch: {}
-permissions:
-  contents: read
+permissions: {}
 concurrency: { group: prod-backup, cancel-in-progress: false }
 jobs:
   request:
     runs-on: ubuntu-24.04
+    permissions: { contents: read, actions: read }
     outputs:
       run: ${{ steps.r.outputs.run }}
+      id: ${{ steps.r.outputs.id }}
     steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: ops, sparse-checkout-cone-mode: false }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
       - id: r
-        run: |
-          if grep -q '^RUN' ops/backup-request.txt; then echo "run=true" >> "$GITHUB_OUTPUT"; echo "طلب نسخة احتياطية: نعم"; else echo "run=false" >> "$GITHUB_OUTPUT"; echo "لم يُطلب تشغيل (السطر الأول لا يبدأ بـ RUN)"; fi
+        env: { GH_TOKEN: '${{ github.token }}', BEFORE: '${{ github.event.before }}', AFTER: '${{ github.sha }}' }
+        run: bash ops/backup/request_check.sh "$BEFORE" "$AFTER"
   backup:
     needs: request
     if: needs.request.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    services:
-      verify:
-        image: postgres:17
-        env: { POSTGRES_PASSWORD: verify, POSTGRES_DB: restore_test }
-        ports: ['5433:5432']
-        options: >-
-          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    timeout-minutes: 40
+    environment: production-backup
+    permissions: { contents: read }
     env:
       PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       PRODREF: rjkytwrgtxrnpwkalfyv
+      REQ: ${{ needs.request.outputs.id }}
+      PGBIN: /usr/lib/postgresql/17/bin
     steps:
-      - name: Guard (secrets present, production project only)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: ops/backup, sparse-checkout-cone-mode: false, persist-credentials: false }
+      - name: Guard (secrets, production project, session connection)
         run: |
           set -eu
-          [ -n "${PROD_DB_URL:-}" ] || { echo "::error::السر PROD_DB_URL غير مضبوط"; exit 1; }
+          [ -n "${PROD_DB_URL:-}" ] || { echo "::error::السر PROD_DB_URL غير مضبوط في البيئة production-backup"; exit 1; }
           [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE يجب أن تكون 20 حرفًا على الأقل"; exit 1; }
           case "$PROD_DB_URL" in *"$PRODREF"*) ;; *) echo "::error::الرابط لا يخص مشروع الإنتاج"; exit 1;; esac
-          echo "OK: production project (${PRODREF:0:4}…)"
-      - name: Install PostgreSQL 17 client
+          case "$PROD_DB_URL" in *:6543/*) echo "::error::استخدم Session pooler (منفذ 5432) لا Transaction pooler"; exit 1;; esac
+          echo "OK: production project (${PRODREF:0:4}…) request $REQ"
+      - name: Install PostgreSQL 17 (official repo, key fingerprint verified)
         run: |
           set -eu
           sudo install -d /usr/share/postgresql-common/pgdg
-          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
-          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 >/dev/null
-          /usr/lib/postgresql/17/bin/pg_dump --version
-      - name: Source counts (read-only)
+          K=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo curl -fsSL -o $K https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          FP=$(gpg --show-keys --with-colons $K | awk -F: '/^fpr/{print $10; exit}')
+          [ "$FP" = "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8" ] || { echo "::error::بصمة مفتاح PostgreSQL غير متوقعة: $FP"; exit 1; }
+          echo "deb [signed-by=$K] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-17 postgresql-client-17 >/dev/null
+          $PGBIN/pg_dump --version
+      - name: Consistent snapshot dump + source fingerprint (read-only)
+        run: bash ops/backup/snapshot_dump.sh
+      - name: Restore into isolated temporary database + exact verification
         run: |
-          set -eu; export PATH=/usr/lib/postgresql/17/bin:$PATH
-          psql "$PROD_DB_URL" -v ON_ERROR_STOP=1 -At -c "show server_version" | sed 's/^/server_version: /'
-          psql "$PROD_DB_URL" -v ON_ERROR_STOP=1 -At -F' ' -c "
-            select 'auth.users', count(*) from auth.users
-            union all select format('%I.%I',schemaname,relname), n_live_tup from pg_stat_user_tables where schemaname='public' order by 1" > src_counts.txt
-          psql "$PROD_DB_URL" -v ON_ERROR_STOP=1 -At -F' ' -c "
-            select 'public.'||t, (xpath('/row/c/text()', query_to_xml(format('select count(*) c from public.%I',t),false,true,'')))[1]::text::bigint
-            from unnest(array['profiles','server_players','servers','messages','econ_ledger']) t where to_regclass('public.'||t) is not null" > exact_counts.txt
-          echo "exact counts:"; cat exact_counts.txt
-      - name: Full dump (custom format, consistent snapshot)
-        run: |
-          set -eu; export PATH=/usr/lib/postgresql/17/bin:$PATH
-          pg_dump "$PROD_DB_URL" -Fc -Z 9 --no-comments -f prod.dump
-          pg_restore --list prod.dump > toc.txt
-          for t in "public profiles" "public server_players" "public servers" "auth users"; do
-            grep -q "TABLE DATA $t " toc.txt || { echo "::error::الملف لا يحتوي بيانات $t"; exit 1; }; done
-          ls -l prod.dump | awk '{print "dump bytes:",$5}'
-      - name: Restore test into a throwaway database (no connection to production)
-        run: |
-          set -eu; export PATH=/usr/lib/postgresql/17/bin:$PATH
-          export PGPASSWORD=verify; T="postgresql://postgres@localhost:5433/restore_test"
-          psql "$T" -q -v ON_ERROR_STOP=1 -c "create schema if not exists auth; create schema if not exists extensions; do \$\$ declare n text; begin
-            foreach n in array array['anon','authenticated','service_role','supabase_admin','supabase_auth_admin','authenticator','dashboard_user','supabase_realtime_admin','supabase_storage_admin','pgbouncer'] loop
-              if not exists(select 1 from pg_roles where rolname=n) then execute format('create role %I nologin',n); end if; end loop; end \$\$;"
-          pg_restore -d "$T" --no-owner --no-privileges -n public -n auth prod.dump > restore.log 2>&1 || true
-          grep -c "error:" restore.log | sed 's/^/restore warnings (managed objects, expected): /' || true
-          fail=0
-          while read -r t n; do
-            r=$(psql "$T" -At -c "select count(*) from $t" 2>/dev/null || echo MISSING)
-            echo "$t source=$n restored=$r"
-            if [ "$r" = MISSING ] || [ "$r" -lt "$n" ]; then fail=1; fi
-          done < exact_counts.txt
-          a=$(psql "$T" -At -c "select count(*) from auth.users" 2>/dev/null || echo 0); s=$(grep '^auth.users' src_counts.txt | cut -d' ' -f2); echo "auth.users source=$s restored=$a"; [ "$a" -ge "$s" ] 2>/dev/null || fail=1
-          [ $fail = 0 ] || { echo "::error::اختبار الاستعادة لم يطابق الأعداد"; exit 1; }
-          echo "RESTORE TEST: OK"
+          set -eu
+          D=$RUNNER_TEMP/verifydb; $PGBIN/initdb -D $D -A trust -U postgres >/dev/null
+          $PGBIN/pg_ctl -D $D -o "-p 5433 -k $RUNNER_TEMP -c listen_addresses=''" -l $RUNNER_TEMP/v.log start >/dev/null
+          $PGBIN/createdb -h $RUNNER_TEMP -p 5433 -U postgres restore_test
+          bash ops/backup/restore_verify.sh "postgresql://postgres@/restore_test?host=$RUNNER_TEMP&port=5433"
+          $PGBIN/pg_ctl -D $D stop -m fast >/dev/null; rm -rf $D
       - name: Encrypt (AES-256) and checksum
         run: |
           set -eu
-          STAMP=$(date -u +%Y%m%d-%H%M)
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 -o "empirex-prod-$STAMP.dump.gpg" prod.dump
+          O="empirex-prod-$REQ.dump.gpg"
+          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 -o "$O" prod.dump
           shred -u prod.dump
-          sha256sum empirex-prod-*.dump.gpg | tee SHA256SUMS.txt
-          cp exact_counts.txt counts-$STAMP.txt
-      - uses: actions/upload-artifact@v4
+          sha256sum "$O" | tee SHA256SUMS.txt
+          awk '{print $1, "rows="$2, "md5="$3}' src_fp.txt > "fingerprint-$REQ.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: empirex-prod-backup
+          name: empirex-prod-backup-${{ needs.request.outputs.id }}
           path: |
             empirex-prod-*.dump.gpg
             SHA256SUMS.txt
-            counts-*.txt
+            fingerprint-*.txt
           retention-days: 30
           if-no-files-found: error

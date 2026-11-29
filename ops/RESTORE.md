@@ -6,7 +6,7 @@
 
 ```bash
 sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client gnupg   # أو عميل 17 كما في سير العمل
-# ارفع ملف .dump.gpg (من Artifact) إلى Codespace بالسحب والإفلات، ثم:
+# ارفع ملف .dump.gpg (من Artifact empirex-prod-backup-<الرقم>) إلى Codespace بالسحب والإفلات، ثم:
 sha256sum empirex-prod-*.dump.gpg     # طابِقه مع SHA256SUMS.txt
 gpg --decrypt -o prod.dump empirex-prod-*.dump.gpg   # تطلب BACKUP_PASSPHRASE
 pg_restore --list prod.dump | grep "TABLE DATA public" | head
