@@ -1689,9 +1689,10 @@ if(!S.tutDone)setTimeout(()=>tut(0),700);
  }catch(e){}
 })();
 IDL.apply();nav();view();head();
-</script><script src="config.js"></script>
+</script><script>window.__BUILD="8f5805ed"</script>
+<script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>
 <script src="social.js"></script>
-<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(function(){})</script>
+<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")){var __had=!!navigator.serviceWorker.controller,__rl=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(__had&&!__rl&&!/access_token|code=|type=|error/.test(location.search+location.hash)){__rl=true;location.reload()}});navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){try{r.update()}catch(e){}}).catch(function(){})}</script>
 </body></html>
