@@ -25,27 +25,22 @@ jobs:
     needs: request
     if: needs.request.outputs.run == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 45
     environment: production-backup
     permissions: { contents: read }
     env:
-      PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
-      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
       PRODREF: rjkytwrgtxrnpwkalfyv
+      STAGINGREF: mcsnjftcjagrlfnwxlqs
       REQ: ${{ needs.request.outputs.id }}
       PGBIN: /usr/lib/postgresql/17/bin
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: ops/backup, sparse-checkout-cone-mode: false, persist-credentials: false }
-      - name: Guard (secrets, production project, session connection)
+      - name: Guard (passphrase present)
+        env: { BACKUP_PASSPHRASE: '${{ secrets.BACKUP_PASSPHRASE }}' }
         run: |
-          set -eu
-          [ -n "${PROD_DB_URL:-}" ] || { echo "::error::السر PROD_DB_URL غير مضبوط في البيئة production-backup"; exit 1; }
-          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE يجب أن تكون 20 حرفًا على الأقل"; exit 1; }
-          case "$PROD_DB_URL" in *"$PRODREF"*) ;; *) echo "::error::الرابط لا يخص مشروع الإنتاج"; exit 1;; esac
-          case "$PROD_DB_URL" in *:6543/*) echo "::error::استخدم Session pooler (منفذ 5432) لا Transaction pooler"; exit 1;; esac
-          python3 ops/backup/check_url.py || { echo "::error::صحّح شكل PROD_DB_URL في أسرار البيئة production-backup (التفاصيل أعلاه، دون إظهار القيم)"; exit 1; }
-          echo "OK: production project (${PRODREF:0:4}…) request $REQ"
+          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE غير موجودة في البيئة production-backup أو أقصر من 20 حرفًا"; exit 1; }
+          echo "OK: request $REQ"
       - name: Install PostgreSQL 17 (official repo, key fingerprint verified)
         run: |
           set -eu
@@ -57,6 +52,11 @@ jobs:
           echo "deb [signed-by=$K] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
           sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-17 postgresql-client-17 >/dev/null
           $PGBIN/pg_dump --version
+      - name: Connection diagnostic (secrets, DNS, network, TLS, auth, permissions — no secret printed)
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          PROD_DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+        run: python3 ops/backup/conn_check.py
       - name: Consistent snapshot dump + source fingerprint (read-only)
         run: bash ops/backup/snapshot_dump.sh
       - name: Restore into isolated temporary database + exact verification
@@ -65,22 +65,23 @@ jobs:
           D=$RUNNER_TEMP/verifydb; $PGBIN/initdb -D $D -A trust -U postgres >/dev/null
           $PGBIN/pg_ctl -D $D -o "-p 5433 -k $RUNNER_TEMP -c listen_addresses=''" -l $RUNNER_TEMP/v.log start >/dev/null
           $PGBIN/createdb -h $RUNNER_TEMP -p 5433 -U postgres restore_test
-          bash ops/backup/restore_verify.sh "postgresql://postgres@/restore_test?host=$RUNNER_TEMP&port=5433"
+          env -u PGHOST -u PGHOSTADDR -u PGPORT -u PGUSER -u PGDATABASE -u PGSSLMODE -u PGPASSFILE bash ops/backup/restore_verify.sh "postgresql://postgres@/restore_test?host=$RUNNER_TEMP&port=5433"
           $PGBIN/pg_ctl -D $D stop -m fast >/dev/null; rm -rf $D
-      - name: Encrypt (AES-256) and checksum
-        run: |
-          set -eu
-          O="empirex-prod-$REQ.dump.gpg"
-          printf '%s' "$BACKUP_PASSPHRASE" | gpg --batch --yes --pinentry-mode loopback --passphrase-fd 0 --symmetric --cipher-algo AES256 --s2k-digest-algo SHA512 --s2k-count 65011712 -o "$O" prod.dump
-          shred -u prod.dump
-          sha256sum "$O" | tee SHA256SUMS.txt
-          awk '{print $1, "rows="$2, "md5="$3}' src_fp.txt > "fingerprint-$REQ.txt"
+      - name: Encrypt (AES-256), checksum, verify the encrypted file
+        env: { BACKUP_PASSPHRASE: '${{ secrets.BACKUP_PASSPHRASE }}' }
+        run: bash ops/backup/encrypt_verify.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: empirex-prod-backup-${{ needs.request.outputs.id }}
           path: |
-            empirex-prod-*.dump.gpg
-            SHA256SUMS.txt
-            fingerprint-*.txt
+            upload/empirex-prod-*.dump.gpg
+            upload/SHA256SUMS.txt
+            upload/fingerprint-*.txt
           retention-days: 30
           if-no-files-found: error
+      - name: Cleanup (always)
+        if: always()
+        run: |
+          shred -u prod.dump 2>/dev/null || true
+          [ -d "$RUNNER_TEMP/pg" ] && find "$RUNNER_TEMP/pg" -type f -exec shred -u {} + ; rm -rf "$RUNNER_TEMP/pg" "$RUNNER_TEMP/verifydb"
+          echo "cleanup done"
