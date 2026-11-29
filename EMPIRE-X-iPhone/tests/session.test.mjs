@@ -10,7 +10,7 @@ function stub(o){const calls=[];const store={s:o.session||null};
    if(n=='my_profile')return{data:{id:uid,name:'لاعب',banned:false,is_admin:false},error:null};
    if(n=='list_servers')return{data:[{id:SV,name:'سيرفر 1',players:1,max_players:174,status:'open',is_private:false}],error:null};
    if(n=='load_state'){const j=(o.joined||{})[uid];if(j&&a.p_server==SV)return{data:{version:1,now:new Date().toISOString(),state:j.state,country_id:j.country,name:'لاعب',flagged:false},error:null};return{data:null,error:{message:'NOT_JOINED'}}}
-   if(n=='taken_countries')return{data:[],error:null};return{data:null,error:null}},
+   if(n=='save_state')return{data:{version:(a.p_version||0)+1,dia:20},error:null};if(n=='taken_countries')return{data:[],error:null};return{data:null,error:null}},
   channel:()=>({on(){return this},subscribe(){return this}}),from:()=>({select:async()=>({data:[]})})};return{c,calls,store}}
 function page(o){const st=stub(o);const url=o.url||'https://empirexgame.com/';
  const cfg=o.noCfg?'{}':'{SUPABASE_URL:"http://x",SUPABASE_ANON_KEY:"k"}';
