@@ -1,6 +1,6 @@
 -- EMPIRE X | امباير اكس — 0007: أداء الأسهم التلقائي، أسعار موحدة بإحصاءات، عرض سعر قبل التأكيد، إيقاف تداول، حد حيازة، حفظ أول آمن
 -- يُشغَّل بعد 0006. لا يُشغَّل على القاعدة الحقيقية قبل موافقة المالك. إضافي: لا حذف لبيانات اللاعبين.
-insert into public.game_settings(key,value) values ('stock_max_hold','5000'),('stock_slip','0.02'),('stock_halt','0.25'),('perf_step','0.05'),('first_save_res_max','5000'),('stock_refresh_sec','300') on conflict do nothing;
+insert into public.game_settings(key,value) values ('stock_max_hold','5000'),('stock_slip','0.02'),('stock_halt','0.25'),('perf_step','0.05'),('first_save_res_max','5000'),('stock_refresh_sec','300'),('stock_daily_vol','250000') on conflict do nothing;
 
 create table if not exists public.stock_snap(server_id uuid not null references public.servers(id) on delete cascade, sym text not null, ts timestamptz not null, price numeric not null, primary key(server_id,sym,ts));
 create table if not exists public.stock_meta(server_id uuid primary key references public.servers(id) on delete cascade, refreshed_at timestamptz not null default 'epoch', last_factors jsonb);
@@ -35,11 +35,14 @@ begin
       if stab is null then stab:=0.65; debt:=0; end if;
       fac:=0;
     end if;
-    noise:=((abs(hashtext(c.sym||slot::text||p_server::text))%1000)/1000.0-0.5)*0.06;
+    noise:=0;
     target:=ev*(0.85+0.3*stab)*(1+0.15*fac)*(1-0.1*coalesce(debt,0))*(1+noise);
     target:=greatest(0.6,least(1.6,target));
     select * into s from public.stock_state where server_id=p_server and sym=c.sym;
-    np:=coalesce(s.perf,1); np:=np+greatest(-setting('perf_step'),least(setting('perf_step'),target-np));
+    np:=coalesce(s.perf,1);
+    -- الأساسيات تسحب ببطء (≤20% من الخطوة) + مشي عشوائي مستقل لكل شركة: لا اتجاه متوقع للمراجحة، والحركة الكلية ≤ perf_step
+    np:=np+greatest(-setting('perf_step')*0.2,least(setting('perf_step')*0.2,target-np))+(random()-0.5)*setting('perf_step')*0.6;
+    np:=greatest(0.6,least(1.6,np));
     insert into public.stock_state(server_id,sym,perf,updated_at) values(p_server,c.sym,round(np,4),now()) on conflict(server_id,sym) do update set perf=excluded.perf,updated_at=now();
     factors:=factors||jsonb_build_object(c.sym,jsonb_build_object('target',round(target,4),'ev',round(ev,3),'stab',round(stab,3),'fac',round(coalesce(fac,0),3),'debt',round(coalesce(debt,0),3)));
   end loop;
@@ -99,6 +102,25 @@ begin
 end $$;
 revoke execute on function public.admin_set_stock_perf(uuid,text,numeric,text) from public, anon; grant execute on function public.admin_set_stock_perf(uuid,text,numeric,text) to authenticated, service_role;
 
+-- إعدادات المالك: تحقق من الحدود (يمنع قيمة غير رقمية أو متطرفة تكسر الاقتصاد) + تسجيل before/after. الحد اليومي stock_daily_vol قابل للتعديل من لوحة المالك.
+create or replace function public.admin_set_setting(p_key text,p_value jsonb) returns void language plpgsql security definer set search_path=public as $$
+declare v numeric; lo numeric; hi numeric; old jsonb;
+begin perform public.admin_guard();
+  select value into old from public.game_settings where key=p_key;
+  if old is null then raise exception 'UNKNOWN_SETTING'; end if;
+  begin v:=(p_value#>>'{}')::numeric; exception when others then raise exception 'BAD_VALUE'; end;
+  select b[1],b[2] into lo,hi from (select case p_key
+    when 'stock_daily_vol' then array[10000,5000000] when 'stock_max_hold' then array[100,50000] when 'stock_max_qty' then array[1,5000]
+    when 'stock_slip' then array[0.005,0.2] when 'stock_halt' then array[0.1,0.9] when 'perf_step' then array[0.01,0.15]
+    when 'stock_min_hold_sec' then array[0,3600] when 'stock_refresh_sec' then array[60,3600] when 'first_save_res_max' then array[1000,50000]
+    when 'econ_enforce_shares' then array[0,1] when 'res_max_hourly' then array[1,1000000] when 'res_burst' then array[1,1000000]
+    when 'dia_free_daily' then array[0,100000] when 'max_state_bytes' then array[100000,10000000] when 'max_clock_skew_sec' then array[10,86400]
+    else array[0,1e12] end::numeric[] b) x;
+  if v<lo or v>hi then raise exception 'OUT_OF_RANGE:%..%',lo,hi; end if;
+  update public.game_settings set value=to_jsonb(v) where key=p_key;
+  insert into public.audit_log(actor,action,detail) values(auth.uid(),'set_setting',jsonb_build_object('key',p_key,'before',old,'after',to_jsonb(v)));
+end $$;
+
 -- التداول: يضيف حد الحيازة، إيقاف التداول، تحمّل انزلاق السعر (إعادة موافقة)، وسقف المخزن
 drop function if exists public.trade_stock(uuid,text,text,int,text,int);
 create or replace function public.trade_stock(p_server uuid,p_op text,p_sym text,p_qty int,p_side text,p_version int default null,p_expect numeric default null) returns jsonb language plpgsql security definer set search_path=public as $$
@@ -125,6 +147,8 @@ begin
     if c.kind='national' and coalesce(st->'comp'->>p_sym,'')='' then raise exception 'NOT_LISTED'; end if;
     if c.kind='foreign' and p_sym=r.country_id then raise exception 'OWN_COUNTRY_COMPANY'; end if;
     if hold+p_qty>setting('stock_max_hold') then raise exception 'HOLD_LIMIT'; end if;
+    -- الحد اليومي لحجم الشراء (يحدّ من المراجحة)؛ البيع لا يُحظر أبدًا حتى لا يُحبَس اللاعب في مركز خاسر
+    if coalesce((select sum((detail->>'amount')::numeric) from public.econ_ledger where user_id=auth.uid() and kind='stock_buy' and created_at>now()-interval '24 hours'),0)+price*p_qty>setting('stock_daily_vol') then raise exception 'DAILY_LIMIT'; end if;
     amt:=round(price*p_qty*1.01,2);
     if gold<amt then raise exception 'INSUFFICIENT_FUNDS'; end if;
     newgold:=gold-amt;

@@ -9,6 +9,7 @@ for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0
 const as=async(u,sql,p)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{return{r:(await db.query(sql,p||[])).rows}}catch(e){return{e:e.message}}finally{await db.exec('reset role')}};
 const mk=async(email,name)=>(await db.query(`insert into auth.users(email,raw_user_meta_data) values($1,$2) returning id`,[email,JSON.stringify({name})])).rows[0].id;
 const ADM=await mk('admin@x.com','م');await db.exec(`update public.profiles set is_admin=true where id='${ADM}'`);
+await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
 const A=await mk('a@x.com','أ'),B=await mk('b@x.com','ب');
 const SV=(await as(ADM,`select public.admin_create_server('اقتصاد',50,false,null) v`)).r[0].v;
 await as(A,`select public.join_server('${SV}','sa')`);await as(B,`select public.join_server('${SV}','de')`);
@@ -89,6 +90,17 @@ await db.exec(`update public.server_players set flagged=false,violations=0 where
 cur=await gs(A);await as(A,`select public.trade_stock('${SV}','op-ver-0001','kr',1,'buy')`);r=await save(A,cur.state,cur.v);ok(r.e&&/VERSION_CONFLICT/.test(r.e),'حفظ بنسخة قديمة بعد صفقة يُرفض (لا محو للصفقة)');
 cur=await gs(A);r=await as(A,`select public.trade_stock('${SV}','op-ver-0002','kr',1,'buy',${cur.v-1})`);ok(r.e&&/VERSION_CONFLICT/.test(r.e),'تداول بنسخة قديمة مرفوض (جهاز قديم)');
 r=await as(A,`select public.trade_stock('${SV}','op-ver-0003','kr',1,'buy',${cur.v}) t`);ok(!r.e&&r.r[0].t.version==cur.v+1,'تداول بنسخة حالية ينجح ويرفع النسخة '+r.e);
+await db.exec(`update public.game_settings set value='1000' where key='stock_daily_vol'`);
+r=await as(B,`select public.trade_stock('${SV}','op-day-0001','fr',100,'buy')`);ok(r.e&&/DAILY_LIMIT/.test(r.e),'الحد اليومي لحجم الشراء');
+await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
+// ---- إعدادات المالك: الحد اليومي قابل للتعديل بحدود وتسجيل
+r=await as(A,`select public.admin_set_setting('stock_daily_vol','300000'::jsonb)`);ok(r.e,'غير المدير لا يعدّل الإعدادات');
+r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','300000'::jsonb)`);ok(!r.e&&Number((await db.query(`select value#>>'{}' v from public.game_settings where key='stock_daily_vol'`)).rows[0].v)==300000,'المدير يعدّل الحد اليومي '+r.e);
+r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','5'::jsonb)`);ok(r.e&&/OUT_OF_RANGE/.test(r.e),'قيمة خارج الحدود مرفوضة');
+r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','"abc"'::jsonb)`);ok(r.e&&/BAD_VALUE/.test(r.e),'قيمة غير رقمية مرفوضة');
+r=await as(ADM,`select public.admin_set_setting('no_such_key','1'::jsonb)`);ok(r.e&&/UNKNOWN_SETTING/.test(r.e),'مفتاح غير معروف مرفوض');
+ok((await db.query(`select count(*)::int c from public.audit_log where action='set_setting' and detail ? 'before' and detail->>'key'='stock_daily_vol'`)).rows[0].c==1,'تعديل الإعداد مسجل before/after');
+await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
 // ---- صلاحيات الدفتر
 r=await as(B,`select count(*)::int c from public.econ_ledger where user_id='${A}'`);ok(r.r[0].c==0,'RLS: لا يرى دفتر غيره');
 r=await as(A,`insert into public.econ_ledger(user_id,server_id,op_id,kind) values('${A}','${SV}','forged-op-1','x')`);ok(r.e,'لا كتابة مباشرة في الدفتر');
@@ -112,7 +124,7 @@ await db.exec(`update public.server_players set state=jsonb_set(state,'{res,gold
 // المؤشرات: لكل شركة حركتها
 r=await as(C,`select * from public.get_stock_prices('${SV2}')`);const P0=r.r;ok(P0.length==14&&P0[0].open_day!=null&&P0[0].halted===false,'get_stock_prices: إحصاءات اليوم والإيقاف');
 const f=(await db.query(`select last_factors f from public.stock_meta where server_id='${SV2}'`)).rows[0].f;
-ok(new Set(Object.values(f).map(x=>x.target)).size>=8,'لكل شركة هدف أداء مستقل: '+new Set(Object.values(f).map(x=>x.target)).size);
+{const pf0=(await db.query(`select perf from public.stock_state where server_id='${SV2}'`)).rows;ok(new Set(pf0.map(x=>String(x.perf))).size>=8,'لكل شركة حركة مستقلة (مشي عشوائي): '+new Set(pf0.map(x=>String(x.perf))).size+' قيمة مختلفة');}
 const perfs=(await db.query(`select sym,perf from public.stock_state where server_id='${SV2}'`)).rows;ok(perfs.every(x=>Math.abs(x.perf-1)<=0.0501),'خطوة الأداء ≤ 5% لكل تحديث');
 // الأداء يتأثر بالمحفزات: مصنع قطاع + حدث عالمي
 await db.exec(`update public.stock_meta set refreshed_at='epoch'`);await db.exec(`update public.server_players set state=state||'{"fac":{"petro":30},"comp":{"petro":1}}'::jsonb where user_id='${D}'`);
