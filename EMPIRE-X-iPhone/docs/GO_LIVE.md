@@ -1,0 +1,42 @@
+# الربط الفعلي: الدومين + Vercel + Resend + Supabase + Google (خطوات تحتاج حساباتك)
+
+> **الحالة الصادقة:** لم أستطع الوصول إلى Vercel أو Supabase أو empirexgame.com من بيئتي، ولا إلى متصفحك. **لا شيء في هذه الوثيقة اختُبر فعليًا.** كل خطوة هنا تُنفَّذ من حساباتك، ثم تشغّل `tools/live_check.mjs` (للقراءة فقط) وترسل لي نتيجته لأتحقق.
+> **سرية المفاتيح:** مفتاح Resend وسر Google يُدخلان في لوحة Supabase فقط. لا تلصقهما في المحادثة ولا في الكود ولا في `config.js`.
+
+## 1) الدومين على Vercel (المشروع الحالي، بلا مشروع جديد)
+1. Vercel → المشروع `empire-x` → **Settings → Domains → Add**: `empirexgame.com` ثم `www.empirexgame.com` (اجعل أحدهما يحوّل للآخر).
+2. أضف سجلات DNS التي يعرضها Vercel بالضبط عند مزوّد الدومين (غالبًا: `A @ → 76.76.21.21` و`CNAME www → cname.vercel-dns.com`؛ اعتمد القيم الظاهرة في لوحة Vercel لأنها قد تتغير). انتظر حالة **Valid Configuration**.
+3. **Settings → Git → Production Branch:** اجعله `main` (لن ندمج الآن؛ حتى ذلك الحين أنشر الإنتاج الأول من الفرع بـ Promote على المعاينة المعتمدة، أو أبقِ الدومين على آخر نشر ناجح).
+4. **Root Directory** = `EMPIRE-X-iPhone/deploy` ومتغيرا البيئة `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (المفتاح العام فقط).
+5. **الدخول دون حساب Vercel:** الدومين الإنتاجي عام. أما روابط المعاينة فقد تطلب تسجيل Vercel إذا كان Deployment Protection مفعّلًا (Settings → Deployment Protection) — اتركه على «Standard Protection» وأعط اللاعبين الدومين الإنتاجي فقط. أوقف Vercel Toolbar (Settings → General → Vercel Toolbar) لإخفاء الأيقونة السوداء.
+6. تحقق: `SITE=https://empirexgame.com node tools/live_check.mjs` ثم افتح الموقع من نافذة خاصة، وتأكد أن التذييل/التشخيص `/diag.html` يعرض آخر نسخة.
+
+## 2) Resend ⇄ Supabase (البريد)
+1. Resend → **Domains → Add** `empirexgame.com` → أضف سجلات DNS (SPF/DKIM) كما تعرضها Resend → **Verify** (يجب أن تصبح Verified).
+2. Supabase → **Authentication → Emails → SMTP Settings → Enable Custom SMTP:**
+   - Sender email: `no-reply@empirexgame.com` · Sender name: `EMPIRE X | امباير اكس`
+   - Host: `smtp.resend.com` · Port: `465` (أو 587) · Username: `resend` · Password: *مفتاح API الخاص بك* (يُلصق هنا فقط).
+3. **Authentication → Providers → Email:** فعّل **Confirm email**. (يُفضّل رفع حد الإرسال من Rate Limits بعد تفعيل SMTP المخصص.)
+4. **Authentication → Email Templates:** عرّب Confirm signup وReset password. مثال لنص التأكيد: «مرحبًا بك في EMPIRE X | امباير اكس — اضغط الرابط لتأكيد بريدك.» ونص الاستعادة: «طلبت استعادة كلمة المرور — اضغط الرابط لاختيار كلمة جديدة. إن لم تطلب ذلك فتجاهل الرسالة.»
+
+## 3) روابط التوجيه (Auth → URL Configuration)
+- **Site URL:** `https://empirexgame.com`
+- **Redirect URLs:** `https://empirexgame.com/**` و`https://www.empirexgame.com/**` و`https://empire-x-*-empire-x3.vercel.app/**` (للمعاينة) و`http://localhost:*/**` للتطوير. عند بناء تطبيقي iOS/Android (Capacitor) أضف مخططهما لاحقًا (مثل `com.empirex.game://auth-callback`) — لم يُبنَيا بعد.
+
+## 4) تسجيل الدخول بـ Google
+1. Google Cloud Console → مشروع → **OAuth consent screen** (External، اسم التطبيق EMPIRE X، النطاق `empirexgame.com`) → **Credentials → Create OAuth client ID (Web)**.
+2. **Authorized redirect URI:** `https://rjkytwrgtxrnpwkalfyv.supabase.co/auth/v1/callback` · **Authorized JavaScript origins:** `https://empirexgame.com`.
+3. Supabase → **Authentication → Providers → Google:** فعّل والصق Client ID وClient Secret (هناك فقط).
+4. الواجهة تحتوي زر Google جاهزًا (`signInWithOAuth`) لكنه لم يُجرَّب فعليًا. جرّبه بعد الإعداد وأرسل لي النتيجة.
+
+## 5) ترتيب الاختبار الفعلي (بعد 1–4، وبعد مراجعتك لـ `docs/SQL_ROLLOUT.md`)
+1. **نسخة احتياطية** ثم تطبيق 0005 → 0006 → 0007 على **Staging أولًا** (انظر SQL_ROLLOUT.md).
+2. إنشاء حساب ببريد حقيقي → وصول رسالة التأكيد → فتح الرابط → الدخول.
+3. «نسيت كلمة المرور» → وصول الرسالة → تعيين كلمة جديدة → الدخول.
+4. حفظ التقدم ثم الدخول من جهاز/متصفح آخر واستعادته.
+5. حسابان بدولتين مختلفتين في سيرفر واحد؛ تداول أسهم من كليهما معًا.
+6. اختبار ضغط تدريجي (10 → 50 → 100 → 174 حسابًا) يحتاج حسابات اختبار؛ لا أنشئها أنا على القاعدة الحقيقية دون موافقتك. بدلها: ننفّذه على Staging بسكربت يستخدم حسابات اختبار مخصصة.
+7. قياس زمن الاستجابة: `tools/live_check.mjs` يقيس أساسًا (health) ويُشغَّل من جهازك؛ قياس التداول الحقيقي يتم أثناء اختبار الضغط على Staging.
+
+## 6) بنية مشتركة للموقع وتطبيقي iOS/Android
+كلها تستخدم نفس مشروع Supabase والحسابات والسيرفرات؛ اللعبة تقرأ `SUPABASE_URL` والمفتاح العام من `config.js`/المتغيرات، ولا منطق مرتبط بنطاق الموقع. المطلوب لاحقًا فقط: مخطط روابط التوجيه للتطبيقات (البند 3) وإعداد Google OAuth لكل منصة. لا تغيير في قاعدة البيانات مطلوب لذلك.
