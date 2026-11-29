@@ -15,6 +15,10 @@
     {
      "key": "X-Frame-Options",
      "value": "SAMEORIGIN"
+    },
+    {
+     "key": "Strict-Transport-Security",
+     "value": "max-age=31536000"
     }
    ]
   },
@@ -26,7 +30,42 @@
      "value": "no-cache"
     }
    ]
+  },
+  {
+   "source": "/(diag|admin).html",
+   "headers": [
+    {
+     "key": "X-Robots-Tag",
+     "value": "noindex, nofollow"
+    },
+    {
+     "key": "Cache-Control",
+     "value": "no-store"
+    }
+   ]
+  },
+  {
+   "source": "/config.js",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-store"
+    }
+   ]
   }
  ],
- "buildCommand": "python3 write-config.py"
+ "buildCommand": "python3 write-config.py",
+ "redirects": [
+  {
+   "source": "/(.*)",
+   "has": [
+    {
+     "type": "host",
+     "value": "www.empirexgame.com"
+    }
+   ],
+   "destination": "https://empirexgame.com/$1",
+   "permanent": true
+  }
+ ]
 }

@@ -29,18 +29,26 @@ rep('function resetGame(){','function resetGame(){if(window.__cloud)return toast
 tpl=(root/'deploy'/'cloud.template.js').read_text(encoding='utf-8').replace('/*COUNTRIES*/[]',json.dumps([[a,b] for a,b in countries],ensure_ascii=False))
 (out/'cloud.js').write_text(tpl,encoding='utf-8')
 (out/'social.js').write_text((root/'deploy'/'social.js').read_text(encoding='utf-8'),encoding='utf-8')
-tail='<script src="config.js"></script>\n<script src="vendor/supabase.js"></script>\n<script src="cloud.js"></script>\n<script src="social.js"></script>\n<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(function(){})</script>\n</body>'
+import hashlib as _hl
+bid=_hl.md5((h+tpl+(root/'deploy'/'social.js').read_text(encoding='utf-8')).encode('utf-8')).hexdigest()[:8]
+tail='<script>window.__BUILD="'+bid+'"</script>\n<script src="config.js"></script>\n<script src="vendor/supabase.js"></script>\n<script src="cloud.js"></script>\n<script src="social.js"></script>\n<script>if("serviceWorker" in navigator&&location.protocol.startsWith("http")){var __had=!!navigator.serviceWorker.controller,__rl=false;navigator.serviceWorker.addEventListener("controllerchange",function(){if(__had&&!__rl&&!/access_token|code=|type=|error/.test(location.search+location.hash)){__rl=true;location.reload()}});navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(function(r){try{r.update()}catch(e){}}).catch(function(){})}</script>\n</body>'
 assert '</body>' in h;h=h.replace('</body>',tail,1)
 (out/'index.html').write_text(h,encoding='utf-8')
+(out/'diag.html').write_text((root/'deploy'/'diag.template.html').read_text(encoding='utf-8').replace('{{EN}}',B['en']),encoding='utf-8')
 (out/'admin.html').write_text((root/'deploy'/'admin.template.html').read_text(encoding='utf-8').replace('{{EN}}',B['en']).replace('{{AR}}',B['ar']),encoding='utf-8')
 man={"name":f"{B['en']} | {B['ar']}","short_name":B['en'],"description":B['descAr'],"lang":"ar","dir":"rtl","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":B['navy'],"theme_color":B['navy'],"icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},{"src":"icon-512.png","sizes":"512x512","type":"image/png","purpose":"any maskable"}]}
 (out/'manifest.webmanifest').write_text(json.dumps(man,ensure_ascii=False),encoding='utf-8')
 import hashlib
-ver=hashlib.md5(h.encode('utf-8')).hexdigest()[:8]
-SW=("const V=\"ex-"+ver+"\";const SHELL=[\"./\",\"index.html\",\"cloud.js\",\"social.js\",\"config.js\",\"vendor/supabase.js\",\"manifest.webmanifest\",\"icon-192.png\",\"favicon.png\"];\n"
+ver=hashlib.md5((h+tpl).encode('utf-8')).hexdigest()[:8]
+SW=("const V=\"ex-"+ver+"\";const SHELL=[\"./\",\"index.html\",\"cloud.js\",\"social.js\",\"vendor/supabase.js\",\"manifest.webmanifest\",\"icon-192.png\",\"favicon.png\"];\n"
 "self.addEventListener(\"install\",e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>0)))).then(()=>self.skipWaiting()))});\n"
 "self.addEventListener(\"activate\",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});\n"
 "self.addEventListener(\"fetch\",e=>{const u=new URL(e.request.url);if(e.request.method!=\"GET\"||u.origin!=location.origin)return;\n"
-" e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c)).catch(()=>0)}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match(\"index.html\"))))});\n")
+" if(/\\/config\\.js$/.test(u.pathname))return;\n"
+" if(e.request.mode==\"navigate\"&&/[?&#](code|access_token|error|type)=/.test(u.search+u.hash))return;\n"
+" e.respondWith(fetch(e.request,{cache:\"no-cache\"}).then(r=>{if(r.ok&&!u.search){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c)).catch(()=>0)}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match(\"index.html\"))))});\n")
 (out/'sw.js').write_text(SW,encoding='utf-8')
+if site:
+    (out/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /diag.html\nSitemap: %s/sitemap.xml\n'%site,encoding='utf-8')
+    (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url></urlset>\n'%site,encoding='utf-8')
 print('built',len(countries),'countries;',len(h),'bytes')

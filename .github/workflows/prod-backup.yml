@@ -1,0 +1,87 @@
+# نسخة احتياطية كاملة لقاعدة Production — قراءة فقط من القاعدة، مجانية، مشفّرة، مُتحقَّق منها بالاستعادة وتطابق البصمة.
+# الطلب (لمرة واحدة): اجعل السطر الأول في ops/backup-request.txt «RUN <YYYYMMDD-HHMM>» بالوقت الحالي UTC ثم Commit على review/auth-multiplayer-check.
+# الأسرار PROD_DB_URL و BACKUP_PASSPHRASE في البيئة «production-backup» فقط (مع موافقة يدوية وتقييد الفرع). لا أسرار على مستوى المستودع.
+name: prod-backup
+on:
+  push:
+    branches: ['review/auth-multiplayer-check']
+    paths: ['ops/backup-request.txt']
+permissions: {}
+concurrency: { group: prod-backup, cancel-in-progress: false }
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    permissions: { contents: read, actions: read }
+    outputs:
+      run: ${{ steps.r.outputs.run }}
+      id: ${{ steps.r.outputs.id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: r
+        env: { GH_TOKEN: '${{ github.token }}', BEFORE: '${{ github.event.before }}', AFTER: '${{ github.sha }}' }
+        run: bash ops/backup/request_check.sh "$BEFORE" "$AFTER"
+  backup:
+    needs: request
+    if: needs.request.outputs.run == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    environment: production-backup
+    permissions: { contents: read }
+    env:
+      PRODREF: rjkytwrgtxrnpwkalfyv
+      STAGINGREF: mcsnjftcjagrlfnwxlqs
+      REQ: ${{ needs.request.outputs.id }}
+      PGBIN: /usr/lib/postgresql/17/bin
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { sparse-checkout: ops/backup, sparse-checkout-cone-mode: false, persist-credentials: false }
+      - name: Guard (passphrase present)
+        env: { BACKUP_PASSPHRASE: '${{ secrets.BACKUP_PASSPHRASE }}' }
+        run: |
+          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "::error::BACKUP_PASSPHRASE غير موجودة في البيئة production-backup أو أقصر من 20 حرفًا"; exit 1; }
+          echo "OK: request $REQ"
+      - name: Install PostgreSQL 17 (official repo, key fingerprint verified)
+        run: |
+          set -eu
+          sudo install -d /usr/share/postgresql-common/pgdg
+          K=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          sudo curl -fsSL -o $K https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          FP=$(gpg --show-keys --with-colons $K | awk -F: '/^fpr/{print $10; exit}')
+          [ "$FP" = "B97B0AFCAA1A47F044F244A07FCC7D46ACCC4CF8" ] || { echo "::error::بصمة مفتاح PostgreSQL غير متوقعة: $FP"; exit 1; }
+          echo "deb [signed-by=$K] https://apt.postgresql.org/pub/repos/apt noble-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list >/dev/null
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-17 postgresql-client-17 >/dev/null
+          $PGBIN/pg_dump --version
+      - name: Connection diagnostic (secrets, DNS, network, TLS, auth, permissions — no secret printed)
+        env:
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+          PROD_DB_PASSWORD: ${{ secrets.PROD_DB_PASSWORD }}
+        run: python3 ops/backup/conn_check.py
+      - name: Consistent snapshot dump + source fingerprint (read-only)
+        run: bash ops/backup/snapshot_dump.sh
+      - name: Restore into isolated temporary database + exact verification
+        run: |
+          set -eu
+          D=$RUNNER_TEMP/verifydb; $PGBIN/initdb -D $D -A trust -U postgres >/dev/null
+          $PGBIN/pg_ctl -D $D -o "-p 5433 -k $RUNNER_TEMP -c listen_addresses=''" -l $RUNNER_TEMP/v.log start >/dev/null
+          $PGBIN/createdb -h $RUNNER_TEMP -p 5433 -U postgres restore_test
+          env -u PGHOST -u PGHOSTADDR -u PGPORT -u PGUSER -u PGDATABASE -u PGSSLMODE -u PGPASSFILE bash ops/backup/restore_verify.sh "postgresql://postgres@/restore_test?host=$RUNNER_TEMP&port=5433"
+          $PGBIN/pg_ctl -D $D stop -m fast >/dev/null; rm -rf $D
+      - name: Encrypt (AES-256), checksum, verify the encrypted file
+        env: { BACKUP_PASSPHRASE: '${{ secrets.BACKUP_PASSPHRASE }}' }
+        run: bash ops/backup/encrypt_verify.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: empirex-prod-backup-${{ needs.request.outputs.id }}
+          path: |
+            upload/empirex-prod-*.dump.gpg
+            upload/SHA256SUMS.txt
+            upload/fingerprint-*.txt
+          retention-days: 30
+          if-no-files-found: error
+      - name: Cleanup (always)
+        if: always()
+        run: |
+          shred -u prod.dump 2>/dev/null || true
+          [ -d "$RUNNER_TEMP/pg" ] && find "$RUNNER_TEMP/pg" -type f -exec shred -u {} + ; rm -rf "$RUNNER_TEMP/pg" "$RUNNER_TEMP/verifydb"
+          echo "cleanup done"

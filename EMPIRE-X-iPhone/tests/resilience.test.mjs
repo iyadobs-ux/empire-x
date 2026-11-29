@@ -14,7 +14,7 @@ async function plain(opts,cfgBody,routes){const ctx=await b.newContext(opts||{vi
  ok(await mainLen(p)>200&&!(await panel(p)),'التشغيل المحلي يعرض اللعبة بعد الفشل ('+await mainLen(p)+')');await ctx.close()}
 // 2) إعدادات Supabase خاطئة
 {const {ctx,p}=await plain(null,'window.GAME_CONFIG={SUPABASE_URL:"not a url",SUPABASE_ANON_KEY:"x"};');await p.goto(url);await p.waitForTimeout(4500);
- ok(await mainLen(p)>200,'رابط Supabase غير صالح: اللعبة تعمل محليًا بدل الشاشة الفارغة ('+await mainLen(p)+')');await ctx.close()}
+ ok(await p.$('#cloudov #fc_r'),'رابط Supabase غير صالح: شاشة خطأ واضحة بزر إعادة المحاولة (فشل مغلق، لا دخول محلي)');ok(await mainLen(p)<200,'اللعبة لم تبدأ دون مصادقة ('+await mainLen(p)+')');await ctx.close()}
 // 3) خطأ برمجي أثناء بدء اللعبة
 {const {ctx,p}=await plain(null,null,async p=>{await p.route(u=>u.pathname=='/'||u.pathname=='/index.html',async r=>{const resp=await r.fetch();let t=await resp.text();t=t.replace('let S={res:','throw new Error("boom-test");let S={res:');await r.fulfill({response:resp,body:t})})});await p.goto(url);await p.waitForTimeout(5500);
  const t=await panel(p);ok(t&&/boom-test/.test(t)&&/تعذّر تشغيل اللعبة/.test(t),'خطأ بدء اللعبة: رسالة واضحة بالتفاصيل');
