@@ -43,6 +43,15 @@
      "value": "no-store"
     }
    ]
+  },
+  {
+   "source": "/config.js",
+   "headers": [
+    {
+     "key": "Cache-Control",
+     "value": "no-store"
+    }
+   ]
   }
  ],
  "buildCommand": "python3 write-config.py",

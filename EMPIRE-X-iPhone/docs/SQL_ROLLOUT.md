@@ -52,6 +52,30 @@ select has_function_privilege('authenticated','public.refresh_stock_perf(uuid)',
 ```
 **التراجع:** `drop function public.get_stock_prices(uuid), public.trade_stock(uuid,text,text,int,text,int,numeric), public.admin_set_stock_perf(uuid,text,numeric,text), public.quote_stock(uuid,text,int,text), public.refresh_stock_perf(uuid), public.stock_halted(uuid,text);` ثم أعد تشغيل `0006_economy_guard.sql` كاملًا (آمن: create or replace / if not exists).
 
+## 4ب) الخطوتان 0008 و0009 (تحصين أمني + التحقق من مدخلات التداول) — على Staging أولًا
+
+**ماذا تفعلان (لا تمسّان أي بيانات، قابلتان للتكرار):**
+- 0008: `search_path = public, pg_temp` للدوال الست (`server_now`, `state_level`, `dm_channel`, `infra_violations`, `profiles_pid`, `need_auth`) ولكل دوال `public` (يمنع حجب الجداول بجداول مؤقتة)؛ سحب `setting()` من المستخدمين (كانت تكشف عتبات الحماية)؛ `chan_ok` لا تُجيب عن عضوية مستخدم آخر.
+- 0009: غلاف لـ `trade_stock` يتحقق من المدخلات (معرّف العملية 8–64 حرفًا آمنًا، الرمز، الجانب، الكمية، السعر المتوقع > 0) ثم يستدعي الدالة الأصلية بعد إعادة تسميتها `_trade_stock_core` (غير متاحة للمستخدمين)؛ `quote_stock` يتحقق من الجانب والكمية والحظر؛ `save_state` يقيس الحجم النصي الفعلي بدل المضغوط.
+
+**التطبيق:** SQL Editor ← الصق `0008_security_hardening.sql` ← Run ← ثم `0009_trade_input_validation.sql` ← Run.
+
+**التحقق:**
+```sql
+-- يجب أن يعيد 0 صفوف
+select p.oid::regprocedure from pg_proc p where pronamespace='public'::regnamespace and prokind='f'
+ and not exists(select 1 from pg_options_to_table(p.proconfig) o where o.option_name='search_path' and o.option_value like '%pg_temp');
+-- يجب: false, false, true
+select has_function_privilege('authenticated','public.setting(text)','execute'),
+       has_function_privilege('authenticated','public._trade_stock_core(uuid,text,text,int,text,int,numeric)','execute'),
+       has_function_privilege('authenticated','public.trade_stock(uuid,text,text,int,text,int,numeric)','execute');
+```
+ثم شغّل `audit.sql` (للقراءة فقط) واحتفظ بالنتيجة.
+
+**التراجع:** 0009 ← `drop function public.trade_stock(uuid,text,text,int,text,int,numeric); alter function public._trade_stock_core(uuid,text,text,int,text,int,numeric) rename to trade_stock; grant execute on function public.trade_stock(uuid,text,text,int,text,int,numeric) to authenticated;` ثم أعد تشغيل تعريف `quote_stock` و`save_state` من 0007. 0008 ← `grant execute on function public.setting(text) to authenticated;` (search_path لا يحتاج تراجعًا).
+
+**الجداول الثمانية بلا سياسات** (`audit_log, chat_sanctions, chat_words, error_log, game_settings, reports, stock_meta, stock_snap`): RLS مفعّل ولا صلاحيات مباشرة للمستخدمين ← مغلقة تمامًا، والوصول فقط عبر دوال محروسة (مثل `admin_settings`). هذا مقصود؛ مختبر محليًا (قراءة/كتابة مباشرة مرفوضة).
+
 ## 5) اختبار دخان بعد كل خطوة (حسابان تجريبيان)
 1. سجّل حسابين جديدين على السيرفر التجريبي وادخل كلاعبَين بدولتين مختلفتين.
 2. من الواجهة: افتح البورصة، اشترِ سهمًا أجنبيًا (يظهر نافذة التأكيد)، ثم تحقق:

@@ -4,7 +4,7 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,password text,raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;`);
-for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
+for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0008_security_hardening'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 const S1='00000000-0000-0000-0000-0000000000a1';
 await db.exec(`insert into public.servers(id,name,max_players) values('${S1}','سيرفر 1',50)`);
 const SETS=new Set(['list_servers','get_roster','pending_gifts','admin_players','admin_settings','admin_purchases','admin_logs','admin_server_countries','my_channels','fetch_messages','list_friends','list_blocks','search_players','get_offers','my_deliveries','my_offers','admin_reports','admin_report_context','admin_sanctions']);
