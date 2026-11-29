@@ -91,10 +91,13 @@ P3.w.eval("S.sh.us=500");$(P3.w,'acbtn').click();await wait(1000);const sy3=P3.w
 const rj=(await db.query(`select detail from public.audit_log where action='save_rejected' order by id desc limit 1`)).rows[0];
 ok(rj&&JSON.stringify(rj.detail).includes('sh_us'),'الإنفاذ مفعّل: الغش في الأسهم محليًا يُرفض عند المزامنة: '+JSON.stringify(rj));
 ok((await db.query(`select state->'sh'->>'us' u from public.server_players where country_id='fr'`)).rows[0].u=='20','قيمة الخادم لم تتغير بعد محاولة الغش');
-// ترتيب النشر: لو نُشرت الواجهة قبل تطبيق 0007 على القاعدة (دالة quote_stock غير موجودة) تبقى اللعبة قابلة للعب بالتداول القديم دون كسر
+// غياب تحديثات القاعدة (دالة quote_stock غير موجودة): يُعطَّل التداول مؤقتًا ولا رجوع لتداول محلي غير محمي
 await db.exec(`update public.game_settings set value='0' where key='econ_enforce_shares'`);
-globalThis.MISSING=new Set(['quote_stock']);const P4=await login('p4@x.com','رابع','it');autoOk(P4.w);
-const ledger0=(await db.query(`select count(*)::int c from public.econ_ledger`)).rows[0].c;P4.w.eval("buySh('jp',1)");await wait(1500);
-ok(P4.w.eval('S.sh.jp')==1&&(await db.query(`select count(*)::int c from public.econ_ledger`)).rows[0].c==ledger0,'الواجهة قبل 0007: رجوع للتداول المحلي دون كسر (لا صفقة على الخادم)');
+globalThis.MISSING=new Set(['quote_stock']);const P4=await login('p4@x.com','رابع','it');autoOk(P4.w);P4.w.toast=m=>(P4.w.__t=P4.w.__t||[]).push(m);
+const ledger0=(await db.query(`select count(*)::int c from public.econ_ledger`)).rows[0].c,g4=P4.w.eval('S.res.gold');P4.w.eval("buySh('jp',1)");await wait(1500);
+ok(!P4.w.eval('S.sh.jp')&&(await db.query(`select count(*)::int c from public.econ_ledger`)).rows[0].c==ledger0&&Math.abs(P4.w.eval('S.res.gold')-g4)<50,'غياب 0007: لا شراء محلي ولا على الخادم (تداول معطّل)');
+ok((P4.w.__t||[]).some(x=>/التداول متوقف مؤقتًا/.test(x)),'رسالة واضحة: التداول متوقف مؤقتًا');
+P4.w.eval("S.tab='bourse';view()");ok(/التداول متوقف مؤقتًا/.test(P4.w.document.getElementById('main').textContent),'لافتة إيقاف التداول في البورصة');
+P4.w.eval("sellSh('jp',1)");await wait(300);
 globalThis.MISSING=null;
 console.log(JSON.stringify((await db.query("select detail from public.audit_log where action='save_rejected'")).rows));console.log(`TRADE E2E: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);
