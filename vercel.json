@@ -1,4 +1,7 @@
 {
  "buildCommand": "python3 EMPIRE-X-iPhone/deploy/write-config.py",
- "outputDirectory": "EMPIRE-X-iPhone/deploy/public"
+ "outputDirectory": "EMPIRE-X-iPhone/deploy/public",
+ "redirects": [
+  {"source": "/(.*)", "has": [{"type": "host", "value": "www.empirexgame.com"}], "destination": "https://empirexgame.com/$1", "permanent": true}
+ ]
 }

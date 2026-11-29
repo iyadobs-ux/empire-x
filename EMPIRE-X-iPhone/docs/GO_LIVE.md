@@ -40,3 +40,12 @@
 
 ## 6) بنية مشتركة للموقع وتطبيقي iOS/Android
 كلها تستخدم نفس مشروع Supabase والحسابات والسيرفرات؛ اللعبة تقرأ `SUPABASE_URL` والمفتاح العام من `config.js`/المتغيرات، ولا منطق مرتبط بنطاق الموقع. المطلوب لاحقًا فقط: مخطط روابط التوجيه للتطبيقات (البند 3) وإعداد Google OAuth لكل منصة. لا تغيير في قاعدة البيانات مطلوب لذلك.
+
+## 7) اعتماد الدومين الرسمي في الكود (نُفِّذ ومُختبر محليًا — الأثر الفعلي يظهر بعد النشر)
+- الرابط الرسمي: `https://empirexgame.com` (canonical وog:url وog:image مطلق، robots.txt وsitemap.xml).
+- `www.empirexgame.com` يحوَّل دائمًا (308) إلى الدومين الرئيسي من `vercel.json`، وأُضيف HSTS.
+- روابط تأكيد البريد واستعادة كلمة المرور وGoogle تُبنى من `siteBase()`: الدومين الرسمي في الإنتاج، `localhost` للتطوير، ومعاينات `empire-x*.vercel.app` تبقى على نفسها، وأي نطاق غريب يعود للرسمي (لا يمكن تسريب رابط تأكيد إلى نطاق آخر).
+- لا نطاق قديم ثابت في الكود المنشور؛ الـmanifest نسبي فيعمل كما هو داخل تطبيقي iOS/Android لاحقًا.
+- **خطوات يدوية مرتبطة (Supabase → Authentication → URL Configuration):** Site URL = `https://empirexgame.com`؛ Redirect URLs = `https://empirexgame.com/**` + `https://empire-x-*-empire-x3.vercel.app/**` + `http://localhost:*/**`. (لا حاجة لإضافة `www` لأنه يحوَّل قبل الدخول.) بدون هذه الخطوة سيفشل رابط التأكيد.
+- **Google:** Authorized JavaScript origins = `https://empirexgame.com` فقط؛ redirect URI = رابط callback الخاص بـSupabase (انظر القسم 4).
+- **Vercel:** اجعل `empirexgame.com` هو Primary Domain؛ ولا تحذف نطاق `*.vercel.app` (يستخدمه Vercel للمعاينات).

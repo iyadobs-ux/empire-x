@@ -44,4 +44,7 @@ SW=("const V=\"ex-"+ver+"\";const SHELL=[\"./\",\"index.html\",\"cloud.js\",\"so
 "self.addEventListener(\"fetch\",e=>{const u=new URL(e.request.url);if(e.request.method!=\"GET\"||u.origin!=location.origin)return;\n"
 " e.respondWith(fetch(e.request).then(r=>{if(r.ok){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c)).catch(()=>0)}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match(\"index.html\"))))});\n")
 (out/'sw.js').write_text(SW,encoding='utf-8')
+if site:
+    (out/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /diag.html\nSitemap: %s/sitemap.xml\n'%site,encoding='utf-8')
+    (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url></urlset>\n'%site,encoding='utf-8')
 print('built',len(countries),'countries;',len(h),'bytes')
