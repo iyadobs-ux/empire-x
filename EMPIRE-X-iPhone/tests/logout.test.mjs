@@ -43,8 +43,8 @@ for(const D of['Pixel 7','iPhone 14']){n++;const tag=D=='Pixel 7'?'Android':'iOS
  await p.$eval('#ac_sw',e=>e.scrollIntoView({block:'center'}));await p.tap('#ac_sw');await p.waitForTimeout(3000);
  ok(Math.abs((await goldOf(B))-(target+7))<5,tag+': تبديل الحساب يحفظ تقدم B أولًا');
  ok(!!(await p.$(C+'#em'))&&/الحساب الآخر/.test(await p.evaluate(()=>document.getElementById('cloudov').innerText)),tag+': شاشة الدخول مع «سجّل الدخول بالحساب الآخر»');
- await login(p,A);await p.waitForTimeout(1500);await cm(p);
- ok(await p.evaluate(t=>typeof S=='object'&&Math.abs(S.res.gold-t)<5,target),tag+': العودة إلى A تستعيد تقدم A فقط');
+ await login(p,A);await p.waitForFunction(()=>typeof S=='object'&&S&&S.res&&getComputedStyle(document.getElementById('cloudov')).display=='none'||!document.querySelector('#cloudov #em:not([disabled])')?.offsetParent,null,{timeout:30000}).catch(()=>0);await p.waitForFunction(()=>typeof S=='object'&&S&&S.res,null,{timeout:30000});await cm(p);
+ {const g=await p.evaluate(()=>S.res.gold);ok(Math.abs(g-target)<5,tag+': العودة إلى A تستعيد تقدم A فقط ('+g+')');ok(Math.abs(g-(target+7))>=5,tag+': لا يظهر تقدم B في حساب A')}
  ok(Math.abs((await goldOf(B))-(target+7))<5&&Math.abs((await goldOf(A))-target)<5,tag+': لا اختلاط على الخادم');
  // فشل الحفظ (انقطاع الشبكة): لا خروج صامت، خيارات واضحة
  await ctx.route('**/rest/v1/rpc/save_state',r=>r.abort());await p.evaluate(()=>{S.res.gold+=3;save();S.tab='set';nav();view()});await p.waitForTimeout(300);

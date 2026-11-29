@@ -9,6 +9,7 @@ ok(fs.readFileSync(P+'sitemap.xml','utf8').includes(`<loc>${D}/</loc>`),'sitemap
 const v=JSON.parse(fs.readFileSync('../deploy/vercel.json','utf8'));
 ok(v.redirects&&v.redirects[0].has[0].value=='www.empirexgame.com'&&v.redirects[0].destination==D+'/$1'&&v.redirects[0].permanent===true,'www → الدومين الرئيسي (308)');
 ok(v.headers[0].headers.some(h=>h.key=='Strict-Transport-Security'),'HSTS');
+{const rp='../../vercel.json';if(fs.existsSync(rp)){const R=JSON.parse(fs.readFileSync(rp,'utf8'));ok(JSON.stringify(R.headers)==JSON.stringify(v.headers)&&JSON.stringify(R.redirects)==JSON.stringify(v.redirects),'vercel.json في الجذر = deploy/vercel.json (نفس الترويسات الأمنية والتحويل أيًّا كان Root Directory)')}}
 const man=JSON.parse(fs.readFileSync(P+'manifest.webmanifest','utf8'));ok(man.start_url=='./'&&man.scope=='./','manifest نسبي (يعمل على أي نطاق ويصلح لتطبيقات الجوال)');
 // لا نطاقات قديمة ثابتة في الكود المنشور
 for(const f of ['index.html','cloud.js','social.js','sw.js'])ok(!/empire-x-swart|vercel\.app/.test(fs.readFileSync(P+f,'utf8')),'لا نطاق vercel.app ثابت في '+f);
