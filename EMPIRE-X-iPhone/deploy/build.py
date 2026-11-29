@@ -48,6 +48,13 @@ SW=("const V=\"ex-"+ver+"\";const SHELL=[\"./\",\"index.html\",\"cloud.js\",\"so
 " if(e.request.mode==\"navigate\"&&/[?&#](code|access_token|error|type)=/.test(u.search+u.hash))return;\n"
 " e.respondWith(fetch(e.request,{cache:\"no-cache\"}).then(r=>{if(r.ok&&!u.search){const c=r.clone();caches.open(V).then(x=>x.put(e.request,c)).catch(()=>0)}return r}).catch(()=>caches.match(e.request).then(m=>m||caches.match(\"index.html\"))))});\n")
 (out/'sw.js').write_text(SW,encoding='utf-8')
+# لوحة الإدارة: تطبيق مستقل تمامًا عن واجهة اللاعبين (يُقدَّم على /admin/ وعلى admin.empirexgame.com)
+adir=out/'admin'; adir.mkdir(exist_ok=True)
+ajs=''.join((root/'deploy'/'admin'/n).read_text(encoding='utf-8') for n in ('core.js','ops.js','content.js'))
+acss=(root/'deploy'/'admin'/'admin.css').read_text(encoding='utf-8')
+abid=hashlib.md5((ajs+acss).encode('utf-8')).hexdigest()[:8]
+(adir/'admin.js').write_text(ajs,encoding='utf-8'); (adir/'admin.css').write_text(acss,encoding='utf-8')
+(adir/'index.html').write_text((root/'deploy'/'admin'/'index.template.html').read_text(encoding='utf-8').replace('{{BUILD}}',abid),encoding='utf-8')
 if site:
     (out/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /diag.html\nSitemap: %s/sitemap.xml\n'%site,encoding='utf-8')
     (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url></urlset>\n'%site,encoding='utf-8')

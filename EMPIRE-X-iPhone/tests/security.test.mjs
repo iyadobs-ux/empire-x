@@ -5,7 +5,7 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;grant create on schema public to authenticated;`);
-const files=fs.readdirSync('../supabase/migrations').sort();ok(files.length==9&&files[7].startsWith('0008')&&files[8].startsWith('0009'),'9 ملفات هجرة');
+const files=fs.readdirSync('../supabase/migrations').sort();ok(files.length==13&&files[7].startsWith('0008')&&files[8].startsWith('0009')&&files[12].startsWith('0013'),'13 ملف هجرة');
 for(const f of files)await db.exec(fs.readFileSync('../supabase/migrations/'+f,'utf8'));
 const full=fs.readFileSync('../supabase/empire-x-full.sql','utf8');ok(full.includes(fs.readFileSync('../supabase/migrations/0008_security_hardening.sql','utf8'))&&full.includes(fs.readFileSync('../supabase/migrations/0009_trade_input_validation.sql','utf8'))&&/0009/.test(full.slice(0,900)),'empire-x-full.sql يتضمن 0008');
 // تطبيق الملف الكامل على قاعدة ثانية ثم إعادة 0008 (قابلية التكرار)
@@ -17,15 +17,16 @@ const six=await q(`select proname,proconfig from pg_proc where pronamespace='pub
 ok(six.length==6&&six.every(x=>/search_path=public, pg_temp/.test(JSON.stringify(x.proconfig))),'الدوال الست مضبوطة');
 const bad=await q(`select p.oid::regprocedure::text f from pg_proc p where pronamespace='public'::regnamespace and prosecdef and not exists(select 1 from pg_options_to_table(p.proconfig) o where o.option_name='search_path' and o.option_value like '%pg_temp')`);
 ok(bad.length==0,'كل SECURITY DEFINER فيها pg_temp أخيرًا: '+JSON.stringify(bad));
-ok((await q(`select count(*)::int c from pg_proc p where pronamespace='public'::regnamespace and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('public',p.oid,'execute'))`))[0].c==0,'لا دالة قابلة للتنفيذ من anon/public');
+{const an=(await q(`select proname from pg_proc p where pronamespace='public'::regnamespace and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('public',p.oid,'execute'))`)).map(x=>x.proname);ok(an.length===1&&an[0]==='game_status','الدالة الوحيدة المتاحة دون دخول: game_status (أعلام للقراءة فقط) — '+an.join(','))}
+{const gs=(await q(`select pg_get_functiondef('public.game_status()'::regprocedure) d`))[0].d;ok(/LANGUAGE sql/i.test(gs)&&/STABLE/i.test(gs)&&!/insert|update|delete/i.test(gs.replace(/update_message/g,'')),'game_status للقراءة فقط')}
 ok((await q(`select has_function_privilege('authenticated','public.setting(text)','execute') a`))[0].a==false,'setting() غير متاحة للمستخدمين');
 // admin_*: كلها محروسة
 const adm=await q(`select p.proname,pg_get_functiondef(p.oid) d from pg_proc p where pronamespace='public'::regnamespace and proname like 'admin\\_%' and has_function_privilege('authenticated',p.oid,'execute')`);
-ok(adm.length>=20&&adm.every(x=>/admin_guard\(\)|is_admin\(\)|ADMIN_ONLY/.test(x.d)),'كل admin_* المتاحة تتحقق من المشرف ('+adm.length+')');
+{const OPEN=['admin_session','admin_has','admin_accept_invite'];const bad=adm.filter(x=>!OPEN.includes(x.proname)&&!/admin_guard\(\)|is_admin\(\)|ADMIN_ONLY|_admin_require\(/.test(x.d));ok(adm.length>=70&&bad.length===0,'كل admin_* ('+adm.length+') تتحقق من الصلاحية عدا 3 مقصودة '+bad.map(x=>x.proname).join(','))}
 // الجداول: RLS مفعّل على الكل، والثمانية بلا سياسات مغلقة تمامًا
 const tb=await q(`select c.relname t,c.relrowsecurity r,(select count(*)::int from pg_policy x where x.polrelid=c.oid) pc from pg_class c where relnamespace='public'::regnamespace and relkind='r'`);
-ok(tb.length==30&&tb.every(x=>x.r),'30 جدولًا كلها RLS');
-const np=tb.filter(x=>x.pc==0).map(x=>x.t).sort();ok(np.length==8&&np.join()=='audit_log,chat_sanctions,chat_words,error_log,game_settings,reports,stock_meta,stock_snap','الجداول الثمانية بلا سياسات معروفة: '+np);
+ok(tb.length>=30&&tb.every(x=>x.r),tb.length+' جدولًا كلها RLS');
+const np=tb.filter(x=>x.pc==0).map(x=>x.t).sort();ok(['audit_log','chat_sanctions','chat_words','error_log','game_settings','reports','stock_meta','stock_snap','admin_audit','admin_members','reward_campaigns','tickets'].every(t=>np.includes(t)),'الجداول المغلقة بلا سياسات ('+np.length+') تشمل الأصلية والإدارية');
 const mk=async(e)=>(await db.query(`insert into auth.users(email) values('${e}') returning id`)).rows[0].id;
 const A=await mk('a@x.com'),B=await mk('b@x.com'),ADM=await mk('adm@x.com');await db.exec(`update public.profiles set is_admin=true where id='${ADM}'`);
 const as=async(u,sql)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{return{r:(await db.query(sql)).rows}}catch(e){return{e:e.message}}finally{await db.exec('reset role')}};
