@@ -1,4 +1,6 @@
 /* EMPIRE X — Admin Control Center (core). لا بيانات وهمية: كل ما يُعرض من دوال الخادم. كل النصوص القادمة من القاعدة تُدرج عبر textContent. */
+// نطاق الإدارة لا يستخدم Service Worker اللعبة: إزالة أي تسجيل قديم (من زيارة سابقة خاطئة لجذر النطاق) حتى لا تُخدم ملفات مخزّنة
+try{if(/^admin\./.test(location.hostname)&&navigator.serviceWorker&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})}).catch(function(){})}catch(e){}
 (function(){'use strict';
 var C=window.GAME_CONFIG||{},A=window.EXA={};
 var LS={g:function(k){try{return localStorage.getItem(k)}catch(e){return null}},s:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};

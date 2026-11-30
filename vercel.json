@@ -14,6 +14,28 @@
    "permanent": true
   },
   {
+   "source": "/",
+   "has": [
+    {
+     "type": "host",
+     "value": "admin.empirexgame.com"
+    }
+   ],
+   "destination": "/admin/",
+   "permanent": false
+  },
+  {
+   "source": "/index.html",
+   "has": [
+    {
+     "type": "host",
+     "value": "admin.empirexgame.com"
+    }
+   ],
+   "destination": "/admin/",
+   "permanent": false
+  },
+  {
    "source": "/admin",
    "destination": "/admin/",
    "permanent": false
