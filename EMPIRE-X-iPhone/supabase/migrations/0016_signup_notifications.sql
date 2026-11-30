@@ -57,8 +57,10 @@ revoke all on public.signup_notify_config, public.signup_notify_queue, public.no
 
 -- ===== سر الجدولة: يُولَّد داخل Vault (لا يراه أحد ولا يُنسخ يدويًا)
 do $$ begin
-  if exists(select 1 from pg_namespace where nspname='vault') and not exists(select 1 from vault.secrets where name='signup_notify_cron_secret') then
-    perform vault.create_secret(replace(gen_random_uuid()::text||gen_random_uuid()::text,'-',''),'signup_notify_cron_secret','EMPIRE X: سر استدعاء signup-notifications من pg_cron');
+  if exists(select 1 from pg_namespace where nspname='vault') then   -- شرطان متداخلان: لا يُحلَّل vault.secrets إن لم يوجد Vault
+    if not exists(select 1 from vault.secrets where name='signup_notify_cron_secret') then
+      perform vault.create_secret(replace(gen_random_uuid()::text||gen_random_uuid()::text,'-',''),'signup_notify_cron_secret','EMPIRE X: سر استدعاء signup-notifications من pg_cron');
+    end if;
   end if;
 end $$;
 

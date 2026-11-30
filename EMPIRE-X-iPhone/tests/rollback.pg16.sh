@@ -25,7 +25,11 @@ SQL
 cnt(){ V "select (select count(*) from public.admin_audit)||'/'||(select count(*) from public.admin_members)||'/'||(select count(*) from public.tickets)||'/'||(select count(*) from public.player_activity)||'/'||(select count(*) from public.profiles)||'/'||(select count(*) from public.server_players)"; }
 OLDF=$(grep -ohE 'function public\.admin_[a-z_]+' supabase/migrations/000*.sql | sed 's/function public\.//' | sort -u | sed "s/.*/'&'/" | paste -sd, -)
 set +e; before=$(cnt)
-# --- التراجع عن 0014–0015 أولًا
+# --- الترتيب الصحيح: 0016 ثم 0014–0015 ثم 0010–0013
+P -f supabase/rollback/rollback_0016.sql >/dev/null
+ok "$(cnt)" "$before" "0016: لا فقدان بيانات"
+ok "$(V "select count(*) from pg_trigger where tgname in ('signup_notify_enqueue')")" 0 "0016: مشغّل الإشعار أُزيل"
+ok "$(V "select count(*) from pg_trigger where tgname='on_auth_user_created'")" 1 "0016: مشغّل إنشاء الملف الأصلي باقٍ"
 P -f supabase/rollback/rollback_0014_0015.sql >/dev/null
 ok "$(cnt)" "$before" "0014–0015: لا فقدان بيانات"
 ok "$(V "select count(*) from pg_trigger where tgname='live_bump'")" 0 "0014–0015: مشغّلات الإشارات أُزيلت"

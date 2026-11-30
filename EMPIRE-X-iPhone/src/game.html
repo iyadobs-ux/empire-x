@@ -1677,7 +1677,7 @@ if(!S.tutDone)setTimeout(()=>tut(0),700);
  }catch(e){}
  // 004: سجل التعيينات والإقالات + مرشحون جدد بعد كل تغيير
  try{
-  cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5)}};
+  cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5),integ:25+(h>>>5)%70,infl:20+(h>>>7)%75,ambi:20+(h>>>9)%75}};
   function hist(a,m,nm){S.cabHist=(S.cabHist||[]).concat([{t:Date.now(),a:a,m:m,n:nm}]).slice(-60);S.cabN=(S.cabN||0)+1}
   var hire0=hire,fire0=fire;
   hire=function(m,i){var b=cabOf(m).name;hire0(m,i);var a=cabOf(m).name;if(a!=b)hist("تعيين",m,a)};
