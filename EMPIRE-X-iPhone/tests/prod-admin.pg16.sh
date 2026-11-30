@@ -58,18 +58,18 @@ SNAP="select md5(string_agg(x,'|')) from (select string_agg(id::text||email||coa
 S0=$(V "$SNAP")
 
 # ===== ٢) الذرّية: فشل قبل الالتزام لا يغيّر شيئًا
-sed 's/^commit;$/select 1\/0;\ncommit;/' $PK/11_upgrade_admin_0010_0018.sql > /tmp/broken_admin.sql
+sed 's/^commit;$/select 1\/0;\ncommit;/' $PK/11_upgrade_admin_0010_0019.sql > /tmp/broken_admin.sql
 P -f /tmp/broken_admin.sql >/dev/null 2>&1; ok $? 3 "ترقية معطوبة عمدًا تفشل"
 ok "$(V "select to_regclass('public.admin_members') is null and to_regprocedure('public.heartbeat(uuid,text)') is null")" t "بعد الفشل: لا تغيير جزئي في المخطط"
 ok "$(V "$SNAP")" "$S0" "بعد الفشل: البيانات كما هي"
 
 # ===== ٣) الترقية
-OUT=$(P -f $PK/11_upgrade_admin_0010_0018.sql 2>&1); ok $? 0 "الترقية نجحت ${OUT:0:300}"
+OUT=$(P -f $PK/11_upgrade_admin_0010_0019.sql 2>&1); ok $? 0 "الترقية نجحت ${OUT:0:300}"
 ok "$(echo "$OUT" | grep -c 'ADMIN UPGRADE OK')" 1 "نتيجة الترقية ADMIN UPGRADE OK"
 ok "$(V "$SNAP")" "$S0" "كل الحسابات والملفات والحالات والرسائل محفوظة حرفيًا"
 ok "$(V "select count(*) from public.admin_members")" 0 "لا أعضاء إدارة بعد الترقية (لا نقل لحسابات Staging)"
 ok "$(V "select value::text from public.game_settings where key='econ_enforce_shares'")" 0 "الإنفاذ الاقتصادي = 0"
-P -f $PK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; ok $? 0 "إعادة تشغيل الترقية آمنة"
+P -f $PK/11_upgrade_admin_0010_0019.sql >/dev/null 2>&1; ok $? 0 "إعادة تشغيل الترقية آمنة"
 ok "$(V "$SNAP")" "$S0" "البيانات كما هي بعد التكرار"
 
 # ===== ٤) الأمان قبل تعيين المالك
@@ -126,16 +126,34 @@ ok "$(as $O "select jsonb_typeof(public.admin_players_search('{}'::jsonb))" aal2
 ok "$(V "select count(*) from public.admin_audit where action='team.bootstrap_owner'")" 1 "تعيين المالك مسجّل في سجل التدقيق"
 
 # ===== ٦ب) الصيانة وإغلاق التسجيل مطبّقان على الخادم
-P -c "update public.game_flags set value='false' where key='registration_open'" >/dev/null
 U9=$(V "insert into auth.users(email,email_confirmed_at) values('gate@example.test',now()) returning id" | head -1)
+P -c "update public.game_flags set value='false' where key='registration_open'" >/dev/null
+r=$(psql -X -qtA -d $DB -c "insert into auth.users(email) values('closed@example.test')" 2>&1); case "$r" in *REGISTRATION_CLOSED*) ok 1 1 x;; *) ok "$r" REGISTRATION_CLOSED "إغلاق التسجيل يمنع إنشاء حسابات جديدة (البريد وGoogle) على الخادم";; esac
+r=$(as $P3 "select (public.load_state('$SV1'))->>'version' is not null"); ok "$r" t "إغلاق التسجيل لا يمنع دخول اللاعبين الحاليين"
 r=$(as $U9 "select public.join_server('$SV1','om',null)"); case "$r" in *REGISTRATION_CLOSED*) ok 1 1 x;; *) ok "$r" REGISTRATION_CLOSED "إغلاق التسجيل يمنع الانضمام الجديد على الخادم";; esac
 V0=$(V "select state_version from public.server_players where user_id='$P3'")
 r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "إغلاق التسجيل لا يمس حفظ اللاعبين الحاليين"
 P -c "update public.game_flags set value='true' where key='registration_open'; update public.game_flags set value='true' where key='maintenance_mode'" >/dev/null
 r=$(as $U9 "select public.join_server('$SV1','om',null)"); case "$r" in *MAINTENANCE*) ok 1 1 x;; *) ok "$r" MAINTENANCE "وضع الصيانة يمنع الانضمام الجديد";; esac
+r=$(as $P3 "select public.load_state('$SV1')"); case "$r" in *MAINTENANCE*) ok 1 1 x;; *) ok "$r" MAINTENANCE "وضع الصيانة يمنع دخول اللعبة لغير فريق الإدارة";; esac
+V0=$(V "select state_version from public.server_players where user_id='$P3'")
+r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "وضع الصيانة لا يمنع حفظ من كان داخل اللعبة (لا ضياع تقدم)"
+r=$(psql -X -qtA -d $DB -c "insert into auth.users(email) values('maint-signup@example.test') returning 1" 2>&1 | head -1); ok "$r" 1 "وضع الصيانة وحده لا يمنع إنشاء حساب (فقط الدخول)"
 P -c "update public.game_flags set value='false' where key='maintenance_mode'" >/dev/null
 r=$(as $U9 "select (public.join_server('$SV1','om',null)) is not null"); ok "$r" t "بعد إعادة الفتح: الانضمام يعمل"
-P -c "delete from public.server_players where user_id='$U9'; delete from public.profiles where id='$U9'; delete from auth.users where id='$U9'" >/dev/null
+ok "$(as $P3 "select (public.load_state('$SV1'))->>'version' is not null")" t "بعد إنهاء الصيانة: الدخول يعمل"
+P -c "delete from public.server_players where user_id='$U9'; delete from public.profiles where id in ('$U9',(select id from auth.users where email='maint-signup@example.test')); delete from auth.users where id='$U9' or email='maint-signup@example.test'" >/dev/null
+# المهام اليومية بتوقيت السعودية + منع الاستلام المزدوج يوم الانتقال
+MID=$(V "insert into public.missions(name_ar,category,conditions,reward,repeat,starts_at,state) values('مهمة يومية','daily','[]','{\"gold\":10}','daily',now()-interval '2 days','published') returning id" | head -1)
+ok "$(V "select public._mission_period(m,'2026-12-01 01:00+03') from public.missions m where id='$MID'")" "2026-12-01" "مفتاح المهمة اليومية بتوقيت السعودية (01:00 الرياض = يوم 1 ديسمبر، وليس 30 نوفمبر UTC)"
+ok "$(V "select public._mission_period_start(m,'2026-12-01 01:00+03') at time zone 'Asia/Riyadh' from public.missions m where id='$MID'")" "2026-12-01 00:00:00" "بداية اليوم = منتصف الليل بتوقيت السعودية"
+P -c "insert into public.mission_claims(mission_id,user_id,server_id,period,claimed_at) values('$MID','$P3','$SV1','legacy-utc-key',now())" >/dev/null
+r=$(psql -X -qtA -d $DB -c "insert into public.mission_claims(mission_id,user_id,server_id,period) values('$MID','$P3','$SV1',to_char(now() at time zone 'Asia/Riyadh','YYYY-MM-DD'))" 2>&1); case "$r" in *ALREADY_CLAIMED*) ok 1 1 x;; *) ok "$r" ALREADY_CLAIMED "لا استلام مزدوج لمهمة يومية في اليوم السعودي نفسه (يوم الانتقال)";; esac
+P -c "delete from public.mission_claims where mission_id='$MID'; delete from public.missions where id='$MID'" >/dev/null
+# سجل الأخطاء المفصّل
+P -c "insert into public.error_log(user_id,message,context) values('$P3','PANEL: timeout','{\"src\":\"client\",\"build\":\"b123\",\"ua\":\"Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36\",\"online\":true}')" >/dev/null
+E=$(as $O "select (public.admin_errors(null,1))->0" aal2)
+ok "$(echo "$E" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d['severity'],d['build'],d['client']['device'],d['client']['os'],d['client']['browser'],'ua' in json.dumps(d).lower() and 'Mozilla' in json.dumps(d))")" "critical b123 mobile Android Chrome False" "سجل الأخطاء: الخطورة والإصدار والجهاز والنظام والمتصفح، بلا نص user-agent الخام"
 
 # ===== ٧) التحديث الفوري (إشارات)
 ver(){ V "select ver from public.admin_live_signals where topic='players'"; }; old(){ P -c "update public.admin_live_signals set at=now()-interval '1 minute'" >/dev/null; }
@@ -165,7 +183,7 @@ V0=$(V "select state_version from public.server_players where user_id='$P3'")
 r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "بعد التراجع: الحفظ يعمل (غير مرفوض)"
 r=$(as $O "select public.admin_live_stats()" aal2); case "$r" in *"permission denied"*) ok 1 1 x;; *) ok "$r" "permission denied" "بعد التراجع: اللوحة الجديدة متوقفة";; esac
 ok "$(V "select count(*) from auth.users")" 9 "بعد التراجع: كل الحسابات باقية"
-P -f $PK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; r=$?
+P -f $PK/11_upgrade_admin_0010_0019.sql >/dev/null 2>&1; r=$?
 ok $r 0 "إعادة الترقية بعد التراجع"
 ok "$(as $O "select (public.admin_live_stats())->'accounts'->>'total'" aal2)" 9 "بعد إعادة الترقية: المالك والعدادات تعمل"
 echo "PROD-ADMIN-PG16: $pass passed, $fail failed"; [ $fail = 0 ]

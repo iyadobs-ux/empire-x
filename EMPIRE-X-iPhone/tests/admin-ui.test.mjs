@@ -34,7 +34,7 @@ await O.p.waitForSelector('nav.side',{timeout:20000});await waitMain(O.p,/الح
 const total=(await q1(`select count(*)::int c from public.profiles`)).c;
 const kpi=await O.p.evaluate(()=>{const c=[...document.querySelectorAll('.kpi')].find(x=>/الحسابات المسجلة/.test(x.innerText));return c&&c.querySelector('.v').innerText});
 ok(kpi&&Number(kpi.replace(/[^\d٠-٩]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))===total,'المؤشر = قاعدة البيانات ('+kpi+' / '+total+')');
-const secs=await O.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));ok(secs.length===15,'المالك يرى كل الأقسام (15): '+secs.join(','));
+const secs=await O.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));ok(secs.length===16&&secs.includes('errors'),'المالك يرى كل الأقسام (16 مع سجل الأخطاء): '+secs.join(','));
 // ---- 3) البحث عن لاعب + ملف + تحذير
 await O.p.fill('header input.search','البطل');await O.p.press('header input.search','Enter');await waitMain(O.p,/نتيجة/);
 await O.p.click('#main tbody tr');await O.p.waitForSelector('aside.drawer .tabs',{timeout:12000});ok(/hero@x.com/.test(await O.p.innerText('aside.drawer')),'ملف اللاعب: البريد ظاهر للمالك');
@@ -99,4 +99,8 @@ for(const dn of ['Pixel 7','iPhone 14']){const M=await ctxOf(devices[dn]);await 
  await M.p.tap('header .burger');await M.p.waitForTimeout(300);await M.p.tap('nav.side a[data-id=players]');await waitMain(M.p,/نتيجة/);await M.p.waitForTimeout(400);ok(await M.p.evaluate(()=>{const r=document.querySelector('nav.side').getBoundingClientRect();return r.left>=innerWidth-1||r.right<=1}),dn+': القائمة تعمل وتُغلق بعد التنقل للاعبين');ok(await M.p.evaluate(()=>{const b=document.querySelector('.brand').getBoundingClientRect(),x=document.querySelector('.brand b').getBoundingClientRect();return x.left>=b.left-1&&x.right<=b.right+1}),dn+': شعار EMPIRE X كامل في الشريط العلوي');
  await M.p.screenshot({path:`/tmp/admin_${dn.replace(/\s/g,'_')}.png`});ok(!M.errs.length,dn+': بلا أخطاء '+M.errs.join('|'));await M.ctx.close()}
 await O.p.goto(base+'/admin/#/dashboard');await waitMain(O.p,/الحسابات المسجلة/);await O.p.screenshot({path:'/tmp/admin_desktop.png',fullPage:false});
+// سجل الأخطاء في اللوحة: الوقت والخطورة والجهاز والمتصفح والإصدار — بلا بيانات شخصية
+await db.query(`insert into public.error_log(user_id,message,context) values($1,'PANEL: timeout',$2)`,[HERO,JSON.stringify({src:'client',build:'b777',ua:'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1',online:true})]);
+await O.p.goto(base+'/admin/#/errors');await waitMain(O.p,/PANEL: timeout/);
+{const tx=await O.p.innerText('#main');ok(/حرج/.test(tx)&&/جوال · iOS/.test(tx)&&/Safari/.test(tx)&&/b777/.test(tx),'سجل الأخطاء: الخطورة والجهاز والنظام والمتصفح والإصدار');ok(!/Mozilla|AppleWebKit|hero@x\.com/.test(tx),'سجل الأخطاء: لا نص متصفح خام ولا بريد')}
 console.log('ADMIN-UI: '+globalThis.__sum());await b.close();srv.close();process.exit(0)

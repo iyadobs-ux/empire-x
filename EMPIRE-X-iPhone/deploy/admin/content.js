@@ -232,6 +232,21 @@ A.section({id:'analytics',icon:'🔎',group:'g_biz',perm:'analytics.view',render
  A.onRefresh(load);load()}});
 
 // ===== حالة اللعبة
+A.section({id:'errors',icon:'🐞',group:'g_sys',perm:'game.view',render:function(box){var sev='';
+ var SV={critical:[AR('حرج','Critical'),'bad'],error:[AR('خطأ','Error'),'warn'],warning:[AR('تنبيه','Warning'),'']},DV={mobile:AR('جوال','Mobile'),tablet:AR('لوحي','Tablet'),desktop:AR('كمبيوتر','Desktop')};
+ async function load(){A.loading(box);var d;try{d=await A.rpc('admin_errors',{p_ref:null,p_limit:200})}catch(e){return A.error(box,e,load)}A.clear(box);
+  var sel=el('select',{'aria-label':'severity'},[['',AR('كل المستويات','All levels')],['critical',SV.critical[0]],['error',SV.error[0]],['warning',SV.warning[0]]].map(function(o){return el('option',{value:o[0],selected:o[0]===sev,text:o[1]})}));sel.addEventListener('change',function(){sev=sel.value;load()});
+  var rows=(d||[]).filter(function(r){return !sev||r.severity===sev});
+  box.appendChild(el('div',{class:'grid g4'},A.kpi(AR('حرج','Critical'),(d||[]).filter(function(r){return r.severity==='critical'}).length),A.kpi(AR('خطأ','Error'),(d||[]).filter(function(r){return r.severity==='error'}).length),A.kpi(AR('تنبيه','Warning'),(d||[]).filter(function(r){return r.severity==='warning'}).length),A.kpi(AR('آخر 200 سجل','Last 200 entries'),(d||[]).length)));
+  box.appendChild(el('div',{class:'row',style:'margin:12px 0'},sel,el('span',{class:'small muted',text:AR('بلا بيانات شخصية: لا بريد ولا عنوان IP ولا نص المتصفح الخام.','No personal data: no email, IP address or raw browser string.')})));
+  box.appendChild(A.table([{l:AR('الوقت','Time'),f:function(r){return A.dt(r.at)}},{l:AR('الخطورة','Severity'),f:function(r){var x=SV[r.severity]||[r.severity,''];return A.pill(x[0],x[1])}},
+   {l:AR('الخطأ','Error'),f:function(r){return el('span',{class:'mono small',text:r.message})}},
+   {l:AR('الجهاز','Device'),f:function(r){var c=r.client||{};return c.device?(DV[c.device]||c.device)+(c.os?' · '+c.os:''):A.na()}},
+   {l:AR('المتصفح','Browser'),f:function(r){return (r.client&&r.client.browser)||A.na()}},
+   {l:AR('إصدار اللعبة','Game build'),f:function(r){return r.build?el('span',{class:'mono small',text:r.build}):A.na()}},
+   {l:AR('المصدر','Source'),f:function(r){return A.pill(r.src==='admin'?AR('لوحة الإدارة','Admin'):AR('اللعبة','Game'))}},
+   {l:AR('اللاعب','Player'),f:function(r){return r.player?el('span',{class:'mono small',text:r.player}):A.na()}}],rows,{empty:AR('لا أخطاء مسجّلة','No errors recorded')}))}
+ A.onRefresh(load);load()}});
 A.section({id:'game',icon:'⚙️',group:'g_sys',perm:'game.view',render:function(box){
  async function load(){A.loading(box);var d;try{d=await A.rpc('admin_game_state')}catch(e){return A.error(box,e,load)}A.clear(box);
   box.appendChild(el('div',{class:'grid g4'},A.kpi(AR('حجم القاعدة MB','DB size MB'),d.db.size_mb),A.kpi(AR('الاتصالات','Connections'),d.db.connections),A.kpi(AR('أخطاء 24س','Errors 24h'),d.errors_24h),A.kpi(AR('حفظ مرفوض 24س','Rejected saves 24h'),d.save_rejected_24h),A.kpi(AR('أسهم موقوفة','Halted stocks'),d.stock_halts),
@@ -241,7 +256,7 @@ A.section({id:'game',icon:'⚙️',group:'g_sys',perm:'game.view',render:functio
    {l:AR('آخر تعديل','Updated'),f:function(f){return (f.by||'')+' '+A.ago(f.updated_at)}},{l:'',f:function(f){var perm=['maintenance_mode','registration_open'].indexOf(f.key)>=0?'game.maintenance':'game.flags';if(!A.can(perm))return '';
      if(typeof f.value==='boolean')return el('button',{class:'btn sm '+(f.value?'s':'w'),text:f.value?AR('إيقاف','Turn off'):AR('تفعيل','Turn on'),onclick:function(){A.confirm({title:f.key+' → '+!f.value,danger:f.key==='maintenance_mode'&&!f.value,typed:f.key==='maintenance_mode'&&!f.value?'MAINTENANCE':null}).then(function(c){if(c)A.run(null,function(){return A.rpc('admin_set_flag',{p_key:f.key,p_value:!f.value,p_reason:c.reason})}).then(load).catch(function(){})})}});
      return el('button',{class:'btn s sm',text:t('edit'),onclick:function(){var v=el('input',{value:typeof f.value==='string'?f.value:JSON.stringify(f.value),maxlength:'300'});A.confirm({title:f.key,fields:el('label',{class:'f'},AR('القيمة','Value'),v)}).then(function(c){if(c)A.run(null,function(){return A.rpc('admin_set_flag',{p_key:f.key,p_value:typeof f.value==='string'?v.value:Number(v.value),p_reason:c.reason})}).then(load).catch(function(){})})}})}}],d.flags));
-  box.appendChild(el('p',{class:'small muted',text:AR('وضع الصيانة وإغلاق التسجيل يُطبَّقان في واجهة اللعبة الجديدة؛ الحفظ يستمر دائمًا حتى لا يضيع تقدم.','Maintenance and registration are enforced by the new game client; saving always continues so no progress is lost.')}));
+  box.appendChild(el('p',{class:'small muted',text:AR('يُطبَّقان على الخادم: وضع الصيانة يمنع دخول اللعبة والانضمام لغير فريق الإدارة، وإغلاق التسجيل يمنع إنشاء حسابات جديدة والانضمام لسيرفر. الحفظ يستمر دائمًا حتى لا يضيع تقدم أحد.','Enforced on the server: maintenance blocks entering the game and joining for non-staff; closed registration blocks new accounts and server joins. Saving always continues so no progress is lost.')}));
   box.appendChild(el('h2',{text:AR('السيرفرات','Servers')}));box.appendChild(A.table([{l:AR('السيرفر','Server'),k:'name'},{l:t('status'),f:function(s){return A.pill(s.status,s.status==='open'?'ok':'warn')}},{l:AR('الافتتاح','Opens'),f:function(s){return A.dt(s.opens_at)}}],d.servers,{onRow:function(){location.hash='#/servers'}}));
   box.appendChild(el('h2',{text:AR('آخر أخطاء الخادم','Recent server errors')}));box.appendChild(A.table([{l:AR('الوقت','Time'),f:function(r){return A.dt(r.created_at)}},{l:AR('الخطأ','Error'),f:function(r){return el('span',{class:'mono small',text:r.message})}}],d.recent_errors));
   box.appendChild(el('p',{class:'small muted',text:'PostgreSQL '+d.db.version+' · '+A.dt(d.db.now)}))}
