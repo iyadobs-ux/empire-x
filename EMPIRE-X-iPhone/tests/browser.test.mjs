@@ -7,7 +7,7 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,password text,raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{"provider":"email"}',created_at timestamptz default now(),last_sign_in_at timestamptz);
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;`);
-for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation','0010_admin_rbac','0011_admin_ops','0012_live_content','0013_admin_business'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
+for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation','0010_admin_rbac','0011_admin_ops','0012_live_content','0013_admin_business','0014_admin_fixes','0015_admin_live'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 await db.exec(`insert into public.servers(id,name,max_players) values('00000000-0000-0000-0000-0000000000a1','سيرفر 1',50)`);
 const SETS=new Set(['list_servers','get_roster','pending_gifts','my_channels','fetch_messages','admin_reports','admin_players','admin_settings','admin_purchases','admin_logs','admin_server_countries','admin_sanctions','list_friends','list_blocks','search_players','get_offers','my_deliveries','my_offers']);
 let q=Promise.resolve();const serial=f=>{const p=q.then(f,f);q=p.catch(()=>{});return p};
@@ -51,7 +51,27 @@ async function node(kind,a,b,c,d){return serial(async()=>{
  if(kind=='signin'){const r=await db.query(`select id from auth.users where email=$1 and password=$2`,[a,b]);return r.rows.length?{id:r.rows[0].id}:{error:{message:'Invalid login credentials'}}}
  if(a=='__select_servers'){try{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${c||''}',false)`);const r=await db.query(`select id,name,max_players,is_private,status,season,created_at from public.servers order by created_at`);await db.exec('reset role');return{data:r.rows}}catch(e){await db.exec('reset role');return{data:[]}}}
  const name=a,args=b||{},uid=c;await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${uid||''}',false), set_config('request.jwt.claims','${JSON.stringify({sub:uid||null,aal:d||'aal1'})}',false)`);const keys=Object.keys(args);const call=`${name}(${keys.map((k,i)=>`${k} => $${i+1}${['p_state','p_payload','p_counter'].includes(k)&&args[k]!==null&&typeof args[k]==='object'?'::jsonb':''}`).join(',')})`;const vals=keys.map(k=>(args[k]!==null&&typeof args[k]==='object')?JSON.stringify(args[k]):args[k]);
- try{const r=SETS.has(name)?await db.query(`select * from ${call}`,vals):await db.query(`select ${call} as v`,vals);await db.exec('reset role');return{data:SETS.has(name)?r.rows:r.rows[0].v,error:null}}catch(e){await db.exec('reset role');return{data:null,error:{message:e.message}}}})}
+ // مثل PostgREST: الدوال STABLE/IMMUTABLE تُنفَّذ في معاملة للقراءة فقط
+ const vol=(await db.query(`select provolatile v from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1 limit 1`,[name])).rows[0]?.v;const ro=vol==='s'||vol==='i';
+ try{if(ro)await db.exec('begin transaction read only');const r=SETS.has(name)?await db.query(`select * from ${call}`,vals):await db.query(`select ${call} as v`,vals);if(ro)await db.exec('commit');await db.exec('reset role');return{data:SETS.has(name)?r.rows:r.rows[0].v,error:null}}catch(e){if(ro)await db.exec('rollback').catch(()=>{});await db.exec('reset role');return{data:null,error:{message:e.message}}}})}
+// ===== Realtime تجريبي (بروتوكول Phoenix 2.0.0): انضمام + نبض + postgres_changes لجدول الإشارات مع فحص RLS لكل مشترك
+FAKE.realtime=true;FAKE.rtJoins=[];
+{const {WebSocketServer}=(await import('module')).createRequire(import.meta.url)('ws');const wss=new WebSocketServer({noServer:true});const subs=new Set();
+ srv.on('upgrade',(rq,sock,head)=>{if(!FAKE.realtime||!rq.url.startsWith('/realtime/v1/websocket')){sock.destroy();return}wss.handleUpgrade(rq,sock,head,ws=>wss.emit('connection',ws))});
+ const dec=t=>{try{return JSON.parse(Buffer.from(String(t).split('.')[1],'base64url').toString())}catch(e){return {}}};
+ wss.on('connection',ws=>{ws.on('message',raw=>{let m;try{m=JSON.parse(String(raw))}catch(e){return}const [jr,ref,topic,ev,pl]=m;const reply=(r)=>ws.send(JSON.stringify([jr,ref,topic,'phx_reply',{status:'ok',response:r||{}}]));
+  if(topic==='phoenix'&&ev==='heartbeat')return reply();
+  if(ev==='phx_join'){const pc=((pl&&pl.config&&pl.config.postgres_changes)||[]).map((c,i)=>({id:1000+i+Math.floor(Math.random()*1e6),...c}));const sub={ws,jr,topic,pc,claims:dec(pl&&pl.access_token)};subs.add(sub);FAKE.rtJoins.push(topic);(FAKE.rtClaims=FAKE.rtClaims||[]).push(topic+':'+(sub.claims.aal||'none'));ws.on('close',()=>subs.delete(sub));return reply({postgres_changes:pc})}
+  if(ev==='access_token'){for(const x of subs)if(x.ws===ws&&x.topic===topic)x.claims=dec(pl&&pl.access_token);return}
+  if(ev==='phx_leave'){for(const x of [...subs])if(x.ws===ws&&x.topic===topic)subs.delete(x);return reply()}})});
+ let last=null;FAKE.rtSent=0;
+ setInterval(async()=>{if(!FAKE.realtime)return;let rows;try{rows=await serial(async()=>(await db.query(`select topic,ver,at from public.admin_live_signals`)).rows)}catch(e){return}
+  const cur=Object.fromEntries(rows.map(r=>[r.topic,String(r.ver)]));if(last){for(const r of rows){if(last[r.topic]===String(r.ver))continue;
+   for(const x of subs){const hit=x.pc.filter(c=>c.table==='admin_live_signals');if(!hit.length||x.ws.readyState!==1)continue;
+    // RLS: هل يرى هذا المشترك الصف؟ (بنفس صلاحيات رمزه)
+    let can=false;await serial(async()=>{try{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${x.claims.sub||''}',false), set_config('request.jwt.claims','${JSON.stringify({sub:x.claims.sub||null,aal:x.claims.aal||'aal1'})}',false)`);can=(await db.query(`select 1 from public.admin_live_signals where topic=$1`,[r.topic])).rows.length>0}catch(e){}finally{await db.exec('reset role')}});
+    if(!can)continue;FAKE.rtSent++;x.ws.send(JSON.stringify([null,null,x.topic,'postgres_changes',{ids:hit.map(c=>c.id),data:{schema:'public',table:'admin_live_signals',commit_timestamp:new Date().toISOString(),eventType:'UPDATE',type:'UPDATE',new:{topic:r.topic,ver:Number(r.ver),at:r.at},old:{},columns:[],errors:null}}]))}}}last=cur},400);
+ FAKE.rtKick=()=>{for(const c of wss.clients)c.terminate()}}
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 async function mk(vp,cfg=true){const ctx=await b.newContext({viewport:vp||{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[],bad=[];
  p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()=='error'&&!/WebSocket|realtime|404|status of 400/i.test(m.text()))errs.push('console:'+m.text())});p.on('response',r=>{if(r.status()>=400&&!/realtime/.test(r.url()))bad.push(r.status()+' '+r.url())});

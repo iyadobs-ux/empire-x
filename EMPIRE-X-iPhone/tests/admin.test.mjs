@@ -254,4 +254,49 @@ r=await as(P2,`select public.trade_stock($1,'op-p2-trade-01',$2,1,'buy',null,nul
 ok((await db.query(`select count(*)::int c from public.player_activity`)).rows[0].c>=3&&(await db.query(`select count(*)::int c from public.player_sessions`)).rows[0].c>=3,'تتبع النشاط والجلسات يعمل');
 r=await as(P1,`select public.player_content($1) v`,[S2]);ok(err(r,/NOT_JOINED/),'لا وصول لمحتوى سيرفر غير منضم');
 ok((await db.query(`select count(*)::int c from public.admin_audit`)).rows[0].c>=40,'كل العمليات مُسجّلة في التدقيق ('+(await db.query(`select count(*)::int c from public.admin_audit`)).rows[0].c+')');
+
+// ===== 0015: التحديث المستمر — Heartbeat، قاعدة 90 ثانية، الإشارات، العدادات، توقيت السعودية
+{const S1=(await db.query(`select id from public.servers order by created_at limit 1`)).rows[0].id,S2=(await db.query(`select id from public.servers order by created_at offset 1 limit 1`)).rows[0].id;
+ const HB=await mk('hb@x.com','نبض');await db.query(`insert into public.server_players(server_id,user_id,country_id,state) values($1,$2,'jo','{"res":{"gold":1}}')`,[S1,HB]);
+ const q1=async(sql,p)=>(await db.query(sql,p||[])).rows[0];
+ let r=await as(null,`select public.heartbeat() v`);ok(err(r,/permission denied/)||v(r)==null,'الزائر لا يرسل نبضًا');
+ r=await as(HB,`select public.heartbeat() v`);ok(!r.e&&v(r).interval_sec===30&&v(r).offline_after_sec===90,'الاستدعاء القديم بلا معاملات يعمل ويعيد الإعدادات (30/90)');
+ r=await as(HB,`select public.heartbeat($1,'online') v`,[S1]);let p=await q1(`select last_seen,presence_off,last_server from public.profiles where id=$1`,[HB]);
+ ok(p.last_server===S1&&!p.presence_off&&p.last_seen,'النبض يسجل آخر ظهور والسيرفر');
+ r=await as(HB,`select public.heartbeat($1,'online') v`,[S2]);ok((await q1(`select last_server from public.profiles where id=$1`,[HB])).last_server===S1,'سيرفر لا ينتمي له اللاعب لا يُسجَّل');
+ ok((await q1(`select count(*)::int c from public.player_activity where user_id=$1 and day=public._sa_today()`,[HB])).c===1,'النبض يسجل نشاط اليوم (يوم سعودي)');
+ ok((await q1(`select public._sa_today()=(now() at time zone 'Asia/Riyadh')::date v`)).v,'اليوم بتوقيت السعودية');
+ const ls0=(await q1(`select last_seen from public.profiles where id=$1`,[HB])).last_seen;await as(HB,`select public.heartbeat($1) v`,[S1]);ok(+(await q1(`select last_seen from public.profiles where id=$1`,[HB])).last_seen===+ls0,'تخفيف الكتابة: لا تحديث خلال 15 ثانية');
+ ok((await q1(`select public._online_count(null) c`)).c>=1&&(await q1(`select public._online_count($1) c`,[S1])).c===1,'المتصلون: الإجمالي ولكل سيرفر');
+ await db.query(`update public.profiles set last_seen=now()-interval '89 seconds' where id=$1`,[HB]);ok((await q1(`select public._online_count($1) c`,[S1])).c===1,'89 ثانية: ما زال متصلًا');
+ await db.query(`update public.profiles set last_seen=now()-interval '91 seconds' where id=$1`,[HB]);ok((await q1(`select public._online_count($1) c`,[S1])).c===0,'91 ثانية بلا نبض: غير متصل');
+ await as(HB,`select public.heartbeat($1) v`,[S1]);ok((await q1(`select public._online_count($1) c`,[S1])).c===1,'العودة: متصل فورًا');
+ await as(HB,`select public.heartbeat($1,'offline') v`,[S1]);ok((await q1(`select public._online_count($1) c`,[S1])).c===0,'تسجيل الخروج: غير متصل فورًا');
+ await as(HB,`select public.heartbeat($1) v`,[S1]);ok((await q1(`select public._online_count($1) c`,[S1])).c===1,'جهاز آخر نشط: يعود متصلًا');
+ // الإشارات: بلا بيانات حساسة، للمسؤولين فقط، لا تتحرك مع النبض
+ const ver=async t=>Number((await q1(`select ver from public.admin_live_signals where topic=$1`,[t])).ver);
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);let v0=await ver('players');await mk('new1@x.com','جديد');ok(await ver('players')===v0+1,'تسجيل لاعب جديد يرفع إشارة اللاعبين');
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);v0=await ver('players');await db.query(`update public.profiles set last_seen=now()-interval '20 seconds' where id=$1`,[HB]);await as(HB,`select public.heartbeat($1) v`,[S1]);ok(await ver('players')===v0,'النبض أثناء الاتصال لا يرفع الإشارات (لا ضجيج)');
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);v0=await ver('players');await db.query(`update public.profiles set last_seen=now()-interval '5 minutes' where id=$1`,[HB]);await as(HB,`select public.heartbeat($1) v`,[S1]);ok(await ver('players')===v0+1,'الانتقال إلى متصل يرفع إشارة واحدة');
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);v0=await ver('players');await as(HB,`select public.heartbeat($1,'offline') v`,[S1]);ok(await ver('players')===v0+1,'الانتقال إلى غير متصل يرفع إشارة واحدة');await as(HB,`select public.heartbeat($1) v`,[S1]);
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);v0=await ver('support');await db.query(`insert into public.tickets(ref,user_id,subject,category) values('EX-T-LIVE1',$1,'x','bug')`,[HB]);ok(await ver('support')===v0+1,'تذكرة جديدة ترفع إشارة الدعم');
+ v0=await ver('support');await db.query(`insert into public.tickets(ref,user_id,subject,category) values('EX-T-LIVE2',$1,'x','bug')`,[HB]);ok(await ver('support')===v0,'تخفيف: إشارة واحدة كل ثانيتين على الأكثر');
+ await db.query(`update public.admin_live_signals set at=now()-interval '1 minute'`);v0=await ver('servers');await db.query(`update public.servers set note=note where false`);ok(await ver('servers')===v0,'تحديث بلا صفوف لا يرفع إشارة (منع الحلقة)');
+ v0=await ver('team');await db.query(`update public.admin_members set last_seen_at=now()-interval '5 minutes'`);await as(OWNER,`select public.admin_live_stats() v`);ok(await ver('team')===v0,'فحص الصلاحيات (آخر ظهور المسؤول) لا يرفع إشارة الفريق');
+ const cols=(await db.query(`select string_agg(column_name,',' order by column_name) c from information_schema.columns where table_name='admin_live_signals'`)).rows[0].c;ok(cols==='at,topic,ver','جدول الإشارات: موضوع ورقم إصدار ووقت فقط');
+ r=await as(HB,`select count(*)::int v from public.admin_live_signals`);ok(v(r)===0,'اللاعب لا يرى الإشارات (RLS)');
+ r=await as(OWNER,`select count(*)::int v from public.admin_live_signals`,[],'aal1');ok(v(r)===0,'المسؤول بلا MFA لا يرى الإشارات');
+ r=await as(OWNER,`select count(*)::int v from public.admin_live_signals`);ok(v(r)>=9,'المسؤول مع MFA يرى الإشارات');
+ r=await as(OWNER,`insert into public.admin_live_signals(topic) values('x') returning 1 v`);ok(!!r.e,'لا كتابة مباشرة على الإشارات');
+ ok((await q1(`select count(*)::int c from pg_publication_tables where pubname='supabase_realtime' and tablename='admin_live_signals'`)).c===1,'جدول الإشارات منشور في Realtime');
+ // العدادات الخفيفة
+ r=await as(HB,`select public.admin_live_stats() v`);ok(err(r,/ADMIN_ONLY/),'اللاعب لا يصل للعدادات');
+ r=await as(OWNER,`select public.admin_live_stats() v`);const L=v(r);ok(L&&L.online>=1&&L.tz==='Asia/Riyadh'&&L.servers.find(x=>x.id===S1).online===1&&L.servers.find(x=>x.id===S1).players>=1&&L.signals.players>=1,'العدادات: متصلون ولكل سيرفر وإشارات');
+ ok(L.store&&L.store.revenue_today!=null,'المالك يرى إيرادات اليوم');
+ r=await as(SUP,`select public.admin_live_stats() v`);ok(!r.e&&v(r).store===null,'خدمة العملاء: الإيرادات محجوبة على الخادم');
+ r=await as(SUP,`select public.admin_dashboard(7) v`);ok(!r.e&&v(r).finance===null,'لوحة المؤشرات: المالية محجوبة على الخادم لمن لا يملك finance.view');
+ r=await as(OWNER,`select public.admin_dashboard(7) v`);ok(v(r).finance&&v(r).activity.online_now>=1&&v(r).tz==='Asia/Riyadh','لوحة المؤشرات: المتصلون بقاعدة 90 ثانية');
+ r=await as(OWNER,`select public.admin_players_search('{"online":true}'::jsonb) v`);ok(v(r).rows.some(x=>x.user_id===HB&&x.online===true),'بحث اللاعبين: فلتر المتصلين بقاعدة 90 ثانية');
+ ok((await q1(`select count(*)::int c from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname like 'admin\\_%' and p.provolatile<>'v' and p.proname not in ('admin_has','admin_guard')`)).c===0,'لا دالة إدارية STABLE (تعمل داخل PostgREST للقراءة والكتابة)');
+}
 console.log(`ADMIN: ${pass} passed, ${fail} failed`);process.exit(fail?1:0);

@@ -117,6 +117,6 @@ function subscribe(){var ch=SB.channel("social-"+ME);
  ch.on("postgres_changes",{event:"INSERT",schema:"public",table:"deliveries"},function(){claim()});
  ch.subscribe(function(s){UI.rt=s=="SUBSCRIBED"});O.chan=ch}
 W.__social={start:async function(o){if(SB)return;O=o;SB=o.sb;SV=o.server;ME=o.me;css();fab();try{UI.me=await R("my_social");UI.al=await R("alliance_info",{p_server:SV})}catch(e){}await Promise.all([loadChans(),loadFriends(),loadBlocks(),loadOffers()]);subscribe();claim();
-  setInterval(function(){R("heartbeat").catch(function(){})},45000);setInterval(claim,30000);setInterval(function(){if(!UI.rt&&UI.open&&UI.ch)R("fetch_messages",{p_channel:UI.ch,p_limit:10}).then(function(r){var arr=UI.msgs[UI.ch]||[];r.reverse().forEach(function(m){if(!arr.some(function(x){return x.id==m.id}))arr.push(m)});draw()}).catch(function(){});if(!UI.rt)loadChans()},8000);setInterval(loadChans,60000)},
+  /* heartbeat: يُرسل من cloud.js كل 30 ثانية (منع التكرار) */setInterval(claim,30000);setInterval(function(){if(!UI.rt&&UI.open&&UI.ch)R("fetch_messages",{p_channel:UI.ch,p_limit:10}).then(function(r){var arr=UI.msgs[UI.ch]||[];r.reverse().forEach(function(m){if(!arr.some(function(x){return x.id==m.id}))arr.push(m)});draw()}).catch(function(){});if(!UI.rt)loadChans()},8000);setInterval(loadChans,60000)},
  _ui:UI,_open:function(){UI.open=true;draw()},_draw:draw,_openChat:openChat,_onMsg:onMsg,_R:R};
 })();

@@ -52,7 +52,7 @@ await O.p.click('.modal button:has-text("معاينة")');await O.p.waitForSelec
 ok(/مؤتمر الطاقة العالمي/.test(await O.p.innerText('.modal .preview-card'))&&/المشاركة/.test(await O.p.innerText('.modal .preview-card')),'معاينة الحدث كما يراه اللاعب');
 ok(/الجمهور المستهدف الآن: 1/.test(N(await O.p.innerText('.modal'))),'معاينة الجمهور');
 await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/مؤتمر الطاقة العالمي/);
-O.p.on('response',async r=>{if(/admin_event_state/.test(r.url()))console.log('ST',r.status(),await r.text())});await O.p.click('#main button:has-text("نشر")');await O.p.fill('.modal textarea','إطلاق الحدث');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/active/).catch(async e=>{console.log('MAIN:',await O.p.innerText('#main'),await O.p.evaluate(()=>document.querySelector('.modal')?.innerText));throw e});ok(true,'نشر الحدث: نشط');
+await O.p.click('#main button:has-text("نشر")');await O.p.fill('.modal textarea','إطلاق الحدث');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/نشط/);ok(true,'نشر الحدث: نشط');
 // ---- 5) الحدث داخل اللعبة والاستجابة على الخادم
 await G.p.reload();await G.p.waitForFunction(()=>typeof S=='object'&&S&&S.res,null,{timeout:30000});await G.p.evaluate(()=>{try{S.tutDone=1;closeM()}catch(e){}});
 await G.p.waitForFunction(()=>/🎯\s*\d/.test(document.getElementById('pcbtn')?.textContent||''),null,{timeout:15000});ok(true,'زر المحتوى في اللعبة مع عدّاد');
@@ -68,8 +68,8 @@ const ri=await O.p.$$('.modal .form input');await ri[0].fill('هدية الاف�
 const rb=await O.p.$$('.modal input[type=number]');for(const x of rb){const v=await x.inputValue();if(v==='1000'){await x.fill('500');break}}
 await O.p.click('.modal button:has-text("معاينة المستفيدين")');await O.p.waitForFunction(()=>/المستفيدون الآن/.test(document.querySelector('.modal')?.innerText||''),null,{timeout:10000});ok(/المستفيدون الآن: 1/.test(N(await O.p.innerText('.modal'))),'معاينة عدد المستفيدين قبل الاعتماد');
 await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/هدية الافتتاح/);
-await O.p.click('#main button:has-text("اعتماد")');await O.p.fill('.modal textarea','مراجعة الميزانية');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/approved/);
-await O.p.click('#main button:has-text("إطلاق")');await O.p.fill('.modal textarea','بدء التوزيع');await O.p.fill('.modal input:not([type])','LAUNCH');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/active/);ok(true,'حملة: مسودة ← اعتماد ← إطلاق (بكلمة تأكيد)');
+await O.p.click('#main button:has-text("اعتماد")');await O.p.fill('.modal textarea','مراجعة الميزانية');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/معتمد/);
+await O.p.click('#main button:has-text("إطلاق")');await O.p.fill('.modal textarea','بدء التوزيع');await O.p.fill('.modal input:not([type])','LAUNCH');await O.p.click('.modal .mf .btn:not(.s)');await waitMain(O.p,/نشط/);ok(true,'حملة: مسودة ← اعتماد ← إطلاق (بكلمة تأكيد)');
 const gr0=await G.p.evaluate(()=>S.res.gold);await G.p.click('#pcbtn');await G.p.waitForSelector('#pcview .pc_rw');
 await G.p.evaluate(()=>{const b=document.querySelector('#pcview .pc_rw');b.click();b.disabled=false;b.click()});await G.p.waitForTimeout(3500);
 ok((await q1(`select count(*)::int c from public.reward_claims where user_id=$1`,[HERO])).c===1,'ضغط مزدوج: استلام واحد فقط');
@@ -82,15 +82,15 @@ await S.p.waitForSelector('input[autocomplete=one-time-code]',{timeout:15000});o
 await S.p.waitForSelector('nav.side',{timeout:20000});const ss=await S.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));
 ok(ss.includes('players')&&ss.includes('support')&&!ss.includes('team')&&!ss.includes('audit')&&!ss.includes('economy')&&!ss.includes('store'),'خدمة العملاء: أقسام محدودة فقط: '+ss.join(','));
 const staffId=(await q1(`select id from auth.users where email='staff@x.com'`)).id;
-await O.p.goto(base+'/admin/#/team');await O.p.reload();await waitMain(O.p,/موظف/).catch(async e=>{console.log('TEAM:',(await O.p.innerText('#main')).slice(0,600));throw e});await O.p.click('#main tr:has-text("موظف") button:has-text("إيقاف فوري")');await O.p.fill('.modal textarea','انتهاء العقد');await O.p.click('.modal .mf .btn:not(.s)');await O.p.waitForTimeout(800);
+await O.p.goto(base+'/admin/#/team');await O.p.reload();await waitMain(O.p,/موظف/);await O.p.click('#main tr:has-text("موظف") button:has-text("إيقاف فوري")');await O.p.fill('.modal textarea','انتهاء العقد');await O.p.click('.modal .mf .btn:not(.s)');await O.p.waitForTimeout(800);
 ok((await q1(`select active from public.admin_members where user_id=$1`,[staffId])).active===false,'الإيقاف طُبّق');
-await S.p.click('nav.side a[data-id=support]');await S.p.waitForFunction(()=>/موقوفة/.test(document.body.innerText),null,{timeout:15000}).catch(async e=>{console.log('SUSP:',(await S.p.innerText('body')).slice(0,400))});ok(!(await S.p.$('nav.side')),'الجلسة المفتوحة للعضو الموقوف تُغلق عند أول طلب');
+await S.p.click('nav.side a[data-id=support]');await S.p.waitForFunction(()=>/موقوفة/.test(document.body.innerText),null,{timeout:15000}).catch(()=>{});ok(!(await S.p.$('nav.side')),'الجلسة المفتوحة للعضو الموقوف تُغلق عند أول طلب');
 ok(!S.errs.length,'بلا أخطاء (العضو) '+S.errs.join('|'));await S.ctx.close();
 // ---- 8) اللغة والوضع والتصدير
 await O.p.click('header button:has-text("English")');ok(await O.p.evaluate(()=>document.documentElement.dir==='ltr'&&/Team & Roles/.test(document.body.innerText)),'التبديل إلى الإنجليزية + LTR');
 await O.p.click('header button[aria-label=Theme]');ok(await O.p.evaluate(()=>document.documentElement.getAttribute('data-theme')==='light'),'الوضع النهاري');
 await O.p.click('header button:has-text("العربية")');ok(await O.p.evaluate(()=>document.documentElement.dir==='rtl'),'العودة للعربية + RTL');
-await O.p.goto(base+'/admin/#/audit');await waitMain(O.p,/player.warn/);const dl=O.p.waitForEvent('download');await O.p.click('#main .btn:has-text("CSV")');const f=await dl;ok(/audit\.csv$/.test(f.suggestedFilename()),'تصدير سجل التدقيق CSV');
+await O.p.goto(base+'/admin/#/audit');await waitMain(O.p,/تحذير · لاعب/);const dl=O.p.waitForEvent('download');await O.p.click('#main .btn:has-text("CSV")');const f=await dl;ok(/audit\.csv$/.test(f.suggestedFilename()),'تصدير سجل التدقيق CSV');
 ok(!O.errs.length,'بلا أخطاء JS/CSP (المالك) '+O.errs.join('|'));ok(!G.errs.length,'بلا أخطاء في اللعبة '+G.errs.join('|'));
 // ---- 9) الجوال: Android و iPhone
 for(const dn of ['Pixel 7','iPhone 14']){const M=await ctxOf(devices[dn]);await adminLogin(M.p,'owner@x.com','123456');await M.p.waitForSelector('nav.side',{timeout:20000});await waitMain(M.p,/إجمالي الحسابات/);
