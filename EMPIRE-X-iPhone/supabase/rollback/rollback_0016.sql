@@ -17,6 +17,7 @@ drop function if exists public.signup_notify_claim(int);
 drop function if exists public.signup_notify_auth(text);
 drop function if exists public._signup_notify_enqueue();
 drop function if exists public._sa_day_start();
+drop function if exists public.signup_notify_total_accounts();
 -- جداول الإشعارات فقط (تحتوي سجل الرسائل، لا بيانات لاعبين). احذف السطر التالي إن أردت الاحتفاظ بالسجل:
 drop table if exists public.signup_notify_queue, public.notify_email_log, public.signup_notify_config;
 do $$ begin delete from vault.secrets where name in ('signup_notify_cron_secret','signup_notify_gateway_key'); exception when others then null; end $$;

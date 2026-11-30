@@ -199,6 +199,11 @@ begin
     'recent',(select coalesce(jsonb_agg(l order by l.id desc),'[]') from (select id,kind,user_id,ok,resend_id,http_status,error,at from public.notify_email_log order by id desc limit 20) l));
 end $$;
 
+-- عدد الحسابات لرسالة الاختبار (security definer: في Production لا يملك service_role قراءة profiles مباشرة)
+create or replace function public.signup_notify_total_accounts() returns bigint language sql stable security definer set search_path=public, pg_temp as $$ select count(*) from public.profiles $$;
+revoke execute on function public.signup_notify_total_accounts() from public, anon, authenticated;
+do $$ begin grant execute on function public.signup_notify_total_accounts() to service_role; exception when undefined_object then null; end $$;
+
 -- الصلاحيات: لا شيء للاعبين أو الزوار
 revoke execute on function public._signup_notify_enqueue(), public.signup_notify_auth(text), public.signup_notify_claim(int), public.signup_notify_result(uuid,boolean,text,int,text,boolean),
   public.signup_notify_log_test(boolean,text,int,text,text), public.signup_notify_is_admin(uuid), public._signup_notify_tick(), public.signup_notify_configure(text,boolean,int), public.signup_notify_status(), public._sa_day_start()

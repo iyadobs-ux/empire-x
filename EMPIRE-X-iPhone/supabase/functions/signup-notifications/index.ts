@@ -11,7 +11,7 @@ Deno.serve((req) => handle(req, {
   env: (k) => Deno.env.get(k),
   rpc: async (fn, args) => { const r = await db.rpc(fn, args); return { data: r.data, error: r.error ? { message: r.error.message } : null }; },
   getUser: async (jwt) => { const r = await db.auth.getUser(jwt); return r.data?.user ? { id: r.data.user.id } : null; },
-  totalAccounts: async () => { const r = await db.from("profiles").select("id", { count: "exact", head: true }); return r.count ?? null; },
+  totalAccounts: async () => { const r = await db.rpc("signup_notify_total_accounts"); return r.error || r.data == null ? null : Number(r.data); },
   fetch: (u, i) => fetch(u, i),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   now: () => Date.now(),
