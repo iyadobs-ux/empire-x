@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """يولّد حزمة ترقية Production للوحة الإدارة من ملفات الهجرة نفسها (حتى لا يختلف ما اختُبر عمّا يُنفّذ).
-الناتج: supabase/prod/admin/11_upgrade_admin_0010_0017.sql و 14_rollback_admin.sql
+الناتج: supabase/prod/admin/11_upgrade_admin_0010_0018.sql و 14_rollback_admin.sql
 تشغيل: python3 tools/build_prod_admin.py  (ثم --check في الاختبارات للتأكد أن الملفات محدّثة)"""
 import pathlib, re, sys, hashlib
 R = pathlib.Path(__file__).resolve().parent.parent / 'supabase'
-MIG = ['0010_admin_rbac', '0011_admin_ops', '0012_live_content', '0013_admin_business', '0014_admin_fixes', '0015_admin_live', '0017_admin_account_counts']
-RB = ['rollback_0017', 'rollback_0014_0015', 'rollback_0010_0013']
+MIG = ['0010_admin_rbac', '0011_admin_ops', '0012_live_content', '0013_admin_business', '0014_admin_fixes', '0015_admin_live', '0017_admin_account_counts', '0018_admin_finance_gating']
+RB = ['rollback_0018', 'rollback_0017', 'rollback_0014_0015', 'rollback_0010_0013']
 
 def strip_tx(sql):  # ملفات التراجع تحوي begin/commit خاصة بها: نزيلها لنجمعها في معاملة واحدة
     return re.sub(r'(?im)^\s*(begin|commit)\s*;\s*$', '', sql)
@@ -20,7 +20,7 @@ def body(names, folder, tx):
         out.append('\n-- ======================== %s.sql (sha256:%s) ========================\n' % (n, h) + (strip_tx(t) if tx else t))
     return ''.join(out)
 
-PRE = r"""-- EMPIRE X — لوحة الإدارة الرسمية: ٢) ترقية Production من 0009 إلى لوحة الإدارة (0010–0015 + 0017)
+PRE = r"""-- EMPIRE X — لوحة الإدارة الرسمية: ٢) ترقية Production من 0009 إلى لوحة الإدارة (0010–0015 + 0017 + 0018)
 -- مُولَّد آليًا بواسطة tools/build_prod_admin.py — لا تعدّله يدويًا.
 -- معاملة واحدة: إمّا تنجح كلها أو لا يتغير شيء. لا يحذف جدولًا ولا صفًا ولا حسابًا. الإنفاذ الاقتصادي يبقى 0.
 -- لا يتضمن 0016 (إشعارات التسجيل) — قرار منفصل بعد اختبارها على Staging.
@@ -75,6 +75,11 @@ do $$ declare x record; h text; c bigint; begin
   if to_regprocedure('public.admin_live_stats()') is null or to_regprocedure('public.admin_session()') is null or to_regprocedure('public._account_counts()') is null
      or to_regclass('public.admin_live_signals') is null then raise exception 'POSTCHECK: دوال/جداول ناقصة'; end if;
   if to_regprocedure('public.heartbeat(uuid,text)') is null then raise exception 'POSTCHECK: heartbeat الجديدة غير موجودة'; end if;
+  if position('_admin_analytics_core' in (select prosrc from pg_proc where oid='public.admin_analytics(integer)'::regprocedure))=0
+     or position('_admin_players_search_core' in (select prosrc from pg_proc where oid='public.admin_players_search(jsonb)'::regprocedure))=0
+     or position('_admin_player_core' in (select prosrc from pg_proc where oid='public.admin_player(uuid)'::regprocedure))=0
+     or has_function_privilege('authenticated','public._admin_analytics_core(integer)','execute') or has_function_privilege('authenticated','public._admin_players_search_core(jsonb)','execute') or has_function_privilege('authenticated','public._admin_player_core(uuid)','execute')
+  then raise exception 'POSTCHECK: حجب المالية (0018) غير مركّب'; end if;
   if has_function_privilege('anon','public.admin_live_stats()','execute') or has_function_privilege('authenticated','public._account_counts()','execute')
      or has_function_privilege('authenticated','public.admin_bootstrap_owner(text)','execute') or has_function_privilege('authenticated','public._live_signal(text)','execute')
   then raise exception 'POSTCHECK: دالة داخلية مكشوفة'; end if;
@@ -105,7 +110,7 @@ select 'ADMIN ROLLBACK OK' as result, (select count(*) from auth.users) accounts
 """
 
 files = {
-    R / 'prod' / 'admin' / '11_upgrade_admin_0010_0017.sql': PRE + body(MIG, 'migrations', False) + POST,
+    R / 'prod' / 'admin' / '11_upgrade_admin_0010_0018.sql': PRE + body(MIG, 'migrations', False) + POST,
     R / 'prod' / 'admin' / '14_rollback_admin.sql': RBPRE + body(RB, 'rollback', True) + RBPOST,
 }
 if '--check' in sys.argv:

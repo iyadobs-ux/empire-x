@@ -25,7 +25,7 @@ P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1 && P -f su
 ok $? 0 "بناء نسخة مخطط Production"
 FP=$(sed "s/select k||chr(9)||n||chr(9)||h line from f order by 1/select k||'='||md5(string_agg(n||':'||h, ',' order by n)) from f group by k order by k/" tests/prod-fingerprint.sql | psql -X -qtA -d $DB | paste -sd' ')
 # بصمة Production (قراءة فقط، 2026-11-30): متطابقة في كل الفئات؛ الدوال متطابقة بعد تجاهل المسافات/نهايات الأسطر (CRLF) فقط
-for k in con=5f906d0def374a1d22928285104c3f18 idx=52e48faead005b14845f4ced36a327ce pol=e97db74e7f83f26157c906f67e824513 rls=bf5e3a9ea57e54541e90f997e72114f3 setting=cd847add0311c30961ab7b14aea48127 tgrant=027688e9a42c01b76c17a96ac340c52f trg=3106cd3cf1364142a7cf9c1b0d66b50c; do
+for k in con=5f906d0def374a1d22928285104c3f18 idx=52e48faead005b14845f4ced36a327ce pol=e97db74e7f83f26157c906f67e824513 rls=bf5e3a9ea57e54541e90f997e72114f3 setting=cd847add0311c30961ab7b14aea48127 tgrant=cf1c971c8e334801a29aacfd70f8cc36 trg=3106cd3cf1364142a7cf9c1b0d66b50c; do
   case " $FP " in *" $k "*) ok 1 1 x;; *) ok "$(echo " $FP " | grep -o " ${k%%=*}=[a-f0-9]*")" " $k" "بصمة ${k%%=*} مطابقة للإنتاج";; esac; done
 ok "$(V "select md5(string_agg(proname||':'||md5(regexp_replace(prosrc,'\s','','g')), ' ' order by proname, pg_get_function_identity_arguments(oid))) from pg_proc where pronamespace='public'::regnamespace")" f35f7bcc771203680933752b0c608a42 "بصمة الدوال (97) مطابقة للإنتاج"
 
@@ -58,18 +58,18 @@ SNAP="select md5(string_agg(x,'|')) from (select string_agg(id::text||email||coa
 S0=$(V "$SNAP")
 
 # ===== ٢) الذرّية: فشل قبل الالتزام لا يغيّر شيئًا
-sed 's/^commit;$/select 1\/0;\ncommit;/' $PK/11_upgrade_admin_0010_0017.sql > /tmp/broken_admin.sql
+sed 's/^commit;$/select 1\/0;\ncommit;/' $PK/11_upgrade_admin_0010_0018.sql > /tmp/broken_admin.sql
 P -f /tmp/broken_admin.sql >/dev/null 2>&1; ok $? 3 "ترقية معطوبة عمدًا تفشل"
 ok "$(V "select to_regclass('public.admin_members') is null and to_regprocedure('public.heartbeat(uuid,text)') is null")" t "بعد الفشل: لا تغيير جزئي في المخطط"
 ok "$(V "$SNAP")" "$S0" "بعد الفشل: البيانات كما هي"
 
 # ===== ٣) الترقية
-OUT=$(P -f $PK/11_upgrade_admin_0010_0017.sql 2>&1); ok $? 0 "الترقية نجحت ${OUT:0:300}"
+OUT=$(P -f $PK/11_upgrade_admin_0010_0018.sql 2>&1); ok $? 0 "الترقية نجحت ${OUT:0:300}"
 ok "$(echo "$OUT" | grep -c 'ADMIN UPGRADE OK')" 1 "نتيجة الترقية ADMIN UPGRADE OK"
 ok "$(V "$SNAP")" "$S0" "كل الحسابات والملفات والحالات والرسائل محفوظة حرفيًا"
 ok "$(V "select count(*) from public.admin_members")" 0 "لا أعضاء إدارة بعد الترقية (لا نقل لحسابات Staging)"
 ok "$(V "select value::text from public.game_settings where key='econ_enforce_shares'")" 0 "الإنفاذ الاقتصادي = 0"
-P -f $PK/11_upgrade_admin_0010_0017.sql >/dev/null 2>&1; ok $? 0 "إعادة تشغيل الترقية آمنة"
+P -f $PK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; ok $? 0 "إعادة تشغيل الترقية آمنة"
 ok "$(V "$SNAP")" "$S0" "البيانات كما هي بعد التكرار"
 
 # ===== ٤) الأمان قبل تعيين المالك
@@ -165,7 +165,7 @@ V0=$(V "select state_version from public.server_players where user_id='$P3'")
 r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "بعد التراجع: الحفظ يعمل (غير مرفوض)"
 r=$(as $O "select public.admin_live_stats()" aal2); case "$r" in *"permission denied"*) ok 1 1 x;; *) ok "$r" "permission denied" "بعد التراجع: اللوحة الجديدة متوقفة";; esac
 ok "$(V "select count(*) from auth.users")" 9 "بعد التراجع: كل الحسابات باقية"
-P -f $PK/11_upgrade_admin_0010_0017.sql >/dev/null 2>&1; r=$?
+P -f $PK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; r=$?
 ok $r 0 "إعادة الترقية بعد التراجع"
 ok "$(as $O "select (public.admin_live_stats())->'accounts'->>'total'" aal2)" 9 "بعد إعادة الترقية: المالك والعدادات تعمل"
 echo "PROD-ADMIN-PG16: $pass passed, $fail failed"; [ $fail = 0 ]

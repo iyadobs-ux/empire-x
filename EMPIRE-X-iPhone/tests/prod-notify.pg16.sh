@@ -72,11 +72,11 @@ psql -X -q -d $DB -c "insert into auth.users(email) values('after-rb@example.tes
 
 # ===== ب) لوحة الإدارة أولًا ثم الإشعارات (ترتيب النشر الموصى به) + العكس
 mkdb prodnt2
-psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $AK/11_upgrade_admin_0010_0017.sql >/dev/null 2>&1; ok $? 0 "ب: لوحة الإدارة أولًا"
+psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $AK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; ok $? 0 "ب: لوحة الإدارة أولًا"
 OUT=$(INST); ok "$(echo "$OUT" | grep -c 'NOTIFY INSTALL OK')" 1 "ب: ثم الإشعارات"
 ok "$(V "select to_regprocedure('public.admin_signup_notify_status()') is not null and has_function_privilege('authenticated','public.admin_signup_notify_status()','execute')")" t "ب: حالة الإشعارات متاحة داخل لوحة الإدارة (محمية بالصلاحيات)"
 ok "$(psql -X -qtA -F'|' -d $DB -f $AK/13_verify_admin.sql | grep -v '0016 notifications not installed' | grep -c '|FAIL')" 0 "ب: تحقق لوحة الإدارة سليم مع وجود الإشعارات"
 mkdb prodnt3
-INST >/dev/null; psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $AK/11_upgrade_admin_0010_0017.sql >/dev/null 2>&1; ok $? 0 "ج: الإشعارات أولًا ثم لوحة الإدارة"
+INST >/dev/null; psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $AK/11_upgrade_admin_0010_0018.sql >/dev/null 2>&1; ok $? 0 "ج: الإشعارات أولًا ثم لوحة الإدارة"
 INST >/dev/null; ok "$(V "select to_regprocedure('public.admin_signup_notify_status()') is not null")" t "ج: إعادة تشغيل 21 بعد اللوحة تضيف حالة الإشعارات للوحة"
 echo "PROD-NOTIFY-PG16: $pass passed, $fail failed"; [ $fail = 0 ]

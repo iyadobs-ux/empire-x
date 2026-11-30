@@ -5,7 +5,7 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;grant create on schema public to authenticated;`);
-const files=fs.readdirSync('../supabase/migrations').sort();ok(files.length==17&&files[16].startsWith('0017')&&files[7].startsWith('0008')&&files[8].startsWith('0009')&&files[12].startsWith('0013')&&files[14].startsWith('0015')&&files[15].startsWith('0016'),'17 ملف هجرة');
+const files=fs.readdirSync('../supabase/migrations').sort();ok(files.length==18&&files[17].startsWith('0018')&&files[16].startsWith('0017')&&files[7].startsWith('0008')&&files[8].startsWith('0009')&&files[12].startsWith('0013')&&files[14].startsWith('0015')&&files[15].startsWith('0016'),'18 ملف هجرة');
 for(const f of files)await db.exec(fs.readFileSync('../supabase/migrations/'+f,'utf8'));
 const full=fs.readFileSync('../supabase/empire-x-full.sql','utf8');ok(full.includes(fs.readFileSync('../supabase/migrations/0008_security_hardening.sql','utf8'))&&full.includes(fs.readFileSync('../supabase/migrations/0009_trade_input_validation.sql','utf8'))&&/0009/.test(full.slice(0,900)),'empire-x-full.sql يتضمن 0008');
 // تطبيق الملف الكامل على قاعدة ثانية ثم إعادة 0008 (قابلية التكرار)

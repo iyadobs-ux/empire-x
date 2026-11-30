@@ -221,13 +221,13 @@ A.section({id:'analytics',icon:'🔎',group:'g_biz',perm:'analytics.view',render
   var r=d.retention||{},m=d.monetization,fn=d.funnel;
   box.appendChild(el('div',{class:'grid g4',style:'margin-top:12px'},['d1','d3','d7','d30'].map(function(k){return A.kpi(AR('الاحتفاظ ','Retention ')+k.toUpperCase()+' %',r[k])}),A.kpi(AR('معدل المغادرة %','Churn %'),d.churn_pct,{sub:AR('غير نشط 14 يومًا','inactive 14d')}),
    A.kpi(AR('متوسط الجلسة (دقيقة)','Avg session (min)'),d.sessions.avg_min,{sub:d.sessions.note}),A.kpi(AR('جلسات لكل لاعب','Sessions/player'),d.sessions.per_player),
-   A.kpi(AR('معدل التحول للشراء %','Conversion %'),m.conversion_pct),A.kpi('ARPU',m.arpu,{d:2}),A.kpi('ARPPU',m.arppu,{d:2}),A.kpi(AR('الإيرادات (الفترة)','Revenue (period)'),Number(m.revenue),{d:2})));
+   m?A.kpi(AR('معدل التحول للشراء %','Conversion %'),m.conversion_pct):null,m?A.kpi('ARPU',m.arpu,{d:2}):null,m?A.kpi('ARPPU',m.arppu,{d:2}):null,m?A.kpi(AR('الإيرادات (الفترة)','Revenue (period)'),Number(m.revenue),{d:2}):null));
   box.appendChild(el('div',{class:'grid g2',style:'margin-top:12px'},el('div',{class:'card'},el('h3',{text:AR('مسار اللاعب الجديد','New player funnel')}),A.table([{l:AR('المرحلة','Stage'),k:'s'},{l:AR('العدد','Count'),f:function(x){return fmt(x.v)}},{l:'%',f:function(x){return fn.registered?fmt(x.v/fn.registered*100)+'%':'—'}}],[{s:AR('سجّل','Registered'),v:fn.registered},{s:AR('انضم لسيرفر','Joined server'),v:fn.joined_server},{s:AR('حفظ تقدمًا','Saved progress'),v:fn.saved_progress},{s:AR('أكمل الشرح','Finished tutorial'),v:fn.tutorial_done}])),
    el('div',{class:'card'},el('h3',{text:AR('أكثر الدول اختيارًا','Top countries')}),A.table([{l:AR('الدولة','Country'),f:function(x){return (x.name||'')+' ('+x.country_id+')'}},{l:AR('اللاعبون','Players'),k:'n'}],d.top_countries)),
    el('div',{class:'card'},el('h3',{text:AR('أكثر السيرفرات نشاطًا (7 أيام)','Most active servers (7d)')}),A.table([{l:AR('السيرفر','Server'),k:'name'},{l:AR('لاعبون نشطون','Active players'),k:'n'}],d.top_servers)),
    el('div',{class:'card'},el('h3',{text:AR('أكثر المهام إكمالًا','Top missions')}),A.table([{l:AR('المهمة','Mission'),k:'name_ar'},{l:AR('الإكمالات','Completions'),k:'n'}],d.top_missions)),
    el('div',{class:'card'},el('h3',{text:AR('أكثر الأحداث مشاركة','Top events')}),A.table([{l:AR('الحدث','Event'),k:'title_ar'},{l:AR('المشاركات','Responses'),k:'n'}],d.top_events)),
-   el('div',{class:'card'},el('h3',{text:AR('الإيرادات الشهرية','Monthly revenue')}),A.table([{l:AR('الشهر','Month'),k:'m'},{l:AR('الإيراد','Revenue'),f:function(x){return fmt(x.revenue,2)}}],m.revenue_by_month)),
+   m?el('div',{class:'card'},el('h3',{text:AR('الإيرادات الشهرية','Monthly revenue')}),A.table([{l:AR('الشهر','Month'),k:'m'},{l:AR('الإيراد','Revenue'),f:function(x){return fmt(x.revenue,2)}}],m.revenue_by_month)):null,
    el('div',{class:'card'},el('h3',{text:AR('مصادر الاكتساب','Acquisition sources')}),el('div',{class:'state na',text:d.acquisition_note}))))}
  A.onRefresh(load);load()}});
 

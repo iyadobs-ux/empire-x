@@ -32,7 +32,7 @@
 |---|---|---|---|
 | A0 | نسخة احتياطية ناجحة (prod-backup) | أنت / سير العمل | لا |
 | A1 | `10_preflight_admin.sql` ومطابقة المتوقع | Claude (قراءة فقط) | لا |
-| A2 | `11_upgrade_admin_0010_0017.sql`، وهي معاملة واحدة | Claude بعد موافقتك | نعم (إضافي فقط) |
+| A2 | `11_upgrade_admin_0010_0018.sql`، وهي معاملة واحدة | Claude بعد موافقتك | نعم (إضافي فقط) |
 | A3 | `13_verify_admin.sql`، ويجب أن يكون كل البنود PASS | Claude | لا |
 | A4 | دمج `audit/full-review` ← main (الواجهة واللوحة) | Claude بعد موافقتك | نشر Vercel |
 | A5 | `12_bootstrap_owner.sql` ببريدك | أنت من SQL Editor | نعم (صف واحد) |
