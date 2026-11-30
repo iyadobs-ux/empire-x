@@ -3,13 +3,24 @@
 var AR=function(a,e){return A.lang()==='en'?e:a};
 // ===== لوحة المؤشرات
 A.section({id:'dashboard',icon:'📊',group:'g_ops',perm:'dashboard.view',render:function(box){var days=30;
- async function load(){A.loading(box);var d;try{d=await A.rpc('admin_dashboard',{p_days:days})}catch(e){return A.error(box,e,load)}A.clear(box);
+ async function load(){A.loading(box);var d,L;try{var r=await Promise.all([A.rpc('admin_dashboard',{p_days:days}),A.rpc('admin_live_stats').catch(function(){return null})]);d=r[0];L=r[1]}catch(e){return A.error(box,e,load)}A.clear(box);
   var sel=el('select',{'aria-label':'period'},[7,30,90,180].map(function(n){return el('option',{value:n,selected:n===days,text:n+' '+t('days')})}));sel.addEventListener('change',function(){days=+sel.value;load()});
   box.appendChild(el('div',{class:'row',style:'margin-bottom:12px'},el('label',{class:'small muted'},AR('الفترة: ','Period: '),sel),el('span',{class:'small muted',text:AR('بيانات الفترة حتى ','Period data as of ')+A.dt(d.generated_at)})));
-  var a=d.accounts,ac=d.activity,m=d.moderation,ec=d.economy,fi=d.finance,co=d.content,sy=d.system;
+  var a=d.accounts,ac=d.activity,m=d.moderation,ec=d.economy,fi=d.finance,co=d.content,sy=d.system,la=(L&&L.accounts)||{};
+  // الحسابات: أرقام فعلية من الخادم (auth.users) — لا قيم افتراضية؛ غير المتاح يظهر «—»
+  box.appendChild(el('h3',{class:'sec-h',text:AR('الحسابات واللاعبون الآن','Accounts & players now')}));
+  box.appendChild(el('div',{class:'grid g4 acct'},
+   A.kpi(AR('الحسابات المسجلة','Registered accounts'),la.total!=null?la.total:a.total,{live:'accounts_total',sub:AR('كل من أنشأ حسابًا','everyone who signed up')}),
+   A.kpi(AR('الحسابات المؤكدة','Confirmed accounts'),la.confirmed,{live:'accounts_confirmed',sub:AR('أكّدوا البريد الإلكتروني','email confirmed')}),
+   A.kpi(AR('اللاعبون المنضمون','Joined players'),la.joined,{live:'accounts_joined',sub:AR('اختاروا دولة في سيرفر','picked a country on a server')}),
+   A.kpi(AR('المتصلون الآن','Online now'),L?L.online:ac.online_now,{live:'online',sub:AR('إشارة خلال آخر 90 ثانية','signal within 90s')}),
+   A.kpi(AR('تسجيلات اليوم','New today'),la.new_today!=null?la.new_today:a.new_today,{live:'new_today',sub:AR('منذ منتصف الليل بتوقيت السعودية','since midnight, Saudi time')}),
+   A.kpi(AR('لم يؤكدوا البريد','Unconfirmed'),la.unconfirmed,{live:'accounts_unconfirmed'}),
+   A.kpi(AR('لم ينضموا لسيرفر','Not joined yet'),la.not_joined,{live:'accounts_not_joined'})));
+  box.appendChild(el('h3',{class:'sec-h',text:AR('مؤشرات الفترة','Period indicators')}));
   box.appendChild(el('div',{class:'grid g4'},
-   A.kpi(AR('إجمالي الحسابات','Total accounts'),a.total,{live:'accounts_total'}),A.kpi(AR('تسجيلات اليوم','New today'),a.new_today,{live:'new_today',sub:AR('منذ منتصف الليل بتوقيت السعودية','since midnight, Saudi time')}),A.kpi(AR('تسجيلات 7 أيام','New 7d'),a.new_7d),A.kpi(AR('تسجيلات الفترة','New (period)'),a.new_period,{prev:a.new_prev_period}),
-   A.kpi(AR('متصل الآن','Online now'),ac.online_now,{live:'online',sub:AR('إشارة خلال آخر 90 ثانية','signal within 90s')}),A.kpi('DAU',ac.dau),A.kpi('WAU',ac.wau),A.kpi('MAU',ac.mau),A.kpi(AR('غير نشط +30 يوم','Inactive 30d+'),ac.inactive_30d),
+A.kpi(AR('تسجيلات 7 أيام','New 7d'),a.new_7d),A.kpi(AR('تسجيلات الفترة','New (period)'),a.new_period,{prev:a.new_prev_period}),
+   A.kpi('DAU',ac.dau),A.kpi('WAU',ac.wau),A.kpi('MAU',ac.mau),A.kpi(AR('غير نشط +30 يوم','Inactive 30d+'),ac.inactive_30d),
    A.kpi(AR('متوسط الجلسة (دقيقة)','Avg session (min)'),ac.avg_session_min,{sub:AR('تقديري بين أول وآخر حفظ','estimated from saves')}),A.kpi(AR('متوسط المستوى','Avg level'),d.avg_level),
    A.kpi(AR('محظور','Banned'),m.banned),A.kpi(AR('موقوف مؤقتًا','Suspended'),m.suspended),A.kpi(AR('حسابات مشتبه بها','Flagged'),m.flagged),A.kpi(AR('بلاغات مفتوحة','Open reports'),m.reports_open,{live:'reports_open'}),A.kpi(AR('تذاكر مفتوحة','Open tickets'),m.tickets_open,{live:'tickets_open'}),
    A.kpi(AR('الدول المحجوزة','Countries taken'),d.countries.taken,{sub:AR('من ','of ')+fmt(d.countries.capacity_total)}),A.kpi(AR('عمليات التداول (الفترة)','Trades (period)'),ec.trades_period,{prev:ec.trades_prev_period}),

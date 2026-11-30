@@ -154,7 +154,7 @@ function schedule(ms){clearTimeout(LV.timer);if(document.visibilityState==='hidd
 function topicsChanged(sig){if(!LV.sig)return null;var ch=[];Object.keys(sig||{}).forEach(function(k){if(LV.sig[k]!==sig[k])ch.push(k)});return ch}
 function wants(page,changed){var tp=LIVE_TOPICS[page]||[];if(!changed||!changed.length)return false;if(tp.indexOf('*')>=0)return true;return changed.some(function(c){return tp.indexOf(c)>=0})}
 // تطبيق العدادات في مكانها (بلا إعادة رسم): [data-live=key]
-function applyStats(L){var map={online:L.online,accounts_total:L.accounts&&L.accounts.total,new_today:L.accounts&&L.accounts.new_today,reports_open:L.support&&L.support.reports_open,tickets_open:L.support&&L.support.tickets_open,
+function applyStats(L){var map={online:L.online,accounts_total:L.accounts&&L.accounts.total,new_today:L.accounts&&L.accounts.new_today,accounts_confirmed:L.accounts&&L.accounts.confirmed,accounts_unconfirmed:L.accounts&&L.accounts.unconfirmed,accounts_joined:L.accounts&&L.accounts.joined,accounts_not_joined:L.accounts&&L.accounts.not_joined,reports_open:L.support&&L.support.reports_open,tickets_open:L.support&&L.support.tickets_open,
   events_active:L.content&&L.content.events_active,event_responses_today:L.content&&L.content.event_responses_today,mission_claims_today:L.content&&L.content.mission_claims_today,reward_claims_today:L.content&&L.content.reward_claims_today,
   purchases_today:L.store?L.store.purchases_today:undefined,revenue_today:L.store?L.store.revenue_today:undefined,errors_1h:L.errors_1h};
  (L.servers||[]).forEach(function(x){map['srv_online:'+x.id]=x.online;map['srv_players:'+x.id]=x.players});
