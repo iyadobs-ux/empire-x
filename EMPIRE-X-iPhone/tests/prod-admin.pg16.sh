@@ -125,6 +125,18 @@ ok "$FAILS" "N=23 BAD=" "كل صفحات اللوحة (23 دالة قراءة ب
 ok "$(as $O "select jsonb_typeof(public.admin_players_search('{}'::jsonb))" aal2)" object "صفحة اللاعبين (admin_players_search) تعمل للمالك"
 ok "$(V "select count(*) from public.admin_audit where action='team.bootstrap_owner'")" 1 "تعيين المالك مسجّل في سجل التدقيق"
 
+# ===== ٦ب) الصيانة وإغلاق التسجيل مطبّقان على الخادم
+P -c "update public.game_flags set value='false' where key='registration_open'" >/dev/null
+U9=$(V "insert into auth.users(email,email_confirmed_at) values('gate@example.test',now()) returning id" | head -1)
+r=$(as $U9 "select public.join_server('$SV1','om',null)"); case "$r" in *REGISTRATION_CLOSED*) ok 1 1 x;; *) ok "$r" REGISTRATION_CLOSED "إغلاق التسجيل يمنع الانضمام الجديد على الخادم";; esac
+V0=$(V "select state_version from public.server_players where user_id='$P3'")
+r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "إغلاق التسجيل لا يمس حفظ اللاعبين الحاليين"
+P -c "update public.game_flags set value='true' where key='registration_open'; update public.game_flags set value='true' where key='maintenance_mode'" >/dev/null
+r=$(as $U9 "select public.join_server('$SV1','om',null)"); case "$r" in *MAINTENANCE*) ok 1 1 x;; *) ok "$r" MAINTENANCE "وضع الصيانة يمنع الانضمام الجديد";; esac
+P -c "update public.game_flags set value='false' where key='maintenance_mode'" >/dev/null
+r=$(as $U9 "select (public.join_server('$SV1','om',null)) is not null"); ok "$r" t "بعد إعادة الفتح: الانضمام يعمل"
+P -c "delete from public.server_players where user_id='$U9'; delete from public.profiles where id='$U9'; delete from auth.users where id='$U9'" >/dev/null
+
 # ===== ٧) التحديث الفوري (إشارات)
 ver(){ V "select ver from public.admin_live_signals where topic='players'"; }; old(){ P -c "update public.admin_live_signals set at=now()-interval '1 minute'" >/dev/null; }
 old; a=$(ver); P -c "insert into auth.users(email,raw_user_meta_data) values('p9@example.test','{\"name\":\"جديد\"}')" >/dev/null; b=$(ver); ok "$([ "$b" -gt "$a" ] && echo y)" y "تسجيل جديد ← إشارة فورية"
@@ -147,7 +159,7 @@ S1=$(V "$SNAP"); AU=$(V "select count(*) from public.admin_audit")
 OUT=$(P -f $PK/14_rollback_admin.sql 2>&1); ok $? 0 "التراجع نجح ${OUT:0:200}"
 ok "$(V "$SNAP")" "$S1" "التراجع لا يحذف أو يعدّل أي بيانات لاعبين"
 ok "$(V "select count(*) from public.admin_audit")" "$AU" "سجل التدقيق محفوظ بعد التراجع"
-ok "$(V "select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm')")" 0 "كل المشغّلات الجديدة أُزيلت (بما فيها مشغّل auth.users)"
+ok "$(V "select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm','join_gate')")" 0 "كل المشغّلات الجديدة أُزيلت (بما فيها مشغّل auth.users)"
 ok "$(as $P3 "select (public.heartbeat())->>'ok'")" true "بعد التراجع: heartbeat() للواجهة الحالية تعمل"
 V0=$(V "select state_version from public.server_players where user_id='$P3'")
 r=$(as $P3 "select (public.save_state('$SV1',(select state from public.server_players where user_id=auth.uid()),$V0,0))->>'rejected'"); ok "${r:-null}" "null" "بعد التراجع: الحفظ يعمل (غير مرفوض)"

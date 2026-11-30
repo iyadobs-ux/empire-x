@@ -254,7 +254,7 @@ document.addEventListener('DOMContentLoaded',function(){root=document.getElement
 var AR=function(a,e){return A.lang()==='en'?e:a};
 // ===== لوحة المؤشرات
 A.section({id:'dashboard',icon:'📊',group:'g_ops',perm:'dashboard.view',render:function(box){var days=30;
- async function load(){A.loading(box);var d,L;try{var r=await Promise.all([A.rpc('admin_dashboard',{p_days:days}),A.rpc('admin_live_stats').catch(function(){return null})]);d=r[0];L=r[1]}catch(e){return A.error(box,e,load)}A.clear(box);
+ async function load(){A.loading(box);var d,L;try{var lv=A.live||{},fresh=lv.stats&&lv.lastOk&&Date.now()-lv.lastOk<15000;var r=await Promise.all([A.rpc('admin_dashboard',{p_days:days}),fresh?lv.stats:A.rpc('admin_live_stats').catch(function(){return null})]);d=r[0];L=r[1]}catch(e){return A.error(box,e,load)}A.clear(box);
   var sel=el('select',{'aria-label':'period'},[7,30,90,180].map(function(n){return el('option',{value:n,selected:n===days,text:n+' '+t('days')})}));sel.addEventListener('change',function(){days=+sel.value;load()});
   box.appendChild(el('div',{class:'row',style:'margin-bottom:12px'},el('label',{class:'small muted'},AR('الفترة: ','Period: '),sel),el('span',{class:'small muted',text:AR('بيانات الفترة حتى ','Period data as of ')+A.dt(d.generated_at)})));
   var a=d.accounts,ac=d.activity,m=d.moderation,ec=d.economy,fi=d.finance,co=d.content,sy=d.system,la=(L&&L.accounts)||{};

@@ -18,7 +18,7 @@ const mode=p=>p.evaluate(()=>document.querySelector('.livebar')?.getAttribute('d
 await node('signup','owner@x.com','secret1',{name:'المالك'});await db.query(`select public.admin_bootstrap_owner('owner@x.com')`);
 const A=await ctxOf(null,{timezoneId:'America/New_York'});await A.p.goto(base+'/admin/');await A.p.waitForSelector('input[type=email]');await A.p.fill('input[type=email]','owner@x.com');await A.p.fill('input[type=password]','secret1');await A.p.click('.login .btn');
 await A.p.waitForSelector('input[autocomplete=one-time-code]',{timeout:15000});await A.p.fill('input[autocomplete=one-time-code]','123456');await A.p.click('.login .btn:not(.s)');
-await A.p.waitForSelector('.livebar',{timeout:20000});await A.p.waitForFunction(()=>/إجمالي الحسابات/.test(document.getElementById('main').innerText)&&!document.querySelector('#main .spin'),null,{timeout:20000});
+await A.p.waitForSelector('.livebar',{timeout:20000});await A.p.waitForFunction(()=>/الحسابات المسجلة/.test(document.getElementById('main').innerText)&&!document.querySelector('#main .spin'),null,{timeout:20000});
 await A.p.evaluate(()=>{window.__noReload=1});
 // 1) Realtime متصل + شريط الحالة
 await A.p.waitForFunction(()=>document.querySelector('.livebar')?.getAttribute('data-mode')==='live',null,{timeout:10000}).catch(()=>{});
@@ -27,13 +27,13 @@ const bar=await A.p.innerText('.livebar');ok(/LOCAL|STAGING|PRODUCTION/.test(bar
 const riyadh=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',hour12:false}).format(new Date()).padStart(2,'0');
 ok(new RegExp('آخر تحديث: \\u2066?'+riyadh+':').test(bar),'الوقت بتوقيت السعودية حتى على جهاز بتوقيت نيويورك ('+riyadh+')');
 // 2) تسجيل لاعب جديد يظهر تلقائيًا بلا إعادة تحميل
-const tot0=N(await kpi(A.p,'إجمالي الحسابات')),new0=N(await kpi(A.p,'تسجيلات اليوم')),on0=N(await kpi(A.p,'متصل الآن'));
+const tot0=N(await kpi(A.p,'الحسابات المسجلة')),new0=N(await kpi(A.p,'تسجيلات اليوم')),on0=N(await kpi(A.p,'المتصلون الآن'));
 const P1=await signupJoin('p1@x.com');const t1=Date.now();
-await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='إجمالي الحسابات');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},tot0,{timeout:15000});
+await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='الحسابات المسجلة');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},tot0,{timeout:15000});
 ok(Date.now()-t1<15000,'لاعب جديد: الحسابات تتحدث تلقائيًا عبر Realtime خلال '+((Date.now()-t1)/1000).toFixed(1)+'ث');
 ok(N(await kpi(A.p,'تسجيلات اليوم'))===new0+1,'تسجيلات اليوم +1');ok(await A.p.evaluate(()=>window.__noReload===1),'بلا إعادة تحميل للصفحة');
-await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='متصل الآن');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},on0,{timeout:15000}).catch(()=>{});
-ok(N(await kpi(A.p,'متصل الآن'))===on0+1,'اللاعب الجديد يظهر «متصل الآن»');
+await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='المتصلون الآن');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},on0,{timeout:15000}).catch(()=>{});
+ok(N(await kpi(A.p,'المتصلون الآن'))===on0+1,'اللاعب الجديد يظهر «متصل الآن»');
 ok((P1.rpc.hbBodies||[]).some(x=>/p_server/.test(x)),'اللعبة ترسل Heartbeat مع السيرفر');
 // 3) Heartbeat كل 30 ثانية + التحديث الدوري كل 30 ثانية (انتظار حقيقي)
 await sleep(4000);const hb0=P1.rpc.heartbeat||0,ls0=A.rpc.admin_live_stats||0,dh0=A.rpc.admin_dashboard||0;await sleep(27500);
@@ -47,14 +47,14 @@ const P1id=(await q1(`select id from auth.users where email='p1@x.com'`)).id;
 await P1.p.evaluate(()=>{try{S.tutDone=1;closeM()}catch(e){}});await P1.p.click('#acbtn');await P1.p.waitForSelector('#ac_o');await P1.p.click('#ac_o');
 await P1.p.waitForFunction(()=>!!document.querySelector('#cloudov #em')||/تسجيل الدخول/.test(document.body.innerText),null,{timeout:20000}).catch(()=>{});
 const off=await q1(`select presence_off from public.profiles where id=$1`,[P1id]);ok(off.presence_off===true,'الخروج: تسجيل عدم الاتصال على الخادم');
-await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'متصل الآن'))===on0,'لوحة الإدارة: اللاعب غير متصل بعد الخروج');await P1.ctx.close();
+await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'المتصلون الآن'))===on0,'لوحة الإدارة: اللاعب غير متصل بعد الخروج');await P1.ctx.close();
 // 6) 90 ثانية بلا إشارة = غير متصل (إغلاق التبويب/انقطاع الشبكة)
 const P2=await signupJoin('p2@x.com',devices['Pixel 7']);const P2id=(await q1(`select id from auth.users where email='p2@x.com'`)).id;await sleep(1500);
-await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);const onP2=N(await kpi(A.p,'متصل الآن'));ok(onP2===on0+1,'Android: متصل');
+await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);const onP2=N(await kpi(A.p,'المتصلون الآن'));ok(onP2===on0+1,'Android: متصل');
 await P2.ctx.setOffline(true);await db.query(`update public.profiles set last_seen=now()-interval '91 seconds' where id=$1`,[P2id]);
-await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'متصل الآن'))===on0,'انقطاع الشبكة: غير متصل بعد 90 ثانية بلا إشارة');
+await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'المتصلون الآن'))===on0,'انقطاع الشبكة: غير متصل بعد 90 ثانية بلا إشارة');
 await P2.ctx.setOffline(false);await P2.p.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});document.dispatchEvent(new Event('visibilitychange'))});await sleep(1500);
-await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'متصل الآن'))===on0+1,'عودة الاتصال: متصل فورًا');
+await A.p.click('.lv-btn');await A.p.waitForTimeout(1200);ok(N(await kpi(A.p,'المتصلون الآن'))===on0+1,'عودة الاتصال: متصل فورًا');
 // 7) تعدد الأجهزة: نفس الحساب على iPhone، الخروج من جهاز لا يُخفي الجهاز الآخر طويلًا
 const P2b=await loginGame('p2@x.com',devices['iPhone 14']);await sleep(1000);
 await P2b.p.evaluate(()=>{try{S.tutDone=1;closeM()}catch(e){}});await P2b.p.tap('#acbtn');await P2b.p.waitForSelector('#ac_o');await P2b.p.tap('#ac_o');await sleep(4000);ok(await q1(`select presence_off v from public.profiles where id=$1`,[P2id]).then(r=>r.v===true),'iPhone: الخروج يسجل عدم الاتصال');
@@ -67,14 +67,14 @@ await A.p.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:
 ok(A.rpc.admin_live_stats===lsH+1,'العودة: تحديث فوري واحد');await A.p.waitForFunction(()=>document.querySelector('.livebar')?.getAttribute('data-mode')==='live',null,{timeout:8000}).catch(()=>{});ok(await mode(A.p)==='live','العودة: Realtime يعود');
 ok(FAKE.rtJoins.filter(t=>t==='realtime:exa-live').length===2,'إعادة اشتراك واحدة فقط بعد العودة');
 // 9) فشل الاستعلام: لا أصفار، تبقى آخر بيانات ناجحة
-const totF=await kpi(A.p,'إجمالي الحسابات');await A.ctx.route('**/rest/v1/rpc/admin_live_stats',r=>r.fulfill({status:500,contentType:'application/json',body:'{"message":"boom"}'}));
-await A.p.click('.lv-btn');await A.p.waitForTimeout(1500);ok(await mode(A.p)==='err','فشل الاستعلام: الحالة «فشل التحديث»');ok(await kpi(A.p,'إجمالي الحسابات')===totF&&N(totF)>0,'القيم السابقة تبقى (لا صفر): '+totF);
+const totF=await kpi(A.p,'الحسابات المسجلة');await A.ctx.route('**/rest/v1/rpc/admin_live_stats',r=>r.fulfill({status:500,contentType:'application/json',body:'{"message":"boom"}'}));
+await A.p.click('.lv-btn');await A.p.waitForTimeout(1500);ok(await mode(A.p)==='err','فشل الاستعلام: الحالة «فشل التحديث»');ok(await kpi(A.p,'الحسابات المسجلة')===totF&&N(totF)>0,'القيم السابقة تبقى (لا صفر): '+totF);
 ok(/فشل التحديث — تُعرض آخر بيانات ناجحة/.test(await A.p.innerText('.livebar')),'رسالة واضحة');await A.ctx.unroute('**/rest/v1/rpc/admin_live_stats');await A.p.click('.lv-btn');await A.p.waitForTimeout(1500);ok(await mode(A.p)!=='err','التعافي بعد عودة الخادم');
 // 10) انقطاع Realtime: الانتقال للتحديث الدوري ويستمر وصول التغييرات
 FAKE.realtime=false;FAKE.rtKick();await A.p.waitForFunction(()=>document.querySelector('.livebar')?.getAttribute('data-mode')==='poll',null,{timeout:10000}).catch(()=>{});
-ok(await mode(A.p)==='poll','انقطاع Realtime: «تحديث دوري»');const totR=N(await kpi(A.p,'إجمالي الحسابات'));await node('signup','p3@x.com','secret1',{name:'ثالث'});
-await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='إجمالي الحسابات');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},totR,{timeout:34000}).catch(()=>{});
-ok(N(await kpi(A.p,'إجمالي الحسابات'))===totR+1,'بلا Realtime: اللاعب الجديد يظهر عبر التحديث الدوري خلال 30 ثانية');FAKE.realtime=true;
+ok(await mode(A.p)==='poll','انقطاع Realtime: «تحديث دوري»');const totR=N(await kpi(A.p,'الحسابات المسجلة'));await node('signup','p3@x.com','secret1',{name:'ثالث'});
+await A.p.waitForFunction(n=>{const c=[...document.querySelectorAll('.kpi')].find(x=>x.querySelector('.l')?.textContent==='الحسابات المسجلة');return c&&Number(c.querySelector('.v').textContent.replace(/[^\d]/g,''))>n},totR,{timeout:34000}).catch(()=>{});
+ok(N(await kpi(A.p,'الحسابات المسجلة'))===totR+1,'بلا Realtime: اللاعب الجديد يظهر عبر التحديث الدوري خلال 30 ثانية');FAKE.realtime=true;
 // 11) صفحة اللاعبين: التحديث يحافظ على الفلاتر
 await A.p.goto(base+'/admin/#/players');await A.p.waitForFunction(()=>/نتيجة/.test(document.getElementById('main').innerText),null,{timeout:15000});
 await A.p.selectOption('#main select[aria-label=online]','true');await A.p.click('#main .card .btn:has-text("بحث")');await A.p.waitForTimeout(1000);const c1=N((await A.p.innerText('#main')).match(/(\d+) نتيجة/)[1]);

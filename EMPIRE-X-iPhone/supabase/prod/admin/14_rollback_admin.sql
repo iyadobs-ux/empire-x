@@ -4,13 +4,14 @@
 begin;
 set local lock_timeout = '10s';
 
--- ======================== rollback_0017.sql (sha256:db5a4123a2f7) ========================
+-- ======================== rollback_0017.sql (sha256:aefb421692fd) ========================
 -- EMPIRE X — تراجع عن 0017 (عدادات الحسابات) — لا يحذف أي جدول أو صف
 
-drop trigger if exists admin_live_auth_confirm on auth.users;   -- المشغّل الوحيد الذي أضافه 0017 على auth.users
+drop trigger if exists admin_live_auth_confirm on auth.users;
+drop trigger if exists join_gate on public.server_players;      -- بوابة الانضمام (الصيانة/إغلاق التسجيل)   -- المشغّل الوحيد الذي أضافه 0017 على auth.users
 revoke execute on function public.admin_live_stats() from authenticated;
 
--- تحقق (يجب أن يرجع 0): select count(*) from pg_trigger where tgname='admin_live_auth_confirm';
+-- تحقق (يجب أن يرجع 0): select count(*) from pg_trigger where tgname in ('admin_live_auth_confirm','join_gate');
 
 -- ======================== rollback_0014_0015.sql (sha256:d2ffaef547da) ========================
 -- EMPIRE X — تراجع آمن عن 0015 (التحديث المستمر) وأجزاء 0014 الإضافية — لا يحذف أي جدول أو صف أو عمود
@@ -58,4 +59,4 @@ update public.servers set status='closed' where status='scheduled';
 
 commit;
 select 'ADMIN ROLLBACK OK' as result, (select count(*) from auth.users) accounts, (select count(*) from public.server_players) players,
-  (select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm')) remaining_triggers;
+  (select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm','join_gate')) remaining_triggers;

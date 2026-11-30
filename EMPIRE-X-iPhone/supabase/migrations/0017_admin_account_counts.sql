@@ -54,3 +54,19 @@ do $do$ begin
       when (old.email_confirmed_at is distinct from new.email_confirmed_at) execute function public._live_auth_bump();
   end if;
 end $do$;
+
+-- ===== تطبيق «إغلاق التسجيل» و«وضع الصيانة» على الخادم (كانا علامتين في لوحة الإدارة لا يطبقهما شيء)
+-- يمنع فقط الانضمام الجديد لسيرفر (اختيار دولة). لا يمس اللاعبين المنضمين ولا الحفظ ولا الحسابات. المسؤولون مستثنون.
+create or replace function public._flag_on(p_key text) returns boolean language sql stable security definer set search_path=public, pg_temp as $$
+  select coalesce((select value in ('true'::jsonb,'"true"'::jsonb,'1'::jsonb,'"1"'::jsonb) from public.game_flags where key=p_key),false) $$;
+revoke execute on function public._flag_on(text) from public, anon, authenticated;
+create or replace function public._join_gate() returns trigger language plpgsql security definer set search_path=public, pg_temp as $$
+begin
+  if exists(select 1 from public.admin_members m where m.user_id=new.user_id and m.active) then return new; end if;
+  if public._flag_on('maintenance_mode') then raise exception 'MAINTENANCE'; end if;
+  if exists(select 1 from public.game_flags where key='registration_open') and not public._flag_on('registration_open') then raise exception 'REGISTRATION_CLOSED'; end if;
+  return new;
+end $$;
+revoke execute on function public._join_gate() from public, anon, authenticated;
+drop trigger if exists join_gate on public.server_players;
+create trigger join_gate before insert on public.server_players for each row execute function public._join_gate();

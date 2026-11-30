@@ -30,9 +30,9 @@ ok(await O.p.$('img[alt=QR]'),'تسجيل MFA: رمز QR يظهر لأول مر�
 await O.p.fill('input[autocomplete=one-time-code]','000000');await O.p.click('.login .btn:not(.s)');await O.p.waitForTimeout(800);
 ok(/رمز غير صحيح/.test(await O.p.innerText('.login')),'رمز خاطئ: رفض');
 await O.p.fill('input[autocomplete=one-time-code]','123456');await O.p.click('.login .btn:not(.s)');
-await O.p.waitForSelector('nav.side',{timeout:20000});await waitMain(O.p,/إجمالي الحسابات/);ok(true,'بعد MFA: لوحة المؤشرات');
+await O.p.waitForSelector('nav.side',{timeout:20000});await waitMain(O.p,/الحسابات المسجلة/);ok(true,'بعد MFA: لوحة المؤشرات');
 const total=(await q1(`select count(*)::int c from public.profiles`)).c;
-const kpi=await O.p.evaluate(()=>{const c=[...document.querySelectorAll('.kpi')].find(x=>/إجمالي الحسابات/.test(x.innerText));return c&&c.querySelector('.v').innerText});
+const kpi=await O.p.evaluate(()=>{const c=[...document.querySelectorAll('.kpi')].find(x=>/الحسابات المسجلة/.test(x.innerText));return c&&c.querySelector('.v').innerText});
 ok(kpi&&Number(kpi.replace(/[^\d٠-٩]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))===total,'المؤشر = قاعدة البيانات ('+kpi+' / '+total+')');
 const secs=await O.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));ok(secs.length===15,'المالك يرى كل الأقسام (15): '+secs.join(','));
 // ---- 3) البحث عن لاعب + ملف + تحذير
@@ -93,10 +93,10 @@ await O.p.click('header button:has-text("العربية")');ok(await O.p.evaluat
 await O.p.goto(base+'/admin/#/audit');await waitMain(O.p,/تحذير · لاعب/);const dl=O.p.waitForEvent('download');await O.p.click('#main .btn:has-text("CSV")');const f=await dl;ok(/audit\.csv$/.test(f.suggestedFilename()),'تصدير سجل التدقيق CSV');
 ok(!O.errs.length,'بلا أخطاء JS/CSP (المالك) '+O.errs.join('|'));ok(!G.errs.length,'بلا أخطاء في اللعبة '+G.errs.join('|'));
 // ---- 9) الجوال: Android و iPhone
-for(const dn of ['Pixel 7','iPhone 14']){const M=await ctxOf(devices[dn]);await adminLogin(M.p,'owner@x.com','123456');await M.p.waitForSelector('nav.side',{timeout:20000});await waitMain(M.p,/إجمالي الحسابات/);
+for(const dn of ['Pixel 7','iPhone 14']){const M=await ctxOf(devices[dn]);await adminLogin(M.p,'owner@x.com','123456');await M.p.waitForSelector('nav.side',{timeout:20000});await waitMain(M.p,/الحسابات المسجلة/);
  const ov=await M.p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);ok(ov<=2,dn+': بلا تمرير أفقي ('+ov+')');
  ok(await M.p.evaluate(()=>getComputedStyle(document.querySelector('nav.side')).transform!=='none'),dn+': القائمة الجانبية مخفية افتراضيًا');
  await M.p.tap('header .burger');await M.p.waitForTimeout(300);await M.p.tap('nav.side a[data-id=players]');await waitMain(M.p,/نتيجة/);await M.p.waitForTimeout(400);ok(await M.p.evaluate(()=>{const r=document.querySelector('nav.side').getBoundingClientRect();return r.left>=innerWidth-1||r.right<=1}),dn+': القائمة تعمل وتُغلق بعد التنقل للاعبين');ok(await M.p.evaluate(()=>{const b=document.querySelector('.brand').getBoundingClientRect(),x=document.querySelector('.brand b').getBoundingClientRect();return x.left>=b.left-1&&x.right<=b.right+1}),dn+': شعار EMPIRE X كامل في الشريط العلوي');
  await M.p.screenshot({path:`/tmp/admin_${dn.replace(/\s/g,'_')}.png`});ok(!M.errs.length,dn+': بلا أخطاء '+M.errs.join('|'));await M.ctx.close()}
-await O.p.goto(base+'/admin/#/dashboard');await waitMain(O.p,/إجمالي الحسابات/);await O.p.screenshot({path:'/tmp/admin_desktop.png',fullPage:false});
+await O.p.goto(base+'/admin/#/dashboard');await waitMain(O.p,/الحسابات المسجلة/);await O.p.screenshot({path:'/tmp/admin_desktop.png',fullPage:false});
 console.log('ADMIN-UI: '+globalThis.__sum());await b.close();srv.close();process.exit(0)

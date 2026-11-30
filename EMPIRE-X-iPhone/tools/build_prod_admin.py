@@ -101,7 +101,7 @@ set local lock_timeout = '10s';
 RBPOST = """
 commit;
 select 'ADMIN ROLLBACK OK' as result, (select count(*) from auth.users) accounts, (select count(*) from public.server_players) players,
-  (select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm')) remaining_triggers;
+  (select count(*) from pg_trigger where tgname in ('live_bump','track_activity','admin_live_auth_confirm','join_gate')) remaining_triggers;
 """
 
 files = {
