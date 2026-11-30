@@ -26,5 +26,9 @@ for(const [label,dev] of [['Android Chrome',AND],['iPhone Safari',devices['iPhon
 {const c=await ctxFor(AND);await inject(c);await delayRoute(c,0,true);const p=await c.newPage();await p.goto(base+'/');await p.waitForTimeout(14000);const s=await state(p);
  ok(s.ovShown&&/تعذّر/.test(s.ovTxt)||s.panel,'خادم لا يستجيب: رسالة فشل واضحة خلال 14 ثانية '+JSON.stringify(s.ovTxt.slice(0,80)));await c.close()}
 // خطأ برمجي فعلي داخل سكربت اللعبة يبقى يُظهر لوحة الفشل (الحارس لم يُضعَف)
-{const c=await ctxFor(AND);await inject(c);await c.route(u=>new URL(u).pathname=='/',async r=>{const res=await r.fetch();let t=await res.text();t=t.replace('<script id="gamejs" type="text/plain">','<script id="gamejs" type="text/plain">throw new Error("boom-test");');r.fulfill({response:res,body:t})});const p=await c.newPage();await p.goto(base+'/');await p.waitForTimeout(9000);const s=await state(p);ok(s.panel&&s.errs.some(e=>/boom-test/.test(e)),'خطأ برمجي حقيقي: لوحة الفشل ما زالت تظهر '+JSON.stringify(s.errs));await c.close()}
+{const c=await ctxFor(AND);await inject(c);await c.route(u=>new URL(u).pathname=='/',async r=>{const res=await r.fetch();let t=await res.text();t=t.replace('<script id="gamejs" type="text/plain">','<script id="gamejs" type="text/plain">throw new Error("boom-test");');r.fulfill({response:res,body:t})});const p=await c.newPage();await p.goto(base+'/');await p.waitForTimeout(9000);const s=await state(p);ok(s.panel&&s.errs.some(e=>/boom-test/.test(e)),'خطأ برمجي حقيقي: لوحة الفشل ما زالت تظهر '+JSON.stringify(s.errs));await p.waitForTimeout(1500);
+ const rows=(await db.query(`select message,context from public.error_log order by id`)).rows;
+ ok(rows.some(r=>/boom-test/.test(r.message)&&r.context&&r.context.src=='client'&&r.context.path=='/'&&!/[?#]/.test(r.context.path)),'مراقبة: الخطأ وصل إلى error_log على الخادم (بلا معاملات الرابط)');
+ ok(rows.some(r=>/^PANEL: error/.test(r.message)),'مراقبة: ظهور لوحة الفشل مسجّل على الخادم');
+ ok(rows.length<=6,'مراقبة: حد أقصى 6 رسائل لكل تحميل ('+rows.length+')');await c.close()}
 const sum=globalThis.__sum();console.log('SLOW-NET: '+sum);process.exit(/ 0 failed/.test(sum)?0:1)
