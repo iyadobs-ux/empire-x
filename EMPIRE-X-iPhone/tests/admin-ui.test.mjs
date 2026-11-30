@@ -29,8 +29,15 @@ const O=await ctxOf();await adminLogin(O.p,'owner@x.com');await O.p.waitForSelec
 ok(await O.p.$('img[alt=QR]'),'تسجيل MFA: رمز QR يظهر لأول مرة');
 await O.p.fill('input[autocomplete=one-time-code]','000000');await O.p.click('.login .btn:not(.s)');await O.p.waitForTimeout(800);
 ok(/رمز غير صحيح/.test(await O.p.innerText('.login')),'رمز خاطئ: رفض');
-await O.p.fill('input[autocomplete=one-time-code]','123456');await O.p.click('.login .btn:not(.s)');
-await O.p.waitForSelector('nav.side',{timeout:20000});await waitMain(O.p,/الحسابات المسجلة/);ok(true,'بعد MFA: لوحة المؤشرات');
+// إعادة التحميل بعد إعداد غير مكتمل: لا تعارض اسم ولا رسالة «A»، يُحذف الإعداد القديم ويظهر QR جديد
+await O.p.reload();await O.p.waitForSelector('input[autocomplete=one-time-code]',{timeout:15000});
+{const tx=await O.p.innerText('.login');ok(await O.p.$('img[alt=QR]')&&!/already exists|⚠️ A\b/.test(tx)&&/EMPIRE X Admin/.test(tx),'إعادة الإعداد بعد محاولة غير مكتملة: QR جديد بلا خطأ تعارض');
+ ok((FAKE.unenrolls||0)>=1,'الإعداد السابق غير المكتمل أُلغي ('+(FAKE.unenrolls||0)+')');ok((FAKE.issuers||[]).every(x=>/^EMPIRE X Admin (Production|Staging)$/.test(x)),'اسم المُصدِر يميّز البيئة: '+JSON.stringify(FAKE.issuers))}
+await O.p.fill('input[autocomplete=one-time-code]','12');await O.p.click('.login .btn:not(.s)');ok(/6 أرقام/.test(await O.p.innerText('.login')),'رمز ناقص: رسالة واضحة');
+await O.p.fill('input[autocomplete=one-time-code]','123 456');await O.p.click('.login .btn:not(.s)');
+await O.p.waitForSelector('nav.side',{timeout:20000});ok(true,'رمز بمسافة («123 456») يُقبل بعد التنظيف');
+
+await waitMain(O.p,/الحسابات المسجلة/);ok(true,'بعد MFA: لوحة المؤشرات');
 const total=(await q1(`select count(*)::int c from public.profiles`)).c;
 const kpi=await O.p.evaluate(()=>{const c=[...document.querySelectorAll('.kpi')].find(x=>/الحسابات المسجلة/.test(x.innerText));return c&&c.querySelector('.v').innerText});
 ok(kpi&&Number(kpi.replace(/[^\d٠-٩]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))===total,'المؤشر = قاعدة البيانات ('+kpi+' / '+total+')');
