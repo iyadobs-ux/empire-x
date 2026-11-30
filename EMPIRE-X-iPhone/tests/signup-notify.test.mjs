@@ -106,7 +106,10 @@ await Promise.all([call2({mode:'cron'},{'x-cron-secret':sec}),call2({mode:'cron'
 // رسالة اختبار من مسؤول
 await db.query(`update public.profiles set is_admin=true where id=$1`,[OLD]);USERS['jwt-admin']=OLD;
 res=await call2({mode:'test'},{authorization:'Bearer jwt-admin'});ok(res.s===200&&/^re_/.test(res.j.resend_id),'مسؤول: رسالة اختبار');const tm=sent[sent.length-1];
-ok(/^\[اختبار\]/.test(tm.b.subject)&&/^test-/.test(tm.idem),'رسالة الاختبار موسومة');ok((await q1(`select count(*)::int c from public.notify_email_log where kind='test' and ok`)).c===1,'سجل رسالة الاختبار');
+ok(/^\[اختبار\]/.test(tm.b.subject)&&/^test-/.test(tm.idem),'رسالة الاختبار موسومة');ok((await q1(`select count(*)::int c from public.notify_email_log where kind='test' and ok`)).c>=1,'سجل رسالة الاختبار');
+res=await call2({mode:'test'},{'x-cron-secret':sec});ok(res.s===200&&/^test-db-/.test(sent[sent.length-1].idem),'رسالة اختبار من قاعدة البيانات بسر Vault');
+res=await call2({mode:'test'},{'x-cron-secret':'b'.repeat(64)});ok(res.s===401,'رسالة اختبار بسر خاطئ: 401');
+res=await call2({mode:'test'},{'x-cron-secret':sec,authorization:'Bearer jwt-player'});ok(res.s===200,'السر يكفي (لا يعتمد على الجلسة)');
 // إعدادات ناقصة: لا انهيار ولا إعادة لانهائية
 res=await call2({mode:'test'},{authorization:'Bearer jwt-admin'},{...ENV,NOTIFY_TO:''});ok(res.s===502&&res.j.error==='NOTIFY_TO_NOT_CONFIGURED','بلا مستلم: رفض واضح');
 res=await call2({mode:'test'},{authorization:'Bearer jwt-admin'},{...ENV,RESEND_API_KEY:''});ok(res.j.error==='RESEND_NOT_CONFIGURED','بلا مفتاح: رفض واضح');

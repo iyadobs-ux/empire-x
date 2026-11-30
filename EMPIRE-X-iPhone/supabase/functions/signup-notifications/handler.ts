@@ -77,13 +77,9 @@ async function runCron(d: Deps): Promise<Response> {
   return json(200, { ok: true, processed: claim.items.length, ...out, held_by_cap: claim.held_by_cap ?? 0 });
 }
 
-async function runTest(d: Deps, jwt: string): Promise<Response> {
-  const u = await d.getUser(jwt);
-  if (!u) return json(401, { ok: false, error: "UNAUTHORIZED" });
-  const a = await d.rpc("signup_notify_is_admin", { p_user: u.id });
-  if (a.error || a.data !== true) return json(403, { ok: false, error: "FORBIDDEN" });
+async function runTest(d: Deps, who: string): Promise<Response> {
   const minute = Math.floor(d.now() / 60000);
-  const idem = `test-${u.id}-${minute}`;  // ضغطات متكررة خلال الدقيقة نفسها = رسالة واحدة
+  const idem = `test-${who}-${minute}`;  // ضغطات متكررة خلال الدقيقة نفسها = رسالة واحدة
   const data: SignupData = { name: "لاعب تجريبي", public_id: "EX-TEST0000", provider: "email", created_at: new Date(minute * 60000).toISOString(), total_accounts: await d.totalAccounts() };
   const r = await sendEmail(d, idem, renderSignup(data, opts(d, true)));
   await d.rpc("signup_notify_log_test", { p_ok: r.ok, p_resend_id: r.id ?? null, p_http: r.status, p_error: r.error ?? null, p_idem: idem });
@@ -104,9 +100,20 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       return await runCron(d);
     }
     if (mode === "test") {
+      // رسالة اختبار: إما من قاعدة البيانات بسر Vault، أو من مسؤول بجلسته
+      const secret = req.headers.get("x-cron-secret") || "";
+      if (secret) {
+        const ok = await d.rpc("signup_notify_auth", { p_secret: secret });
+        if (ok.error || ok.data !== true) return json(401, { ok: false, error: "UNAUTHORIZED" });
+        return await runTest(d, "db");
+      }
       const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
       if (!jwt) return json(401, { ok: false, error: "UNAUTHORIZED" });
-      return await runTest(d, jwt);
+      const u = await d.getUser(jwt);
+      if (!u) return json(401, { ok: false, error: "UNAUTHORIZED" });
+      const a = await d.rpc("signup_notify_is_admin", { p_user: u.id });
+      if (a.error || a.data !== true) return json(403, { ok: false, error: "FORBIDDEN" });
+      return await runTest(d, u.id);
     }
     return json(400, { ok: false, error: "BAD_MODE" });
   } catch (_e) {
