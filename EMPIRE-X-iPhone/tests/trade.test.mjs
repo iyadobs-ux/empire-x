@@ -5,7 +5,7 @@ const db=new PGlite();
 await db.exec(`create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,password text,raw_user_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;`);
-for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
+for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation','0010_admin_rbac','0011_admin_ops','0012_live_content','0013_admin_business','0014_admin_fixes','0015_admin_live','0016_signup_notifications'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 await db.exec(`insert into public.servers(id,name,max_players) values('00000000-0000-0000-0000-0000000000a1','سيرفر 1',50)`);
 const SETS=new Set(['list_servers','get_roster','pending_gifts','get_stock_prices','my_trades','taken_countries']);
 let session=null;let queue=Promise.resolve();

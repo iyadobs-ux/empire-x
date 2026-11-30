@@ -33,7 +33,7 @@ input[type=number]{width:60px;background:#0c1830;color:var(--tx);border:1px soli
 <noscript><div style="position:fixed;inset:0;z-index:100001;background:#0a1424;color:#fff;padding:30px;text-align:center;direction:rtl">⚠️ تتطلب لعبة EMPIRE X تفعيل JavaScript في المتصفح.</div></noscript>
 <script id="guard">(function(){
 var G=window.__guard={errs:[],missing:[],cloud:0,started:0,shown:0};
-function rec(m){m=String(m||"").slice(0,300);if(G.errs.indexOf(m)<0)G.errs.push(m);if(G.errs.length>8)G.errs.shift()}
+function rec(m){m=String(m||"").slice(0,300);if(G.errs.indexOf(m)<0){G.errs.push(m);try{window.__reportErr&&window.__reportErr(m)}catch(e){}}if(G.errs.length>8)G.errs.shift()}
 G.rec=rec;
 window.addEventListener("error",function(e){var t=e.target;if(t&&t!==window&&t.tagName){var u=t.src||t.href||"";if(u){var n=String(u).split("?")[0].split("/").pop();if(t.tagName=="SCRIPT"&&G.missing.indexOf(n)<0)G.missing.push(n);rec("تعذّر تحميل الملف: "+n)}}else{rec((e.message||"خطأ")+(e.filename?" @"+String(e.filename).split("/").pop()+":"+e.lineno:""))}later(1200)},true);
 window.addEventListener("unhandledrejection",function(e){var r=e.reason;rec("وعد مرفوض: "+((r&&r.message)||r));later(1500)});
@@ -51,7 +51,7 @@ G.fail=function(e){G.fatal=1;rec("فشل بدء اللعبة: "+((e&&e.message)|
 G.start=function(){var t=document.getElementById("gamejs");if(!t){G.started=1;return false}if(G.started)return true;G.started=1;try{var s=document.createElement("script");s.textContent=t.textContent;document.body.appendChild(s)}catch(e){G.fail(e);return false}return true};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function info(){var st="ok";try{localStorage.setItem("__t","1");localStorage.removeItem("__t")}catch(e){st="محظور/ممتلئ"}return "الأخطاء:\n"+(G.errs.length?G.errs.join("\n"):"(لا يوجد خطأ مسجّل)")+"\n\nملفات لم تُحمَّل: "+(G.missing.join(", ")||"-")+"\nطبقة الحسابات: "+(G.cloud?"حُمّلت":"لم تُحمَّل")+" | بدأت اللعبة: "+(G.started?"نعم":"لا")+"\nالتخزين المحلي: "+st+"\nالمتصفح: "+navigator.userAgent+"\nالرابط: "+location.href}
-function panel(){if(G.shown)return;G.shown=1;var why=G.missing.length?"لم يُحمَّل جزء من ملفات اللعبة ("+esc(G.missing.join("، "))+"). تأكد من رفع كل ملفات مجلد public كما هي (index.html وcloud.js وsocial.js وconfig.js ومجلد vendor).":G.errs.length?"حدث خطأ برمجي أثناء التشغيل منع ظهور الشاشة.":"لم تظهر شاشة اللعبة خلال المهلة المتوقعة.";
+function panel(){if(G.shown)return;G.shown=1;try{window.__reportErr&&window.__reportErr("PANEL: "+(G.missing.length?"missing "+G.missing.join(","):G.errs.length?"error":"timeout"),{cloud:!!G.cloud,started:!!G.started,errs:G.errs.length})}catch(e){}var why=G.missing.length?"لم يُحمَّل جزء من ملفات اللعبة ("+esc(G.missing.join("، "))+"). تأكد من رفع كل ملفات مجلد public كما هي (index.html وcloud.js وsocial.js وconfig.js ومجلد vendor).":G.errs.length?"حدث خطأ برمجي أثناء التشغيل منع ظهور الشاشة.":"لم تظهر شاشة اللعبة خلال المهلة المتوقعة.";
 var d=document.createElement("div");d.id="gpanel";d.setAttribute("style","position:fixed;inset:0;z-index:100000;background:#0a1424;color:#e8eefb;overflow:auto;padding:18px;direction:rtl;font-family:inherit");
 d.innerHTML='<div style="max-width:440px;margin:30px auto"><div style="text-align:center;font-size:44px">⚠️</div><h2 style="text-align:center;margin:8px 0">تعذّر تشغيل اللعبة</h2><div style="background:#111e34;border:1px solid #22365a;border-radius:12px;padding:12px;line-height:1.7">'+why+'</div><div style="margin-top:10px;display:grid;gap:8px"><button data-g="r" style="background:#2f7de1;color:#fff;border:0;border-radius:10px;padding:12px;font-size:15px">🔄 إعادة المحاولة</button>'+(document.getElementById("gamejs")&&!G.started&&!/(^|\.)empirexgame\.com$/.test(location.hostname||"")?'<button data-g="l" style="background:#d4a73a;color:#1a1a1a;border:0;border-radius:10px;padding:12px;font-size:15px">▶️ تشغيل اللعبة بالوضع المحلي</button>':"")+'<button data-g="f" style="background:#22365a;color:#fff;border:0;border-radius:10px;padding:12px;font-size:15px">🧹 إصلاح بيانات الحفظ المحلية (مع نسخة احتياطية)</button><button data-g="c" style="background:#22365a;color:#fff;border:0;border-radius:10px;padding:12px;font-size:15px">📋 نسخ التفاصيل التقنية</button></div><details style="margin-top:12px"><summary>التفاصيل التقنية</summary><pre style="white-space:pre-wrap;direction:ltr;text-align:left;font-size:11px;color:#9fb0cf">'+esc(info())+'</pre></details></div>';
 document.body.appendChild(d);
@@ -1681,7 +1681,7 @@ if(!S.tutDone)setTimeout(()=>tut(0),700);
  }catch(e){}
  // 004: سجل التعيينات والإقالات + مرشحون جدد بعد كل تغيير
  try{
-  cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5)}};
+  cand=function(m,i){var h=hs(m+"|"+cabSlot()+"|"+(S.cabN||0)+"|"+i),c=40+h%56;return{name:FN[h%12]+" "+LN[(h>>>4)%12],comp:c,loy:30+(h>>>3)%61,sal:Math.round(c*.5),integ:25+(h>>>5)%70,infl:20+(h>>>7)%75,ambi:20+(h>>>9)%75}};
   function hist(a,m,nm){S.cabHist=(S.cabHist||[]).concat([{t:Date.now(),a:a,m:m,n:nm}]).slice(-60);S.cabN=(S.cabN||0)+1}
   var hire0=hire,fire0=fire;
   hire=function(m,i){var b=cabOf(m).name;hire0(m,i);var a=cabOf(m).name;if(a!=b)hist("تعيين",m,a)};
