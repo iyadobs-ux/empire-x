@@ -2,7 +2,7 @@
 process.argv[3]='lib';
 const {ok,port,b,srv,db,node}=await import('./browser.test.mjs');
 import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
-const FAKE=globalThis.__FAKE,base=`http://localhost:${port}`,C='#cloudov ';
+globalThis.__FAKE.realtime=true;const FAKE=globalThis.__FAKE,base=`http://localhost:${port}`,C='#cloudov ';
 const CFG=`window.GAME_CONFIG={SUPABASE_URL:"http://localhost:${port}",SUPABASE_ANON_KEY:"anon",GOOGLE:false};`;
 const N=x=>Number(String(x).replace(/[^\d.-]/g,''));const q1=async(sql,p)=>(await db.query(sql,p||[])).rows[0];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function ctxOf(dev,o){const ctx=await b.newContext({...(dev||{viewport:{width:1366,height:820}}),serviceWorkers:'block',...(o||{})});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:CFG}));

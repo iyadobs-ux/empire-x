@@ -55,7 +55,7 @@ async function node(kind,a,b,c,d){return serial(async()=>{
  const vol=(await db.query(`select provolatile v from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname=$1 limit 1`,[name])).rows[0]?.v;const ro=vol==='s'||vol==='i';
  try{if(ro)await db.exec('begin transaction read only');const r=SETS.has(name)?await db.query(`select * from ${call}`,vals):await db.query(`select ${call} as v`,vals);if(ro)await db.exec('commit');await db.exec('reset role');return{data:SETS.has(name)?r.rows:r.rows[0].v,error:null}}catch(e){if(ro)await db.exec('rollback').catch(()=>{});await db.exec('reset role');return{data:null,error:{message:e.message}}}})}
 // ===== Realtime تجريبي (بروتوكول Phoenix 2.0.0): انضمام + نبض + postgres_changes لجدول الإشارات مع فحص RLS لكل مشترك
-FAKE.realtime=true;FAKE.rtJoins=[];
+FAKE.realtime=false;FAKE.rtJoins=[];
 {const {WebSocketServer}=(await import('module')).createRequire(import.meta.url)('ws');const wss=new WebSocketServer({noServer:true});const subs=new Set();
  srv.on('upgrade',(rq,sock,head)=>{if(!FAKE.realtime||!rq.url.startsWith('/realtime/v1/websocket')){sock.destroy();return}wss.handleUpgrade(rq,sock,head,ws=>wss.emit('connection',ws))});
  const dec=t=>{try{return JSON.parse(Buffer.from(String(t).split('.')[1],'base64url').toString())}catch(e){return {}}};
