@@ -62,3 +62,7 @@ td.num,th{white-space:nowrap}td{overflow-wrap:anywhere}tr.click{cursor:pointer}t
 .flash{animation:fl 1.2s ease}@keyframes fl{0%{color:var(--gold)}100%{color:inherit}}
 @media (max-width:900px){.livebar{margin:-12px -12px 12px;padding:6px 12px;top:-12px}}
 @media (max-width:560px){.livebar{gap:4px 8px;font-size:11px}.lv-tz{display:none}.lv-btn{order:-1;margin-inline-start:0}.lv-cd{margin-inline-start:auto}}
+
+/* عناوين أقسام لوحة المؤشرات */
+.sec-h{font-size:14px;font-weight:700;margin:16px 0 8px;color:var(--gold)}
+.grid.acct .kpi .v{font-size:26px}

@@ -45,8 +45,12 @@ var timer=0;function later(ms){clearTimeout(timer);timer=setTimeout(function(){c
 function mainEl(){return document.getElementById("main")}
 function tx(e){return String(e.innerText!=null?e.innerText:e.textContent||"")}
 function empty(){var m=mainEl();return !m||tx(m).replace(/\s/g,"").length<20}
-function busy(){var o=document.getElementById("cloudov");return !!(o&&o.style.display!="none"&&tx(o).length>5)}
-function check(){if(G.shown||busy())return;if(G.fatal||empty())panel()}
+var T0=Date.now();
+// P0: الطبقة السحابية تعمل (تستعيد الجلسة/تجلب الحفظ) ولم تبدأ اللعبة بعد = انتظار وليس فشلًا، حتى 30 ثانية (للطبقة مؤقت فشل خاص بها عند 12 ثانية)
+function busy(){var o=document.getElementById("cloudov");if(o&&o.style.display!="none"&&tx(o).length>5)return true;return !!(G.cloud&&!G.started&&!G.fatal&&!G.missing.length&&Date.now()-T0<30000)}
+function check(){if(G.shown)return;if(busy()){if(Date.now()-T0<30000)later(2000);return}if(G.fatal||empty())panel()}
+// P0: إن ظهرت لوحة المهلة ثم اكتمل التحميل وظهرت شاشة اللعبة (شبكة بطيئة) تُزال اللوحة تلقائيًا
+setInterval(function(){if(!G.shown||G.fatal||G.missing.length||G.errs.length||empty())return;var d=document.getElementById("gpanel");if(d){d.remove();G.shown=0}},1000);
 G.fail=function(e){G.fatal=1;rec("فشل بدء اللعبة: "+((e&&e.message)||e));later(50)};
 G.start=function(){var t=document.getElementById("gamejs");if(!t){G.started=1;return false}if(G.started)return true;G.started=1;try{var s=document.createElement("script");s.textContent=t.textContent;document.body.appendChild(s)}catch(e){G.fail(e);return false}return true};
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -1691,7 +1695,7 @@ if(!S.tutDone)setTimeout(()=>tut(0),700);
 })();
 try{S.dec=(Array.isArray(S.dec)?S.dec:[]).filter(q=>q&&typeof q=='object'&&decOf(q.id));S.wev=(Array.isArray(S.wev)?S.wev:[]).filter(e=>e&&typeof e=='object'&&WEV.some(x=>x.id==e.id));decTick();mkTick()}catch(e){try{window.__guard&&__guard.rec('init-dec: '+e.message)}catch(x){}}
 IDL.apply();nav();view();head();
-</script><script>window.__BUILD="c0f28145"</script>
+</script><script>window.__BUILD="c424861b"</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>

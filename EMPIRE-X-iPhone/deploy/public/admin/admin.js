@@ -154,7 +154,7 @@ function schedule(ms){clearTimeout(LV.timer);if(document.visibilityState==='hidd
 function topicsChanged(sig){if(!LV.sig)return null;var ch=[];Object.keys(sig||{}).forEach(function(k){if(LV.sig[k]!==sig[k])ch.push(k)});return ch}
 function wants(page,changed){var tp=LIVE_TOPICS[page]||[];if(!changed||!changed.length)return false;if(tp.indexOf('*')>=0)return true;return changed.some(function(c){return tp.indexOf(c)>=0})}
 // تطبيق العدادات في مكانها (بلا إعادة رسم): [data-live=key]
-function applyStats(L){var map={online:L.online,accounts_total:L.accounts&&L.accounts.total,new_today:L.accounts&&L.accounts.new_today,reports_open:L.support&&L.support.reports_open,tickets_open:L.support&&L.support.tickets_open,
+function applyStats(L){var map={online:L.online,accounts_total:L.accounts&&L.accounts.total,new_today:L.accounts&&L.accounts.new_today,accounts_confirmed:L.accounts&&L.accounts.confirmed,accounts_unconfirmed:L.accounts&&L.accounts.unconfirmed,accounts_joined:L.accounts&&L.accounts.joined,accounts_not_joined:L.accounts&&L.accounts.not_joined,reports_open:L.support&&L.support.reports_open,tickets_open:L.support&&L.support.tickets_open,
   events_active:L.content&&L.content.events_active,event_responses_today:L.content&&L.content.event_responses_today,mission_claims_today:L.content&&L.content.mission_claims_today,reward_claims_today:L.content&&L.content.reward_claims_today,
   purchases_today:L.store?L.store.purchases_today:undefined,revenue_today:L.store?L.store.revenue_today:undefined,errors_1h:L.errors_1h};
  (L.servers||[]).forEach(function(x){map['srv_online:'+x.id]=x.online;map['srv_players:'+x.id]=x.players});
@@ -254,13 +254,24 @@ document.addEventListener('DOMContentLoaded',function(){root=document.getElement
 var AR=function(a,e){return A.lang()==='en'?e:a};
 // ===== لوحة المؤشرات
 A.section({id:'dashboard',icon:'📊',group:'g_ops',perm:'dashboard.view',render:function(box){var days=30;
- async function load(){A.loading(box);var d;try{d=await A.rpc('admin_dashboard',{p_days:days})}catch(e){return A.error(box,e,load)}A.clear(box);
+ async function load(){A.loading(box);var d,L;try{var r=await Promise.all([A.rpc('admin_dashboard',{p_days:days}),A.rpc('admin_live_stats').catch(function(){return null})]);d=r[0];L=r[1]}catch(e){return A.error(box,e,load)}A.clear(box);
   var sel=el('select',{'aria-label':'period'},[7,30,90,180].map(function(n){return el('option',{value:n,selected:n===days,text:n+' '+t('days')})}));sel.addEventListener('change',function(){days=+sel.value;load()});
   box.appendChild(el('div',{class:'row',style:'margin-bottom:12px'},el('label',{class:'small muted'},AR('الفترة: ','Period: '),sel),el('span',{class:'small muted',text:AR('بيانات الفترة حتى ','Period data as of ')+A.dt(d.generated_at)})));
-  var a=d.accounts,ac=d.activity,m=d.moderation,ec=d.economy,fi=d.finance,co=d.content,sy=d.system;
+  var a=d.accounts,ac=d.activity,m=d.moderation,ec=d.economy,fi=d.finance,co=d.content,sy=d.system,la=(L&&L.accounts)||{};
+  // الحسابات: أرقام فعلية من الخادم (auth.users) — لا قيم افتراضية؛ غير المتاح يظهر «—»
+  box.appendChild(el('h3',{class:'sec-h',text:AR('الحسابات واللاعبون الآن','Accounts & players now')}));
+  box.appendChild(el('div',{class:'grid g4 acct'},
+   A.kpi(AR('الحسابات المسجلة','Registered accounts'),la.total!=null?la.total:a.total,{live:'accounts_total',sub:AR('كل من أنشأ حسابًا','everyone who signed up')}),
+   A.kpi(AR('الحسابات المؤكدة','Confirmed accounts'),la.confirmed,{live:'accounts_confirmed',sub:AR('أكّدوا البريد الإلكتروني','email confirmed')}),
+   A.kpi(AR('اللاعبون المنضمون','Joined players'),la.joined,{live:'accounts_joined',sub:AR('اختاروا دولة في سيرفر','picked a country on a server')}),
+   A.kpi(AR('المتصلون الآن','Online now'),L?L.online:ac.online_now,{live:'online',sub:AR('إشارة خلال آخر 90 ثانية','signal within 90s')}),
+   A.kpi(AR('تسجيلات اليوم','New today'),la.new_today!=null?la.new_today:a.new_today,{live:'new_today',sub:AR('منذ منتصف الليل بتوقيت السعودية','since midnight, Saudi time')}),
+   A.kpi(AR('لم يؤكدوا البريد','Unconfirmed'),la.unconfirmed,{live:'accounts_unconfirmed'}),
+   A.kpi(AR('لم ينضموا لسيرفر','Not joined yet'),la.not_joined,{live:'accounts_not_joined'})));
+  box.appendChild(el('h3',{class:'sec-h',text:AR('مؤشرات الفترة','Period indicators')}));
   box.appendChild(el('div',{class:'grid g4'},
-   A.kpi(AR('إجمالي الحسابات','Total accounts'),a.total,{live:'accounts_total'}),A.kpi(AR('تسجيلات اليوم','New today'),a.new_today,{live:'new_today',sub:AR('منذ منتصف الليل بتوقيت السعودية','since midnight, Saudi time')}),A.kpi(AR('تسجيلات 7 أيام','New 7d'),a.new_7d),A.kpi(AR('تسجيلات الفترة','New (period)'),a.new_period,{prev:a.new_prev_period}),
-   A.kpi(AR('متصل الآن','Online now'),ac.online_now,{live:'online',sub:AR('إشارة خلال آخر 90 ثانية','signal within 90s')}),A.kpi('DAU',ac.dau),A.kpi('WAU',ac.wau),A.kpi('MAU',ac.mau),A.kpi(AR('غير نشط +30 يوم','Inactive 30d+'),ac.inactive_30d),
+A.kpi(AR('تسجيلات 7 أيام','New 7d'),a.new_7d),A.kpi(AR('تسجيلات الفترة','New (period)'),a.new_period,{prev:a.new_prev_period}),
+   A.kpi('DAU',ac.dau),A.kpi('WAU',ac.wau),A.kpi('MAU',ac.mau),A.kpi(AR('غير نشط +30 يوم','Inactive 30d+'),ac.inactive_30d),
    A.kpi(AR('متوسط الجلسة (دقيقة)','Avg session (min)'),ac.avg_session_min,{sub:AR('تقديري بين أول وآخر حفظ','estimated from saves')}),A.kpi(AR('متوسط المستوى','Avg level'),d.avg_level),
    A.kpi(AR('محظور','Banned'),m.banned),A.kpi(AR('موقوف مؤقتًا','Suspended'),m.suspended),A.kpi(AR('حسابات مشتبه بها','Flagged'),m.flagged),A.kpi(AR('بلاغات مفتوحة','Open reports'),m.reports_open,{live:'reports_open'}),A.kpi(AR('تذاكر مفتوحة','Open tickets'),m.tickets_open,{live:'tickets_open'}),
    A.kpi(AR('الدول المحجوزة','Countries taken'),d.countries.taken,{sub:AR('من ','of ')+fmt(d.countries.capacity_total)}),A.kpi(AR('عمليات التداول (الفترة)','Trades (period)'),ec.trades_period,{prev:ec.trades_prev_period}),
