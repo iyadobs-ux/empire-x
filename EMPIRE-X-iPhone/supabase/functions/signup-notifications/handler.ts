@@ -19,13 +19,17 @@ type SendResult = { ok: boolean; id?: string; status: number; error?: string; re
 
 // المستلم يُضبط كسرّ للوظيفة (NOTIFY_TO) — لا عناوين بريد داخل الكود
 function recipients(d: Deps): string[] {
-  return (d.env("NOTIFY_TO") || "").split(",").map((x) => x.trim()).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
+  return (d.env("NOTIFY_TO") || "").replace(/[\u200B-\u200D\uFEFF"'<>]/g, "").split(/[,;\s]+/).map((x) => x.trim()).filter((x) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x));
 }
 
 // إرسال واحد إلى Resend بمفتاح Idempotency ثابت؛ يصنّف الأخطاء: مؤقت (يُعاد) أو دائم
 export async function sendEmail(d: Deps, idem: string, msg: { subject: string; html: string; text: string }): Promise<SendResult> {
-  const key = d.env("RESEND_API_KEY");
-  if (!key) return { ok: false, status: 0, error: "RESEND_NOT_CONFIGURED", retryable: false };
+  // تنظيف المفتاح من مسافات/أسطر/علامات اقتباس أُلصقت معه (رأس HTTP بقيمة غير صالحة يُفشل fetch قبل الإرسال)
+  // يقبل أيضًا قيمة أُلصقت مع بادئة (مثل «RESEND_API_KEY=» أو «Bearer ») ويستخرج المفتاح نفسه فقط
+  const raw = (d.env("RESEND_API_KEY") || "").replace(/[\s\u200B-\u200D\uFEFF"']/g, "");
+  if (!raw) return { ok: false, status: 0, error: "RESEND_NOT_CONFIGURED", retryable: false };
+  const key = (raw.match(/re_[A-Za-z0-9_-]{8,}/) || [""])[0];
+  if (!key) return { ok: false, status: 0, error: `RESEND_KEY_FORMAT len=${raw.length} has_re=${raw.includes("re_")}`, retryable: false };
   const to = recipients(d);
   if (!to.length) return { ok: false, status: 0, error: "NOTIFY_TO_NOT_CONFIGURED", retryable: false };
   const from = d.env("NOTIFY_FROM") || "notifications@empirexgame.com";
@@ -45,7 +49,12 @@ export async function sendEmail(d: Deps, idem: string, msg: { subject: string; h
     const retryable = r.status === 429 || r.status >= 500 || (r.status === 409 && /concurrent/i.test(name + message));
     return { ok: false, status: r.status, error: `${r.status} ${name} ${message}`.trim(), retryable };
   } catch (e) {
-    return { ok: false, status: 0, error: (e as Error)?.name === "AbortError" ? "TIMEOUT" : "NETWORK", retryable: true };
+    const er = e as Error;
+    if (er?.name === "AbortError") return { ok: false, status: 0, error: "TIMEOUT", retryable: true };
+    // تفاصيل آمنة للتشخيص: نوع الخطأ ونصه بعد حجب أي مفتاح
+    const why = `${er?.name || "Error"}: ${String(er?.message || "").replace(/re_[A-Za-z0-9_-]+/g, "re_***").replace(/Bearer\s+\S+/gi, "Bearer ***")}`.slice(0, 160);
+    d.log?.(`resend fetch failed: ${why}`);
+    return { ok: false, status: 0, error: `NETWORK ${why}`, retryable: true };
   } finally { clearTimeout(timer); }
 }
 
