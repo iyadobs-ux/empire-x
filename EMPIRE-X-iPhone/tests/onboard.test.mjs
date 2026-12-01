@@ -58,7 +58,18 @@ ok(await p.evaluate(()=>/النتيجة/.test(document.getElementById('mod').inn
 await p.evaluate(()=>{S.st.on=(S.m.base.on||0)+200;claim('e')});await p.waitForTimeout(1700);
 ok(await p.evaluate(()=>UXO.goal().n===3&&!!S.onb.done),'goal completes');ok(await p.evaluate(()=>!document.getElementById('mod').innerHTML),'completion does not interrupt with a modal');
 await p.evaluate(()=>{S.tab='state';nav();view()});ok(await p.evaluate(()=>/أحسنت/.test(document.getElementById('main').innerText)&&/هدفك التالي/.test(document.getElementById('main').innerText)),'completion card names the next goal');await p.click('.ux-done .ux-link');
-ok(await p.evaluate(()=>!document.querySelector('.ux-goal')),'goal card leaves after acknowledgement');
+ok(await p.evaluate(()=>/الهدف الحالي: النمو الأول/.test(document.getElementById('main').innerText)&&!document.querySelector('.ux-done')),'after acknowledgement the next goal is shown');
+// goal chain 15 → 30 → 60 min, driven only by real state
+const stg=async(fn,ms=1700)=>{await p.evaluate(fn);await p.waitForTimeout(ms);return p.evaluate(()=>({stg:S.onb.stg,toast:document.getElementById('toast').textContent}))};
+let g=await stg(()=>{S.res.gold=1e6;['food','wood','stone','iron'].forEach(k=>S.res[k]=40000);S.lv.hq=2;S.lv.farm=Math.max(S.lv.farm,4);S.lv.home=Math.max(S.lv.home||0,2)});
+ok(g.stg===1&&/أنجزت/.test(g.toast),'stage 1 steps advance with toasts '+JSON.stringify(g));
+g=await stg(()=>{for(let k=0;k<3;k++){if(!(S.dec||[]).length)S.dec=[{id:DEC[k].id,ts:Date.now()}];const sc=decOf(S.dec[0].id),oi=sc.opts.findIndex(o=>can(o.c));decide(0,oi<0?0:oi);closeM()}});
+ok(g.stg===2&&/توسيع الدولة/.test(g.toast),'stage 1 → 2 after level 3, HQ 2, three decisions '+JSON.stringify(g));
+g=await stg(()=>{S.lv.lab=Math.max(S.lv.lab||0,1);S.res.rp=5000;const x=RSCH[0];doRsc(x.k);S.res.food=40000;sellX('food');Object.keys(S.lv).forEach(k=>{if(k!='hq')S.lv[k]=Math.max(S.lv[k],3)})});
+ok(g.stg===3&&/اختر مسارك/.test(g.toast),'stage 2 → 3 after level 5, research, market trade '+JSON.stringify(g));
+g=await stg(()=>{Object.keys(S.lv).forEach(k=>{S.lv[k]=Math.max(S.lv[k],5)});S.army.inf=(S.army.inf||0)+40});
+ok(g.stg===4,'stage 3 complete via the military path '+JSON.stringify(g));
+await p.evaluate(()=>{S.tab='state';nav();view()});ok(await p.evaluate(()=>/أهدافك اليومية والأسبوعية/.test(document.getElementById('main').innerText)),'after the chain: daily/weekly goals card');
 // offline banner
 await ctx.setOffline(true);await p.waitForTimeout(150);ok(await p.evaluate(()=>/غير متصل/.test((document.getElementById('netb')||{}).textContent||'')),'offline banner');
 await ctx.setOffline(false);await p.waitForTimeout(150);ok(await p.evaluate(()=>/عاد الاتصال/.test((document.getElementById('netb')||{}).textContent||'')),'reconnect message');

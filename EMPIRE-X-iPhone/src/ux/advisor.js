@@ -35,7 +35,9 @@ function cands(){var s=G();if(!s)return[];var L=[],r=T(function(){return rate()}
  // 7) idle build slot → cheapest affordable upgrade
  T(function(){if(Object.keys(s.q||{}).length>=2)return;var best=null;Object.keys(B).forEach(function(k){var l=s.lv[k]||0;if(s.q[k]||l>=100||(k!="hq"&&l>s.lv.hq))return;var c=ucost(k);if(!can(c))return;var tot=Object.keys(c).reduce(function(a,x){return a+c[x]},0);if(!best||tot<best.tot)best={k:k,c:c,tot:tot,l:l}});
   if(best){var b=B[best.k];L.push({id:"build",w:45,lv:"info",t:"خانة بناء متاحة: "+(best.l?"ترقية ":"بناء ")+b.n,why:b.d+".",chips:[["التكلفة",cs(best.c)],["المدة",hms(dur(best.l+1)|0)],b.rate?["الفائدة","رفع إنتاج "+RNM[b.rate[0]]]:["الفائدة","يرفع مستوى الدولة"]],go:"city"})}},0);
- // 8) research slot
+ // 8) research available (useful while waiting for buildings)
+ T(function(){var mx=Math.min(10,2+s.lv.lab),sc=(wevOn("sci")?.75:1)*(1-s.bud.edu/200),best=null;RSCH.forEach(function(x){var l=RSC(x.k);if(l>=mx)return;var c=cost({gold:300*Math.pow(1.5,l),rp:40*Math.pow(1.5,l)},sc);if(can(c)&&(!best||c.gold<best.c.gold))best={x:x,c:c,l:l}});
+  if(best)L.push({id:"rsc",w:40,lv:"info",t:"بحث متاح: "+best.x.n+" (م"+(best.l+1)+")",why:"نشاط مفيد أثناء انتظار المشاريع؛ يُنفذ فورًا.",chips:[["التكلفة",cs(best.c)]],go:"rsc"})},0);
  return L.sort(function(a,b){return b.w-a.w})}
 
 function chips(c){return '<div class="ux-ach">'+c.filter(Boolean).map(function(x){return "<span><small>"+esc(x[0])+"</small><b>"+esc(x[1])+"</b></span>"}).join("")+"</div>"}
@@ -47,6 +49,17 @@ function advisorCard(){var L=cands();
   '<div class="ux-adv-p" data-id="'+p.id+'"><span class="ux-lv" style="color:'+LV[p.lv][1]+'">'+LV[p.lv][0]+"</span><b>"+esc(p.t)+"</b><small>"+esc(p.why)+"</small>"+chips(p.chips)+'<div class="ux-adv-b"><button class="b ux-adv-go" onclick="UXA.click(\''+p.id+'\');'+go(p.go)+'">انتقل الآن</button>'+(p.alt?'<button class="b ux-adv-alt" onclick="UXA.click(\''+p.id+'\');'+go(p.alt[1])+'">'+esc(p.alt[0])+"</button>":"")+"</div></div>"+
   (rest.length?'<div class="ux-adv-s">'+rest.map(function(x){return '<button class="ux-adv-r" onclick="UXA.click(\''+x.id+'\');'+go(x.go)+'"><span class="ux-dot2" style="background:'+LV[x.lv][1]+'"></span><span><b>'+esc(x.t)+"</b><small>"+esc(x.why)+'</small></span><span aria-hidden="true">‹</span></button>'}).join("")+"</div>":"")+
   '<small class="ux-adv-n">المستشار يقترح ولا ينفذ شيئًا نيابة عنك.</small></section>'}
+
+/* ---------- state status: indicators needing attention, projects, threats, absence ---------- */
+function statusCard(){var s=G();if(!s)return "";var out=[];
+ var ind=T(function(){return indRows().map(function(x){return{n:x[0],v:Math.round(x[1]),g:x[2]?x[1]:100-x[1]}}).filter(function(x){return x.g<60}).sort(function(a,b){return a.g-b.g}).slice(0,3)},[]);
+ out.push('<div class="ux-st-s"><small>مؤشرات تحتاج تدخلك</small>'+(ind.length?ind.map(function(x){return '<button class="ux-st-i" onclick="'+go("pres")+'"><span>'+esc(x.n)+'</span><b style="color:'+(x.g<35?"var(--ds-bad)":"var(--ds-amber)")+'">'+x.v+"%</b></button>"}).join(""):'<span class="ux-st-ok">كل المؤشرات في نطاق جيد</span>')+"</div>");
+ var q=Object.keys(s.q||{});out.push('<div class="ux-st-s"><small>مشاريع قيد التنفيذ ('+q.length+"/2)</small>"+(q.length?q.map(function(k){var left=Math.max(0,s.q[k]-Date.now()),tot=(s.qd&&s.qd[k])||1;return '<button class="ux-st-p" onclick="'+go("city")+'"><span>'+B[k].e+" "+esc(B[k].n)+" ← م"+((s.lv[k]||0)+1)+"</span><small>"+hms(left/1000|0)+'</small><i style="width:'+Math.max(0,Math.min(100,100-left/tot*100))+'%"></i></button>'}).join(""):'<button class="ux-st-p empty" onclick="'+go("city")+'"><span>لا مشاريع — ابدأ مشروعًا</span></button>')+"</div>");
+ var th=T(function(){return threatLv()},["—",""]),wars=Object.keys(s.rel||{}).filter(function(k){return s.rel[k]=="war"}).length;
+ out.push('<div class="ux-st-s ux-st-row"><small>التهديدات</small><b style="color:'+(th[0]=="مرتفع"?"var(--ds-bad)":th[0]=="متوسط"?"var(--ds-amber)":"var(--ds-ok)")+'">'+th[0]+"</b><small>"+(wars?wars+" حرب قائمة":"لا حروب قائمة")+"</small></div>");
+ var a=W.awayInfo;if(a&&a.e>=300){var top=Object.keys(a.d||{}).filter(function(k){return Math.abs(a.d[k])>=1}).sort(function(x,y){return Math.abs(a.d[y])-Math.abs(a.d[x])}).slice(0,3).map(function(k){return RN[k]+" "+(a.d[k]>0?"+":"")+fmt(a.d[k])}).join(" · ");
+  out.push('<div class="ux-st-s ux-st-row"><small>أثناء غيابك ('+hms(Math.min(a.e,28800)|0)+')</small><span>'+esc(top)+'</span><button class="ux-link" onclick="try{showAway()}catch(e){}">التقرير</button></div>')}
+ return '<section class="card ux-status" aria-label="حالة الدولة"><b>📍 حالة الدولة</b>'+out.join("")+"</section>"}
 
 /* ---------- unified decision card ---------- */
 var GOOD={sat:1,stab:1,inv:1,loy:1,trust:1,pop:1,infl:1};
@@ -67,7 +80,7 @@ function decCard(o,i,oi,rec){var ok=T(function(){return can(o.c)},false),fx=o.fx
   (x.g.length?'<div class="ux-dcl good"><small>الفائدة</small><span>'+x.g.map(esc).join(" · ")+"</span></div>":"")+
   ((x.b.length||gm)?'<div class="ux-dcl risk"><small>المخاطر</small><span>'+x.b.map(esc).join(" · ")+(gm?(x.b.length?" · ":"")+"إن فشلت: "+esc(T(function(){return descFx(gm.lose)},"")):"")+"</span></div>":"")+
   (x.n.length?'<div class="ux-dcl"><small>ملاحظات</small><span>'+x.n.map(esc).join(" · ")+"</span></div>":"")+
-  '<div class="ux-dcf"><small class="'+(ok?"ok":"bad")+'">'+(ok?"✓ الشروط متوفرة":"ينقصك: "+esc(T(function(){return miss(o.c)},"")))+'</small><button class="b'+(ok?" ux-pri":"")+'" '+(ok?"":'aria-disabled="true" ')+'onclick="decide('+i+","+oi+')">اعتماد</button></div></div>'}
+  '<div class="ux-dcf"><small class="'+(ok?"ok":"bad")+'">'+(ok?"✓ الشروط متوفرة":"ينقصك: "+esc(T(function(){return miss(o.c)},"")))+'</small><button class="b'+(ok?" ux-pri":"")+'" '+(ok?"":'aria-disabled="true" ')+'onclick="UXA.confirm('+i+","+oi+')">اعتماد</button></div></div>'}
 function vDec2(){var s=G(),L=s.dec||[];
  return '<div class="card"><b>🗳️ القرارات الرئاسية</b><br><small>تصلك قرارات كل 5 دقائق تقريبًا وتتجمع حتى 5، وتنتهي بعد 12 ساعة بلا عقوبة. قبل الاعتماد ترى التكلفة والفائدة والمخاطر والمدة لكل خيار، محسوبة من قواعد اللعبة نفسها. توصية الوزير تتحسن مع كفاءته وقد تخطئ.</small></div>'+
  (L.map(function(q,i){var sc=T(function(){return decOf(q.id)},null);if(!sc)return "";var left=12*3600-(Date.now()-q.ts)/1000,rc=T(function(){return recOf(q,sc)},null);
@@ -85,7 +98,10 @@ function fold(title,html){var inner=String(html||"").replace(/^<div class="card"
 function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&W.UX&&UX.secs&&W.UXO}catch(e){return false}}
 var done=false;
 function install(){if(done||!ready())return done;done=true;
- W.UXA={go:function(t){S.tab=t;nav();view()},click:function(id){track("advisor_click",{id:id})},list:cands};
+ W.UXA={go:function(t){S.tab=t;nav();view()},click:function(id){track("advisor_click",{id:id})},list:cands,
+  confirm:function(i,oi){var s=G(),q=s.dec&&s.dec[i],sc=q&&T(function(){return decOf(q.id)},null),o=sc&&sc.opts[oi];if(!o)return;if(!T(function(){return can(o.c)},false)){try{toast("ينقصك: "+miss(o.c))}catch(e){}return}
+   var x=split(o.fx||{}),m=D.getElementById("mod");m.innerHTML='<div class="modal" onclick="if(event.target==this)closeM()"><div role="dialog" aria-modal="true" aria-label="تأكيد القرار"><h3>تأكيد القرار</h3><p style="margin:2px 0 10px;color:var(--mut)">'+esc(sc.t)+'</p><div class="card" style="margin:0 0 10px"><b>'+esc(o.t)+'</b><div class="ux-dcl"><small>التكلفة</small><span>'+(Object.keys(o.c||{}).length?esc(cs(o.c)):"مجاني")+"</span></div>"+(x.g.length?'<div class="ux-dcl good"><small>الفائدة</small><span>'+x.g.map(esc).join(" · ")+"</span></div>":"")+((x.b.length||(o.fx&&o.fx.gamble))?'<div class="ux-dcl risk"><small>المخاطر</small><span>'+x.b.map(esc).join(" · ")+(o.fx&&o.fx.gamble?(x.b.length?" · ":"")+"نتيجة غير مضمونة":"")+"</span></div>":"")+'</div><div style="display:flex;gap:8px"><button class="b ux-pri" style="flex:2;background:var(--gold);color:var(--ds-on-gold);font-weight:600" onclick="closeM();decide('+i+","+oi+')">تأكيد</button><button class="b" style="flex:1;background:var(--ds-s2);color:var(--tx)" onclick="closeM()">تراجع</button></div></div></div>'},
+  status:statusCard};
  W.vDec=vDec2;
  var d0=W.decide;W.decide=function(i,oi){var s=G(),q=s&&s.dec&&s.dec[i],sc=q&&T(function(){return decOf(q.id)},null),o=sc&&sc.opts[oi],n0=(s.decH||[]).length;
   if(o&&!T(function(){return can(o.c)},true)){try{toast("ينقصك: "+miss(o.c))}catch(e){}return}
@@ -93,7 +109,7 @@ function install(){if(done||!ready())return done;done=true;
  var vs=W.vState;W.vState=function(){var w0=W.vWin;W.vWin=function(){return fold("🏁 مسارات الفوز",w0.apply(this,arguments))};
   try{var h=vs.apply(this,arguments)}finally{W.vWin=w0}
   var NT='<div class="card" id="news" style="margin-top:8px">',ni=h.lastIndexOf(NT);if(ni>=0)h=h.slice(0,ni)+'<details class="card ux-fold"><summary>📰 الأخبار العالمية</summary><div id="news">'+h.slice(ni+NT.length)+"</details>";
-  var a=advisorCard(),i=h.indexOf('<section class="card ux-goal"'),j=h.indexOf("</section>",h.indexOf('class="ux-hero"'));
+  var a=advisorCard()+statusCard(),i=h.indexOf('<section class="card ux-goal"'),j=h.indexOf("</section>",h.indexOf('class="ux-hero"'));
   // order: banner → first goal (if any) → advisor → the rest
   if(i>=0){var e=h.indexOf("</section>",i)+10;return h.slice(0,e)+a+h.slice(e)}if(j>=0)return h.slice(0,j+10)+a+h.slice(j+10);return a+h};
  try{W.view()}catch(e){}return true}

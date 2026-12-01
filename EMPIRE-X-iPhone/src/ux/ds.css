@@ -301,3 +301,15 @@ details>summary{min-height:36px;display:flex;align-items:center}
 .ux-fold[open]>summary::after{content:"إخفاء"}
 .ux-fold[open]>summary{margin-bottom:8px}
 .mv[data-tab=dec]{columns:auto!important}
+.ux-done-h{margin-bottom:2px}.ux-done-p{color:var(--mut);line-height:1.8;margin:4px 0 10px;font-size:14px}
+.ux-goal-f{justify-content:space-between;align-items:center;gap:8px}.ux-goal-f small{color:var(--gold)}
+/* state status */
+.ux-status{display:flex;flex-direction:column;gap:2px}
+.ux-st-s{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
+.ux-st-s:first-of-type{border-top:0}
+.ux-st-s>small{font-size:12px}
+.ux-st-row{flex-direction:row;align-items:center;flex-wrap:wrap;gap:6px 10px}
+.ux-st-i,.ux-st-p{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--ds-sunk);border:1px solid var(--line);border-radius:10px;color:var(--tx);font:inherit;font-size:13px;min-height:40px;padding:0 10px;position:relative;overflow:hidden;text-align:start}
+.ux-st-p i{position:absolute;inset-inline-start:0;bottom:0;height:3px;background:var(--gold)}
+.ux-st-p.empty{color:var(--mut);justify-content:center}
+.ux-st-ok{font-size:13px;color:var(--ds-ok)}

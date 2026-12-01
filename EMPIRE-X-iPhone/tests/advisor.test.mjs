@@ -41,6 +41,13 @@ const res=await p.evaluate(()=>{S.res.gold=1e6;['food','wood','stone','iron','oi
 await p.waitForTimeout(80);ok(res.h===1,'decision applied once');ok(await p.evaluate(t=>{const m=document.getElementById('mod').innerText;return /النتيجة/.test(m)&&m.includes(t)},res.t),'result shown with the chosen option');
 await p.evaluate(()=>closeM());
 
+// confirm / back before executing
+const cf=await p.evaluate(()=>{S.res.gold=1e6;['food','wood','stone','iron','oil','meds','fuel'].forEach(k=>S.res[k]=40000);if(!(S.dec||[]).length)S.dec=[{id:DEC[1].id,ts:Date.now()}];S.tab='dec';nav();view();const h=(S.decH||[]).length;const b=[...document.querySelectorAll('.ux-dc button')].find(x=>!x.hasAttribute('aria-disabled'));b.click();const m=document.getElementById('mod').innerText;const back=[...document.querySelectorAll('#mod button')].find(x=>x.textContent.includes('تراجع'));back.click();const afterBack=(S.decH||[]).length==h&&!document.getElementById('mod').innerHTML;
+ [...document.querySelectorAll('.ux-dc button')].find(x=>!x.hasAttribute('aria-disabled')).click();[...document.querySelectorAll('#mod button')].find(x=>x.textContent.includes('تأكيد')).click();return{sheet:/تأكيد القرار/.test(m)&&/التكلفة/.test(m),afterBack,applied:(S.decH||[]).length==h+1}});
+ok(cf.sheet&&cf.afterBack&&cf.applied,'confirm sheet: back does nothing, confirm applies '+JSON.stringify(cf));await p.waitForTimeout(60);await p.evaluate(()=>closeM());
+// state status: indicators needing attention, projects in progress, threats
+const st=await p.evaluate(()=>{S.res.gold=1e6;up('farm');S.tab='state';nav();view();const c=document.querySelector('.ux-status');return c&&{t:c.innerText,proj:/المزرعة/.test(c.innerText),labels:['مؤشرات تحتاج تدخلك','مشاريع قيد التنفيذ','التهديدات'].every(l=>c.innerText.includes(l))}});
+ok(st&&st.labels&&st.proj,'state status card with projects/threats/indicators');
 // dashboard folding (essentials visible, details folded) — rank screen unaffected
 await p.evaluate(()=>{S.tab='state';nav();view()});
 const f=await p.evaluate(()=>({folds:[...document.querySelectorAll('#main details.ux-fold summary')].map(s=>s.textContent),open:[...document.querySelectorAll('#main details.ux-fold')].some(d=>d.open)}));
