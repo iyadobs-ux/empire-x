@@ -1,0 +1,31 @@
+{
+ "persona": "eco",
+ "variant": "current",
+ "stepHours": 24,
+ "acts": 71,
+ "idleSteps": 0,
+ "snaps": [
+  {
+   "day": 7,
+   "lv": 4,
+   "score": 682,
+   "rank": 81,
+   "gold": 26189,
+   "food": 49000,
+   "mil": 50,
+   "prov": 3,
+   "comp": {
+    "mil": 0.003,
+    "eco": 0.081,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.458,
+    "dip": 0
+   },
+   "sat": 96,
+   "bad": []
+  }
+ ],
+ "errs": [],
+ "perr": 0
+}

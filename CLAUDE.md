@@ -27,3 +27,8 @@
 - تنفيذ حزمة على Production: تُجلب من GitHub بمعرّف commit ثابت عبر pg_net ويُطابَق SHA-256 قبل التنفيذ.
 - اختبارات قاعدة الإنتاج على نسخة مطابقة: `tests/prod-admin.pg16.sh`، `tests/admin-roles.pg16.sh`، `tests/prod-notify.pg16.sh` (PostgreSQL 16 محلي على 5461).
 - إشعارات التسجيل: Edge Function `signup-notifications` + pg_cron؛ الأسرار RESEND_API_KEY وNOTIFY_TO على الوظيفة فقط.
+
+## نقطة الاستئناف (تُحدَّث مع كل دفعة)
+- السجل المركزي: `EMPIRE-X-iPhone/docs/MASTER_EXECUTION_PLAN.md` (الحالة، القرارات المعلقة، سجل الأخطاء، الاختبارات).
+- Phase 2.2 على فرع `ux/phase-2-2` (لا دمج في main ولا Production دون اعتماد). طبقة الواجهة: `src/ux/*.js|css` تُدمج في `game.html` عبر `tools/sync_ux.py`؛ الترجمة `src/i18n/en.js` + `src/ux/i18n.js`.
+- توزيع العمل: الترجمة → Gemini (`docs/i18n/missing_strings.json`)، الاختبار المستقل → Manus (`docs/handoff/MANUS_TEST_CHECKLIST.md`). اقتصاد في الاستهلاك: لا محاكاة كبيرة ولا وكلاء دون طلب.

@@ -5,7 +5,9 @@ const SRC=new URL('../../src/game.html',import.meta.url).href;const [,,persona='
 const POL={
  idle:`()=>0`,
  new:`()=>{let a=0;const g=UXO.goal();if(!g.st[0]){const k=['farm','hq','home'].find(k=>!S.q[k]&&can(ucost(k)));if(k){up(k);a++}}if(!g.st[1]&&(S.dec||[]).length){const sc=decOf(S.dec[0].id),oi=sc.opts.findIndex(o=>can(o.c));if(oi>=0){decide(0,oi);a++}}if(!g.st[2]){const x=MIS.find(q=>!S.m.cl[q.id]&&(S.st[q.k]-S.m.base[q.k])>=q.n);if(x){claim(x.id);a++}}return a}`,
- eco:`()=>{let a=0;const ks=Object.keys(B).filter(k=>B[k].rate||['hq','store','market','bank'].includes(k)).filter(k=>!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)).sort((x,y)=>{const cx=ucost(x),cy=ucost(y);return Object.values(cx).reduce((s,v)=>s+v,0)-Object.values(cy).reduce((s,v)=>s+v,0)});for(const k of ks){if(can(ucost(k))){up(k);a++;break}}
+ eco:`()=>{let a=0;const ks=Object.keys(B).filter(k=>B[k].rate||['hq','store','market','bank'].includes(k)).filter(k=>!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)).sort((x,y)=>{const cx=ucost(x),cy=ucost(y);return Object.values(cx).reduce((s,v)=>s+v,0)-Object.values(cy).reduce((s,v)=>s+v,0)});let did=false;for(const k of ks){if(can(ucost(k))){up(k);a++;did=true;break}}
+  // fixed: when producers have caught up with the HQ, upgrade the HQ (it gates every other upgrade)
+  if(!did&&!S.q.hq&&Object.keys(S.q).length<2&&can(ucost('hq'))&&Object.keys(B).filter(k=>B[k].rate).every(k=>S.lv[k]>=S.lv.hq)){up('hq');a++}
   for(const k of Object.keys(S.res)){if(['gold','rp','labor'].includes(k))continue;if(S.res[k]>capv()*0.8){try{sellX(k);a++}catch(e){}}}
   const f=FAC.filter(f=>kl()>=f.kl&&fL(f.id)<10&&!((S.fb[f.id]||0)>Date.now())).find(f=>can(facCost(f)));if(f){facBuild(f.id);a++}
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const oi=sc.opts.findIndex(o=>can(o.c)&&/ذهب|دخل|اقتصاد/.test(descFx(o.fx)));const j=oi>=0?oi:sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
@@ -26,10 +28,10 @@ await p.evaluate(()=>{try{UXO.skip()}catch(e){};S.tutDone=1;
  const noop=function(){};['view','head','nav','save','toast','sfx','refreshNews'].forEach(k=>{try{window[k]=noop}catch(e){}});window.notify=function(){};
  const box=document.createElement('div');box.style.display='none';Object.keys(U).forEach(k=>{const i=document.createElement('input');i.id='q'+k;i.value='5';box.appendChild(i)});document.body.appendChild(box);
  document.getElementById('main').innerHTML='';});
-const snaps=[];const MARK={168:7,720:30,2160:90,8760:365};let acts=0,idle=0;
+const snaps=[];const MARK=process.env.SHORT?{168:7}:{168:7,720:30,2160:90,8760:365};let acts=0,idle=0;
 const pol=POL[persona];
 const STEP=+(process.env.STEP_H||4);
-for(let h=STEP;h<=8760;h+=STEP){await p.clock.fastForward(STEP*3600000);
+for(let h=STEP;h<=(process.env.SHORT?168:8760);h+=STEP){await p.clock.fastForward(STEP*3600000);
  const a=await p.evaluate(`(()=>{const r=rate(),cp=capv();for(const k in S.res){if(typeof r[k]!=='number')continue;S.res[k]=Math.max(0,Math.min(cp,S.res[k]+r[k]*(${STEP}*3600-1)))}let a=0;try{a=(${pol})()}catch(e){window.__perr=(window.__perr||0)+1}try{closeM()}catch(e){}return a})()`).catch(e=>{errs.push(e.message.slice(0,120));return 0});
  acts+=a||0;if(!a)idle++;
  if(MARK[h])snaps.push(await p.evaluate(d=>{const c=comps(),bad=[];for(const k in S.res){if(!isFinite(S.res[k])||S.res[k]<0)bad.push(k)}return{day:d,lv:kl(),score:myScore(),rank:myRank(),gold:Math.round(S.res.gold),food:Math.round(S.res.food),mil:power(S.army),prov:Object.keys(S.own).length,comp:Object.fromEntries(Object.entries(c).map(([k,v])=>[k,+v.toFixed(3)])),sat:satV(),bad}},MARK[h]));

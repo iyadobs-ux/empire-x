@@ -4,7 +4,9 @@ const SRC=new URL('../../src/game.html',import.meta.url).href;
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});const R={};
 const POL={
  new:`()=>{let a=0;const g=UXO.goal();if(!g.st[0]){const k=['farm','hq','home'].find(k=>!S.q[k]&&can(ucost(k)));if(k){up(k);a++}}if(!g.st[1]&&(S.dec||[]).length){const sc=decOf(S.dec[0].id),oi=sc.opts.findIndex(o=>can(o.c));if(oi>=0){decide(0,oi);a++}}if(!g.st[2]){const x=MIS.find(q=>!S.m.cl[q.id]&&(S.st[q.k]-S.m.base[q.k])>=q.n);if(x){claim(x.id);a++}}return a}`,
- eco:`()=>{let a=0;const ks=Object.keys(B).filter(k=>B[k].rate||['hq','store','market','bank'].includes(k)).filter(k=>!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)).sort((x,y)=>{const cx=ucost(x),cy=ucost(y);return Object.values(cx).reduce((s,v)=>s+v,0)-Object.values(cy).reduce((s,v)=>s+v,0)});for(const k of ks){if(can(ucost(k))){up(k);a++;break}}
+ eco:`()=>{let a=0;const ks=Object.keys(B).filter(k=>B[k].rate||['hq','store','market','bank'].includes(k)).filter(k=>!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)).sort((x,y)=>{const cx=ucost(x),cy=ucost(y);return Object.values(cx).reduce((s,v)=>s+v,0)-Object.values(cy).reduce((s,v)=>s+v,0)});let did=false;for(const k of ks){if(can(ucost(k))){up(k);a++;did=true;break}}
+  // fixed: when producers have caught up with the HQ, upgrade the HQ (it gates every other upgrade)
+  if(!did&&!S.q.hq&&Object.keys(S.q).length<2&&can(ucost('hq'))&&Object.keys(B).filter(k=>B[k].rate).every(k=>S.lv[k]>=S.lv.hq)){up('hq');a++}
   for(const k of Object.keys(S.res)){if(['gold','rp','labor'].includes(k))continue;if(S.res[k]>capv()*0.8){try{sellX(k);a++}catch(e){}}}
   const f=FAC.filter(f=>kl()>=f.kl&&fL(f.id)<10&&!((S.fb[f.id]||0)>Date.now())).find(f=>can(facCost(f)));if(f){facBuild(f.id);a++}
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const oi=sc.opts.findIndex(o=>can(o.c)&&/ذهب|دخل|اقتصاد/.test(descFx(o.fx)));const j=oi>=0?oi:sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
