@@ -59,3 +59,5 @@ if site:
     (out/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /admin.html\nDisallow: /diag.html\nSitemap: %s/sitemap.xml\n'%site,encoding='utf-8')
     (out/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>%s/</loc></url></urlset>\n'%site,encoding='utf-8')
 print('built',len(countries),'countries;',len(h),'bytes')
+# Phase 2.2: self-hosted UI font
+import shutil as _sh;_sh.copytree(root/'src'/'fonts',out/'fonts',dirs_exist_ok=True)
