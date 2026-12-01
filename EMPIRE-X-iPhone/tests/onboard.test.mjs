@@ -60,7 +60,8 @@ ok(await p.evaluate(()=>UXO.goal().n===3&&!!S.onb.done),'goal completes');ok(awa
 await p.evaluate(()=>{S.tab='state';nav();view()});ok(await p.evaluate(()=>/أحسنت/.test(document.getElementById('main').innerText)&&/هدفك التالي/.test(document.getElementById('main').innerText)),'completion card names the next goal');await p.click('.ux-done .ux-link');
 ok(await p.evaluate(()=>/الهدف الحالي: النمو الأول/.test(document.getElementById('main').innerText)&&!document.querySelector('.ux-done')),'after acknowledgement the next goal is shown');
 // goal chain 15 → 30 → 60 min, driven only by real state
-const stg=async(fn,ms=1700)=>{await p.evaluate(fn);await p.waitForTimeout(ms);return p.evaluate(()=>({stg:S.onb.stg,toast:document.getElementById('toast').textContent}))};
+await p.evaluate(()=>{if(!window.__TT){window.__TT=[];const t0=window.toast;window.toast=function(m){__TT.push(String(m));return t0.apply(this,arguments)}}});
+const stg=async(fn,ms=1700)=>{await p.evaluate(()=>{__TT.length=0});await p.evaluate(fn);await p.waitForTimeout(ms);return p.evaluate(()=>({stg:S.onb.stg,toast:__TT.join(' | ')}))};
 let g=await stg(()=>{S.res.gold=1e6;['food','wood','stone','iron'].forEach(k=>S.res[k]=40000);S.lv.hq=2;S.lv.farm=Math.max(S.lv.farm,4);S.lv.home=Math.max(S.lv.home||0,2)});
 ok(g.stg===1&&/أنجزت/.test(g.toast),'stage 1 steps advance with toasts '+JSON.stringify(g));
 g=await stg(()=>{for(let k=0;k<3;k++){if(!(S.dec||[]).length)S.dec=[{id:DEC[k].id,ts:Date.now()}];const sc=decOf(S.dec[0].id),oi=sc.opts.findIndex(o=>can(o.c));decide(0,oi<0?0:oi);closeM()}});

@@ -18,6 +18,9 @@ function cands(){var s=G();if(!s)return[];var L=[],r=T(function(){return rate()}
   var buy=T(function(){return Math.ceil(mpr(k)*(1+spr())*1000)},null);
   L.push({id:"run_"+k,w:secs<1800?100:80,lv:secs<1800?"crit":"imp",t:RN[k]+" "+RNM[k]+" ينفد خلال "+hms(secs|0),why:"الاستهلاك أعلى من الإنتاج بـ"+fmt(-p*3600)+" في الساعة.",
    chips:[["الإجراء","زيادة الإنتاج أو الشراء"],buy?["تكلفة شراء 1,000",nf(buy)+" 🪙"]:null,["الخطر إن تُرك","توقف ما يعتمد على "+RNM[k]]],go:"city",alt:buy?["سوق الموارد","shop"]:null})});
+ // 1b) food stock near the satisfaction threshold (satV: +10 above 500, −15 below → 25 points)
+ T(function(){var f=s.res.food,p=r.food||0;if(f>500&&f<900&&p<0){L.push({id:"food_sat",w:88,lv:"crit",t:"مخزون الغذاء يقترب من 500",why:"تحت 500 ينخفض رضا المواطنين 25 نقطة، وقد يهبط ترتيبك العالمي بشدة.",chips:[["المخزون",fmt(f)],["الاستهلاك",fmt(-p*3600)+"/س"]],go:"city",alt:["سوق الموارد","shop"]})}
+  else if(f<=500&&!L.some(function(x){return x.id=="run_food"})){L.push({id:"food_sat",w:92,lv:"crit",t:"الغذاء تحت 500: رضا المواطنين منخفض 25 نقطة",why:"ارفع المخزون فوق 500 لاستعادة الرضا.",chips:[["المخزون",fmt(f)]],go:"shop",alt:["المدينة","city"]})}},0);
  // 2) the decision that expires first
  var dl=(s.dec||[]).map(function(q,i){var sc=T(function(){return decOf(q.id)},null);return sc?{q:q,i:i,sc:sc,left:12*3600-(Date.now()-q.ts)/1000}:null}).filter(Boolean).sort(function(a,b){return a.left-b.left});
  if(dl.length){var d=dl[0];L.push({id:"dec",w:d.left<7200?90:(dl.length>=4?75:60),lv:d.left<7200?"crit":"imp",t:(dl.length>1?dl.length+" قرارات بانتظارك":"قرار بانتظارك")+": "+d.sc.t,why:"ينتهي خلال "+hms(Math.max(0,d.left)|0)+(dl.length>=5?". الحد الأقصى 5 قرارات؛ لن يصلك جديد قبل البت.":"."),

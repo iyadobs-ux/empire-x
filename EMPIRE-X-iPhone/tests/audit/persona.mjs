@@ -18,6 +18,7 @@ const POL={
 for(const [name,pol] of Object.entries(POL).filter(([n])=>!process.argv[2]||process.argv[2].split(',').includes(n))){
  const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.clock.install();await p.addInitScript(()=>{window.__cloud={country:'sa',name:'P',server:'x'}});await p.goto(SRC);await p.clock.runFor(3000);
+ await p.evaluate(v=>{if(v==='P2'||v==='P12'){const c1=comps;window.comps=function(){const c=c1();c.hlth=Math.max(0,Math.min(1,(satV()+healthV()+eduV())/300));return c}}if(v==='P12'||v==='P1'||v==='P3'){const c0=comps;window.comps=function(){const c=c0(),r=rate();let g=0;for(const k in r){const p=Math.max(0,r[k]);g+=(k=='gold'?3:['food','wood','stone','iron'].includes(k)?.5:0)*p}const gdp=g*3600;c.eco=Math.max(0,Math.min(1,gdp/(v==='P3'?60000:150000)));return c}}},process.env.PROPOSAL||'');
  await p.evaluate(()=>{try{UXO.skip()}catch(e){}window.__T=[];const t0=window.toast;window.toast=function(m){__T.push(String(m));return t0.apply(this,arguments)}});
  const snaps=[];let actions=0,idle=0,steps=0;
  const snap=async(min)=>snaps.push(await p.evaluate(min=>{const blocked=__T.filter(t=>/ينقص|تحتاج|غير كاف|يتطلب|ممتلئ|🔒|الشرط/.test(t)).length;return{min,lv:kl(),rank:myRank(),score:myScore(),gold:Math.round(S.res.gold),prov:Object.keys(S.own).length,decPending:(S.dec||[]).length,decDone:(S.decH||[]).length,queue:Object.keys(S.q).length,mil:power(S.army),toasts:__T.length,blocked,goal:UXO.goal().n}},min));
@@ -29,6 +30,6 @@ for(const [name,pol] of Object.entries(POL).filter(([n])=>!process.argv[2]||proc
 {const ctx=await b.newContext({viewport:{width:1440,height:900},serviceWorkers:'block'});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
  await p.addInitScript(()=>{window.__cloud={country:'sa',name:'P',server:'x'}});await p.goto(SRC);await p.waitForTimeout(2200);await p.evaluate(()=>{try{UXO.skip()}catch(e){};S.last=Date.now()-8*3600e3;S.tutDone=1;localStorage.setItem('wk2',JSON.stringify(S))});
  await p.reload();await p.waitForTimeout(3500);R.returning={modal:await p.evaluate(()=>(document.getElementById('mod').innerText||'').slice(0,400)),errs};await ctx.close()}
-fs.writeFileSync(''+new URL('../../docs/audit/evidence/',import.meta.url).pathname+'personas'+(process.argv[2]?'-'+process.argv[2]:'')+'.json',JSON.stringify(R,null,1));
+fs.writeFileSync(''+new URL('../../docs/audit/evidence/',import.meta.url).pathname+'personas'+(process.argv[2]?'-'+process.argv[2]:'')+(process.env.PROPOSAL?'-'+process.env.PROPOSAL:'')+'.json',JSON.stringify(R,null,1));
 for(const [k,v] of Object.entries(R)){if(!v.snaps){console.log(k,JSON.stringify(v).slice(0,500));continue}console.log(k,'actions',v.actions,'idle',v.idleSteps+'/'+v.steps,'errs',v.errs.length,v.errs.slice(0,2).join('|').slice(0,200));v.snaps.forEach(s=>console.log('  ',JSON.stringify(s)))}
 await b.close();

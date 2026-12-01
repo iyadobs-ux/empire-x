@@ -19,6 +19,7 @@ const r=await p.evaluate(()=>{S.army.inf=(S.army.inf||0)+4000;S.res.food=200;con
 ok(r.rate<0&&r.id==='run_food'&&r.lv==='crit','running-out food is the top priority '+JSON.stringify(r));ok(r.chip.includes(r.buy.toLocaleString('en-US')),'buy cost equals the market formula');
 const g0=await p.evaluate(()=>{S.res.gold=1e6;const g=S.res.gold;buyX('food');return g-S.res.gold});ok(g0===r.buy,'shown cost = actual cost '+g0+' vs '+r.buy);
 await p.evaluate(()=>{S.army.inf-=4000;S.res.food=5000;view()});
+ok(await p.evaluate(()=>{S.res.food=400;const x=UXA.list().find(x=>x.id=='food_sat');S.res.food=5000;return x&&/25/.test(x.t+x.why)}),'food below 500 → satisfaction warning (25 points, from satV)');
 // links go to the right screen
 await p.evaluate(()=>{S.tab='state';nav();view()});const pid=await p.evaluate(()=>document.querySelector('.ux-adv .ux-adv-p').dataset.id);await p.click('.ux-adv .ux-adv-go');
 const exp={dec:'dec',mis:'mis',build:'city',unrest:'pres'};const tab=await p.evaluate(()=>S.tab);ok(!exp[pid]||exp[pid]===tab,`primary link ${pid} → ${tab}`);
