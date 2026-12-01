@@ -1,4 +1,4 @@
-// Long-horizon coarse simulation (1 game hour per step) for the balance review — evidence only, no formula changed.
+// Long-horizon coarse simulation (STEP_H game hours per step, default 4) for the balance review — evidence only, no formula changed.
 // Usage: node tests/audit/longsim.mjs <eco|mil|dip|idle> [current|P1|P2|P3]
 import {createRequire} from 'module';const require=createRequire('/opt/node-tools/node_modules/');const {chromium}=require('playwright');import fs from 'fs';
 const SRC=new URL('../../src/game.html',import.meta.url).href;const [,,persona='eco',variant='current']=process.argv;
@@ -24,11 +24,12 @@ await p.evaluate(v=>{if(v==='P2'||v==='P12'){const c1=comps;window.comps=functio
 await p.evaluate(()=>{try{UXO.skip()}catch(e){};S.tutDone=1});
 const snaps=[];const MARK={168:7,720:30,2160:90,8760:365};let acts=0,idle=0;
 const pol=POL[persona];
-for(let h=1;h<=8760;h++){await p.clock.fastForward(3600000);
- const a=await p.evaluate(`(()=>{const r=rate(),cp=capv();for(const k in S.res){if(typeof r[k]!=='number')continue;S.res[k]=Math.max(0,Math.min(cp,S.res[k]+r[k]*3599))}let a=0;try{a=(${pol})()}catch(e){window.__perr=(window.__perr||0)+1}try{closeM()}catch(e){}return a})()`).catch(e=>{errs.push(e.message.slice(0,120));return 0});
+const STEP=+(process.env.STEP_H||4);
+for(let h=STEP;h<=8760;h+=STEP){await p.clock.fastForward(STEP*3600000);
+ const a=await p.evaluate(`(()=>{const r=rate(),cp=capv();for(const k in S.res){if(typeof r[k]!=='number')continue;S.res[k]=Math.max(0,Math.min(cp,S.res[k]+r[k]*(${STEP}*3600-1)))}let a=0;try{a=(${pol})()}catch(e){window.__perr=(window.__perr||0)+1}try{closeM()}catch(e){}return a})()`).catch(e=>{errs.push(e.message.slice(0,120));return 0});
  acts+=a||0;if(!a)idle++;
  if(MARK[h])snaps.push(await p.evaluate(d=>{const c=comps(),bad=[];for(const k in S.res){if(!isFinite(S.res[k])||S.res[k]<0)bad.push(k)}return{day:d,lv:kl(),score:myScore(),rank:myRank(),gold:Math.round(S.res.gold),food:Math.round(S.res.food),mil:power(S.army),prov:Object.keys(S.own).length,comp:Object.fromEntries(Object.entries(c).map(([k,v])=>[k,+v.toFixed(3)])),sat:satV(),bad}},MARK[h]));
 }
-const out={persona,variant,acts,idleHours:idle,snaps,errs:errs.slice(0,5),perr:await p.evaluate(()=>window.__perr||0)};
+const out={persona,variant,stepHours:STEP,acts,idleSteps:idle,snaps,errs:errs.slice(0,5),perr:await p.evaluate(()=>window.__perr||0)};
 fs.writeFileSync(new URL('../../docs/audit/evidence/longsim-'+persona+'-'+variant+'.json',import.meta.url).pathname,JSON.stringify(out,null,1));
 console.log(persona,variant,JSON.stringify(snaps.map(s=>[s.day,s.lv,s.rank,s.score])));await b.close();
