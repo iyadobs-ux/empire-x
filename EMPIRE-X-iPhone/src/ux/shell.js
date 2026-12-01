@@ -51,7 +51,7 @@ function renderNav(){
  sd.innerHTML='<div class="ux-brand"><b>EMPIRE</b><span>X</span></div>'+SECS.map(function(s){var on=cur&&cur.id===s.id,b=secBadge(s);
   return '<button class="ux-sec'+(on?" on":"")+'" data-sec="'+s.id+'" title="'+s.n+'" onclick="'+go(PRIMARY[s.id])+'">'+ic(s.ic)+"<span>"+s.n+"</span>"+(b&&!on?'<em class="ux-bd">'+b+"</em>":"")+"</button>"+
   (on?'<div class="ux-subs">'+s.t.map(function(t){var bb=badge(t);return '<button class="'+(S.tab===t?"on":"")+'" onclick="'+go(t)+'">'+NM[t][1]+(bb?"<i>"+bb+"</i>":"")+"</button>"}).join("")+"</div>":"")}).join("")+
-  '<div class="ux-foot"><button class="ux-sec" onclick="UX.mode()" title="الوضع الفاتح/الداكن">'+ic(UI.mode==="light"?"moon":"sun")+"<span>"+(UI.mode==="light"?"الوضع الداكن":"الوضع الفاتح")+'</span></button><button class="ux-sec" onclick="UX.side()" title="طي القائمة" aria-label="طي القائمة">'+ic("side",UI.side==="c"?"flip":"")+"<span>"+(UI.side==="c"?"توسيع القائمة":"طي القائمة")+"</span></button></div>";
+  '<div class="ux-foot"><button class="ux-sec" onclick="EXI18N.set(EXI18N.lang()===\'en\'?\'ar\':\'en\')" title="Language">'+ic("globe")+"<span>"+(W.EXI18N&&EXI18N.lang()==="en"?"العربية":"English")+'</span></button><button class="ux-sec" onclick="UX.mode()" title="الوضع الفاتح/الداكن">'+ic(UI.mode==="light"?"moon":"sun")+"<span>"+(UI.mode==="light"?"الوضع الداكن":"الوضع الفاتح")+'</span></button><button class="ux-sec" onclick="UX.side()" title="طي القائمة" aria-label="طي القائمة">'+ic("side",UI.side==="c"?"flip":"")+"<span>"+(UI.side==="c"?"توسيع القائمة":"طي القائمة")+"</span></button></div>";
 }
 
 /* ---- hubs ---- */
@@ -88,7 +88,8 @@ function install(){
  return true}
 
 function modeCard(){var m=UI.mode||"dark";function b(k,t){return '<button class="b" style="flex:1;'+(m===k?"":"background:var(--ds-s2);color:var(--tx)")+'" onclick="UX.mode(\''+k+'\')">'+t+"</button>"}
- return '<div class="card"><b>🎨 المظهر</b><div style="display:flex;gap:8px;margin-top:8px">'+b("dark","داكن")+b("light","فاتح")+b("auto","حسب الجهاز")+"</div></div>"}
+ var en=W.EXI18N&&EXI18N.lang()==="en";function l(k,t){return '<button class="b" style="flex:1;'+((en?"en":"ar")===k?"":"background:var(--ds-s2);color:var(--tx)")+'" onclick="EXI18N.set(\''+k+'\')">'+t+"</button>"}
+ return '<div class="card"><b>🎨 المظهر</b><div style="display:flex;gap:8px;margin-top:8px">'+b("dark","داكن")+b("light","فاتح")+b("auto","حسب الجهاز")+'</div><b style="display:block;margin-top:12px">🌐 Language</b><div style="display:flex;gap:8px;margin-top:8px">'+l("ar","العربية")+l("en","English")+"</div></div>"}
 function applyMode(){var m=UI.mode||"dark";if(m==="auto")m=(W.matchMedia&&W.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";D.documentElement.setAttribute("data-mode",m);var mc=D.querySelector('meta[name=theme-color]');if(mc)mc.setAttribute("content",m==="light"?"#F3F1EC":"#0B1220")}
 function applySide(){if(UI.side==="c")D.documentElement.setAttribute("data-side","c");else D.documentElement.removeAttribute("data-side")}
 

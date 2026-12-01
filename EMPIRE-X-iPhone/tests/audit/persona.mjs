@@ -8,11 +8,11 @@ const POL={
   for(const k of Object.keys(S.res)){if(['gold','rp','labor'].includes(k))continue;if(S.res[k]>capv()*0.8){try{sellX(k);a++}catch(e){}}}
   const f=FAC.filter(f=>kl()>=f.kl&&fL(f.id)<10&&!((S.fb[f.id]||0)>Date.now())).find(f=>can(facCost(f)));if(f){facBuild(f.id);a++}
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const oi=sc.opts.findIndex(o=>can(o.c)&&/ذهب|دخل|اقتصاد/.test(descFx(o.fx)));const j=oi>=0?oi:sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
- mil:`()=>{let a=0;['barracks','hq','wall'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
+ mil:`()=>{let a=0;['bar','hq','wall','farm'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
   S.tab='army';view();Object.keys(U).forEach(k=>{const el=document.getElementById('q'+k);if(el&&REQ[k]&&REQ[k].ok()){el.value=5;const g0=JSON.stringify(S.army);try{train(k)}catch(e){}if(JSON.stringify(S.army)!=g0)a++}});
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const j=sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
  dip:`()=>{let a=0;ORG.forEach(o=>{if(!S.org[o.id]&&o.req()&&S.res.gold>=o.fee){orgJoin(o.id);if(S.org[o.id])a++}});
-  ['hq','market','embassy'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
+  ['hq','mkt','port'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const j=sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`
 };
 for(const [name,pol] of Object.entries(POL).filter(([n])=>!process.argv[2]||process.argv[2].split(',').includes(n))){

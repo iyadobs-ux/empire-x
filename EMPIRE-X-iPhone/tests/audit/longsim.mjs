@@ -9,11 +9,11 @@ const POL={
   for(const k of Object.keys(S.res)){if(['gold','rp','labor'].includes(k))continue;if(S.res[k]>capv()*0.8){try{sellX(k);a++}catch(e){}}}
   const f=FAC.filter(f=>kl()>=f.kl&&fL(f.id)<10&&!((S.fb[f.id]||0)>Date.now())).find(f=>can(facCost(f)));if(f){facBuild(f.id);a++}
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const oi=sc.opts.findIndex(o=>can(o.c)&&/ذهب|دخل|اقتصاد/.test(descFx(o.fx)));const j=oi>=0?oi:sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
- mil:`()=>{let a=0;['barracks','hq','wall'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
-  S.tab='army';view();Object.keys(U).forEach(k=>{const el=document.getElementById('q'+k);if(el&&REQ[k]&&REQ[k].ok()){el.value=5;const g0=JSON.stringify(S.army);try{train(k)}catch(e){}if(JSON.stringify(S.army)!=g0)a++}});
+ mil:`()=>{let a=0;['bar','hq','wall','farm'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
+  Object.keys(U).forEach(k=>{const el=document.getElementById('q'+k);if(el&&REQ[k]&&REQ[k].ok()){el.value=5;const g0=JSON.stringify(S.army);try{train(k)}catch(e){}if(JSON.stringify(S.army)!=g0)a++}});
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const j=sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`,
  dip:`()=>{let a=0;ORG.forEach(o=>{if(!S.org[o.id]&&o.req()&&S.res.gold>=o.fee){orgJoin(o.id);if(S.org[o.id])a++}});
-  ['hq','market','embassy'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
+  ['hq','mkt','port'].forEach(k=>{if(B[k]&&!S.q[k]&&Object.keys(S.q).length<2&&(k=='hq'||S.lv[k]<=S.lv.hq)&&can(ucost(k))){up(k);a++}});
   for(let i=(S.dec||[]).length-1;i>=0;i--){const sc=decOf(S.dec[i].id);if(!sc)continue;const j=sc.opts.findIndex(o=>can(o.c));if(j>=0){decide(i,j);a++}}return a}`
 };
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
@@ -21,7 +21,11 @@ const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'bl
 await p.clock.install();await p.addInitScript(()=>{window.__cloud={country:'sa',name:'P',server:'x'}});await p.goto(SRC);await p.clock.runFor(3000);
 process.env.PROPOSAL=variant==='current'?'':variant;
 await p.evaluate(v=>{if(v==='P2'||v==='P12'){const c1=comps;window.comps=function(){const c=c1();c.hlth=Math.max(0,Math.min(1,(satV()+healthV()+eduV())/300));return c}}if(v==='P12'||v==='P1'||v==='P3'){const c0=comps;window.comps=function(){const c=c0(),r=rate();let g=0;for(const k in r){const p=Math.max(0,r[k]);g+=(k=='gold'?3:['food','wood','stone','iron'].includes(k)?.5:0)*p}const gdp=g*3600;c.eco=Math.max(0,Math.min(1,gdp/(v==='P3'?60000:150000)));return c}}},process.env.PROPOSAL||'');
-await p.evaluate(()=>{try{UXO.skip()}catch(e){};S.tutDone=1});
+await p.evaluate(()=>{try{UXO.skip()}catch(e){};S.tutDone=1;
+ // simulation only: no rendering/persistence (economic functions untouched)
+ const noop=function(){};['view','head','nav','save','toast','sfx','refreshNews'].forEach(k=>{try{window[k]=noop}catch(e){}});window.notify=function(){};
+ const box=document.createElement('div');box.style.display='none';Object.keys(U).forEach(k=>{const i=document.createElement('input');i.id='q'+k;i.value='5';box.appendChild(i)});document.body.appendChild(box);
+ document.getElementById('main').innerHTML='';});
 const snaps=[];const MARK={168:7,720:30,2160:90,8760:365};let acts=0,idle=0;
 const pol=POL[persona];
 const STEP=+(process.env.STEP_H||4);

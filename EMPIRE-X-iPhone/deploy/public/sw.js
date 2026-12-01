@@ -1,4 +1,4 @@
-const V="ex-9df71641";const SHELL=["./","index.html","cloud.js","social.js","vendor/supabase.js","manifest.webmanifest","icon-192.png","favicon.png"];
+const V="ex-bbc7e2e3";const SHELL=["./","index.html","cloud.js","social.js","vendor/supabase.js","manifest.webmanifest","icon-192.png","favicon.png"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(SHELL.map(u=>c.add(u).catch(()=>0)))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
 self.addEventListener("fetch",e=>{const u=new URL(e.request.url);if(e.request.method!="GET"||u.origin!=location.origin)return;

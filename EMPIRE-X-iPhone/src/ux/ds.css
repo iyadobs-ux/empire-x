@@ -336,3 +336,7 @@ details>summary{min-height:36px;display:flex;align-items:center}
 .ux-note .t{white-space:nowrap;font-size:12px}
 .ux-start{margin:8px 0}
 .ux-start .ux-dot{width:24px;height:24px;font-size:12px}
+
+/* ---------- LTR (English) ---------- */
+html[lang=en] #cloudov,html[lang=en] [style*="direction:rtl"],html[lang=en] [style*="direction: rtl"]{direction:ltr!important}
+html[lang=en] .ux-brand{justify-content:flex-start}
