@@ -1,0 +1,5 @@
+source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+commit: 4229fa16b124c69762646bc0ad8eb5bb83dff072
+version: 2.15.0
+license: MIT
+scope: skill ui-ux-pro-max only (no npm, no other skills)
