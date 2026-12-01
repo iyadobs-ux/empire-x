@@ -93,8 +93,19 @@ function modeCard(){var m=UI.mode||"dark";function b(k,t){return '<button class=
 function applyMode(){var m=UI.mode||"dark";if(m==="auto")m=(W.matchMedia&&W.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";D.documentElement.setAttribute("data-mode",m);var mc=D.querySelector('meta[name=theme-color]');if(mc)mc.setAttribute("content",m==="light"?"#F3F1EC":"#0B1220")}
 function applySide(){if(UI.side==="c")D.documentElement.setAttribute("data-side","c");else D.documentElement.removeAttribute("data-side")}
 
-var TQ=[];
-W.UX={secs:SECS,track:function(n,p){TQ.push({n:n,p:p||{},t:Date.now(),tab:(S_().tab||"")});if(TQ.length>200)TQ.shift()},_tq:TQ,names:NM,secOf:secOf,
+var TQ=[],OUT=[],SESS=(Math.random().toString(36).slice(2,10)+Date.now().toString(36)).slice(0,20),DIS=false,FAILS=0,lastTab=null,lastErr=0;
+/* Player-experience analytics (0021): events are queued and sent in small batches via window.__uxSend (set by the cloud layer).
+   No personal data: fixed event names + tiny props. Sending stops for the session if the server does not know the function (e.g. Production before 0021). */
+function device(){var w=W.innerWidth||0;return w<700?"mobile":w<1100?"tablet":"desktop"}
+function flush(){if(DIS||!OUT.length||typeof W.__uxSend!=="function"||(W.navigator&&W.navigator.onLine===false))return;
+ var rows=OUT.splice(0,50),srv=null;try{srv=W.__cloud&&W.__cloud.server||null}catch(e){}
+ var meta={lang:(W.EXI18N&&EXI18N.lang())||"ar",device:device(),server:srv};
+ try{var pr=W.__uxSend(rows,SESS,meta);if(pr&&pr.then)pr.then(function(r){if(r&&r.error){var m=String(r.error.message||"")+String(r.error.code||"");if(/PGRST202|42883|404|not find|does not exist/i.test(m)){DIS=true;OUT.length=0}else{FAILS++;if(FAILS<4)OUT=rows.concat(OUT).slice(0,100)}}else FAILS=0},function(){FAILS++;if(FAILS<4)OUT=rows.concat(OUT).slice(0,100)})}catch(e){}}
+function track(n,p){var tab=(S_().tab||"");var ev={n:n,p:p||{},t:Date.now(),tab:tab};TQ.push(ev);if(TQ.length>200)TQ.shift();if(!DIS){OUT.push(ev);if(OUT.length>100)OUT.shift();if(OUT.length>=20)flush()}}
+setInterval(function(){try{var t=S_().tab||"";if(lastTab!==null&&t&&t!==lastTab)track("screen_view",{tab:t});if(t)lastTab=t}catch(e){}flush()},4000);
+W.addEventListener("pagehide",flush);D.addEventListener("visibilitychange",function(){if(D.hidden)flush()});
+W.addEventListener("error",function(){var n=Date.now();if(n-lastErr>30000){lastErr=n;track("error_seen",{})}});
+W.UX={secs:SECS,track:track,_tq:TQ,_out:OUT,_flush:flush,sess:function(){return SESS},names:NM,secOf:secOf,
  mode:function(k){UI.mode=k||(D.documentElement.getAttribute("data-mode")==="light"?"dark":"light");saveUI();applyMode();try{renderNav();if(S_().tab==="set")W.view()}catch(e){}},
  side:function(){UI.side=UI.side==="c"?"":"c";saveUI();applySide();renderNav()}};
 
@@ -102,5 +113,6 @@ applyMode();applySide();
 /* The cloud build keeps the game script inert (type=text/plain) until the player joins, so wait for it. */
 function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&typeof W.nav==="function"}catch(e){return false}}
 function boot(){if(!ready())return false;if(install()){try{W.nav();W.view()}catch(e){}}return true}
-if(!boot()){var bt=setInterval(function(){if(boot())clearInterval(bt)},60)}
+var started=false;function boot2(){var r=boot();if(r&&!started){started=true;track("session_start",{})}return r}
+if(!boot2()){var bt=setInterval(function(){if(boot2())clearInterval(bt)},60)}
 })();
