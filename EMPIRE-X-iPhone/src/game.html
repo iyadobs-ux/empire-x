@@ -1989,6 +1989,12 @@ details>summary{min-height:36px;display:flex;align-items:center}
 .ux-dcf small.ok{color:var(--ds-ok)}.ux-dcf small.bad{color:var(--ds-amber)}
 .ux-dcf .ux-pri{background:var(--gold);color:var(--ds-on-gold);font-weight:600;min-width:96px}
 .ux-dc.no .ux-dcf button{opacity:.55}
+/* UI/UX review (uipro trial): WCAG AA text contrast in light mode + >=44px tap target on decision cards. CSS only; no logic. */
+.ux-dcf button{min-height:var(--ds-tap)}
+html[data-mode=light] .ux-dcl.good span,html[data-mode=light] .ux-dcf small.ok{color:#17724A}
+html[data-mode=light] .ux-dcf small.bad{color:#8A5510}
+html[data-mode=light] .ux-dch em{color:#7A5818;border-color:color-mix(in srgb,#7A5818 50%,transparent)}
+html[data-mode=light] .ux-dec small[style*="var(--gold)"]{color:#7A5818!important}
 @media (min-width:768px){.ux-dcs{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}}
 .ux-fold>summary{cursor:pointer;font-weight:600;list-style:none;display:flex;align-items:center;justify-content:space-between}
 .ux-fold>summary::-webkit-details-marker{display:none}

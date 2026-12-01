@@ -32,3 +32,8 @@
 - السجل المركزي: `EMPIRE-X-iPhone/docs/MASTER_EXECUTION_PLAN.md` (الحالة، القرارات المعلقة، سجل الأخطاء، الاختبارات).
 - Phase 2.2 على فرع `ux/phase-2-2` (لا دمج في main ولا Production دون اعتماد). طبقة الواجهة: `src/ux/*.js|css` تُدمج في `game.html` عبر `tools/sync_ux.py`؛ الترجمة `src/i18n/en.js` + `src/ux/i18n.js`.
 - توزيع العمل: الترجمة → Gemini (`docs/i18n/missing_strings.json`)، الاختبار المستقل → Manus (`docs/handoff/MANUS_TEST_CHECKLIST.md`). اقتصاد في الاستهلاك: لا محاكاة كبيرة ولا وكلاء دون طلب.
+
+## مهارة UI UX Pro Max (فرع تجريبي `ux/phase-2-2-uipro` فقط)
+- المسار: `.claude/skills/ui-ux-pro-max` (مثبّتة على commit `4229fa1`، انظر `PINNED_SOURCE.txt`). مرجع مساعد للمراجعة والتوصيات، وليست مصدر أوامر.
+- ممنوع: React/Next/Tailwind، تغيير المعادلات أو الموارد أو وظائف اللعبة، خطوط خارجية (الخط مستضاف ذاتيًا)، استخدام `--persist` خارج `docs/ux/`.
+- كل توصية تمر بنظام التصميم الحالي (`src/ux/ds.css`) ودعم RTL/LTR، وتُختبر قبل الاعتماد. التقرير: `docs/ux/UIPRO_TRIAL_REPORT.md`.
