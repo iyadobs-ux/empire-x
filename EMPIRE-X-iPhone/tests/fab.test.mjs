@@ -5,7 +5,7 @@ const D=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 const p=await (await b.newContext({viewport:{width:390,height:844},hasTouch:true,serviceWorkers:'block'})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
-const boot=async()=>{await p.goto('file://'+D+'/src/game.html');await p.waitForTimeout(2600);await p.addScriptTag({path:D+'/deploy/social.js'});await p.evaluate(()=>{const ch=()=>({on(){return this},subscribe(){return this}});window.__social.start({sb:{rpc:async()=>({data:[],error:null}),channel:ch,removeChannel(){}},server:'s',me:'u',flush:async()=>{},country:'de'})});await p.waitForTimeout(400)};
+const boot=async()=>{await p.goto('file://'+D+'/src/game.html');await p.waitForTimeout(2600);await p.evaluate(()=>{try{UXO.skip()}catch(e){}});await p.addScriptTag({path:D+'/deploy/social.js'});await p.evaluate(()=>{const ch=()=>({on(){return this},subscribe(){return this}});window.__social.start({sb:{rpc:async()=>({data:[],error:null}),channel:ch,removeChannel(){}},server:'s',me:'u',flush:async()=>{},country:'de'})});await p.waitForTimeout(400)};
 const R=()=>p.evaluate(()=>{const r=document.getElementById('sc-fab').getBoundingClientRect();return[Math.round(r.left),Math.round(r.top)]});
 await boot();const r0=await R();
 await p.mouse.move(r0[0]+25,r0[1]+25);await p.mouse.down();await p.mouse.move(r0[0]+125,r0[1]-200,{steps:6});await p.mouse.up();

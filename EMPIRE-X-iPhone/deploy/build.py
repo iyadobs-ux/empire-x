@@ -26,7 +26,22 @@ h=re.sub(r'<title>.*?</title>(<meta name="application-name"[^>]*>)?',lambda m:se
 rep('<script>\n/*BRAND_BEGIN*/','<script id="gamejs" type="text/plain">\n/*BRAND_BEGIN*/') if '<script>\n/*BRAND_BEGIN*/' in h else rep('<script>/*BRAND_BEGIN*/','<script id="gamejs" type="text/plain">/*BRAND_BEGIN*/')
 rep('function save(){S.last=Date.now();','function save(){S.last=Date.now();try{window.__cloudSave&&window.__cloudSave()}catch(e){}')
 rep('function resetGame(){','function resetGame(){if(window.__cloud)return toast("إعادة التعيين غير متاحة في السيرفر");')
-tpl=(root/'deploy'/'cloud.template.js').read_text(encoding='utf-8').replace('/*COUNTRIES*/[]',json.dumps([[a,b] for a,b in countries],ensure_ascii=False))
+# Phase 2.2/A: descriptive country meta for the picker (same tables as IDL in game.html; no gameplay data)
+import re as _re
+def _obj(name):
+    m=_re.search(r'var '+name+r'=\{(.*?)\};',h,_re.S);assert m,name
+    return {(a or b):v for a,b,v in _re.findall(r'(?:"([^"]+)"|([^\s:,{"]+)):"([^"]*)"',m.group(1))}
+_CAP=_obj('CAP');_K=_obj('K');_TITLE={c:t for t,cs in _K.items() for c in cs.split()}
+_g=_re.search(r'specOf:function\(c\)\{var g=\{(.*?)\};',h,_re.S);assert _g
+_SP={c:k for k,cs in _re.findall(r'(\w+):"([^"]*)"',_g.group(1)) for c in cs.split()}
+def _hs(x):
+    a=7
+    for ch in x:a=(a*31+ord(ch))&0xFFFFFFFF
+    return a
+_D=["food","wood","stone","iron","gold"]
+CMETA={c:[_CAP.get(c,n),_TITLE.get(c,"الرئيس"),_SP.get(c,_D[_hs(c)%5])] for c,n in countries}
+assert len(CMETA)==len(countries)
+tpl=(root/'deploy'/'cloud.template.js').read_text(encoding='utf-8').replace('/*COUNTRIES*/[]',json.dumps([[a,b] for a,b in countries],ensure_ascii=False)).replace('/*CMETA*/{}',json.dumps(CMETA,ensure_ascii=False,separators=(',',':')))
 (out/'cloud.js').write_text(tpl,encoding='utf-8')
 (out/'social.js').write_text((root/'deploy'/'social.js').read_text(encoding='utf-8'),encoding='utf-8')
 import hashlib as _hl

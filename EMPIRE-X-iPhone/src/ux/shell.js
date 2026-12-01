@@ -92,10 +92,14 @@ function modeCard(){var m=UI.mode||"dark";function b(k,t){return '<button class=
 function applyMode(){var m=UI.mode||"dark";if(m==="auto")m=(W.matchMedia&&W.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";D.documentElement.setAttribute("data-mode",m);var mc=D.querySelector('meta[name=theme-color]');if(mc)mc.setAttribute("content",m==="light"?"#F3F1EC":"#0B1220")}
 function applySide(){if(UI.side==="c")D.documentElement.setAttribute("data-side","c");else D.documentElement.removeAttribute("data-side")}
 
-W.UX={secs:SECS,names:NM,secOf:secOf,
+var TQ=[];
+W.UX={secs:SECS,track:function(n,p){TQ.push({n:n,p:p||{},t:Date.now(),tab:(S_().tab||"")});if(TQ.length>200)TQ.shift()},_tq:TQ,names:NM,secOf:secOf,
  mode:function(k){UI.mode=k||(D.documentElement.getAttribute("data-mode")==="light"?"dark":"light");saveUI();applyMode();try{renderNav();if(S_().tab==="set")W.view()}catch(e){}},
  side:function(){UI.side=UI.side==="c"?"":"c";saveUI();applySide();renderNav()}};
 
 applyMode();applySide();
-if(install()){try{W.nav();W.view()}catch(e){}}
+/* The cloud build keeps the game script inert (type=text/plain) until the player joins, so wait for it. */
+function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&typeof W.nav==="function"}catch(e){return false}}
+function boot(){if(!ready())return false;if(install()){try{W.nav();W.view()}catch(e){}}return true}
+if(!boot()){var bt=setInterval(function(){if(boot())clearInterval(bt)},60)}
 })();

@@ -129,7 +129,8 @@ var self={
  title:function(){return TITLE[self.id()]||"الرئيس"},
  cap:function(){return CAP[self.id()]||self.name()},
  ix:function(){return self.id()=="sa"?"مؤشر السوق السعودي":"مؤشر سوق "+self.name()},
- spec:function(){var c=self.id(),g={oil:"sa ae kw qa iq ir ru ng ve ly dz no om bh ye ao ga gq cg td ss sd kz az tm",food:"br ar us ua fr au nz th vn in dk nl hu pl ro uy py ec co ke et",wood:"ca fi se by ee lv lt cl gy sr cm cd lr",iron:"cn au se za ml mr gn sl br cl",stone:"it ch gr tr es pt at mk al me hr",gold:"za gh pe pg bf tz sn gm zw ke co bo"};for(var k in g)if((" "+g[k]+" ").indexOf(" "+c+" ")>=0)return k;var d=["food","wood","stone","iron","gold"];return d[hs(c)%5]},
+ specOf:function(c){var g={oil:"sa ae kw qa iq ir ru ng ve ly dz no om bh ye ao ga gq cg td ss sd kz az tm",food:"br ar us ua fr au nz th vn in dk nl hu pl ro uy py ec co ke et",wood:"ca fi se by ee lv lt cl gy sr cm cd lr",iron:"cn au se za ml mr gn sl br cl",stone:"it ch gr tr es pt at mk al me hr",gold:"za gh pe pg bf tz sn gm zw ke co bo"};for(var k in g)if((" "+g[k]+" ").indexOf(" "+c+" ")>=0)return k;var d=["food","wood","stone","iron","gold"];return d[hs(c)%5]},
+ spec:function(){return self.specOf(self.id())},
  lg:function(){return self.id()=="sa"?"الدوري السعودي":"دوري "+self.name()+" الممتاز"},
  pool:function(c){var k=NM[CUL[c]||"en"];return[sp(k[0]),sp(k[1])]},
  clubs:function(c){if(c=="sa")return null;var S6=[88,82,80,76,68,62],n=(find(c)||{}).n||c,cp=CAP[c]||n,a=CL[c]?CL[c].split("|"):["اتحاد "+cp,"نادي "+cp,"أولمبي "+cp,"نجوم "+cp,"رياضي "+n,"وطني "+n];return a.map(function(x,i){return[x,S6[i]]})},
@@ -1853,6 +1854,108 @@ details>summary{min-height:36px;display:flex;align-items:center}
 }
 @media (min-width:1920px){html,body{font-size:16px}.mv{columns:380px 4}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* ---------- Entry overlay (sign-in, server, country) ---------- */
+#cloudov{background:var(--bg)!important;color:var(--tx)!important;font-family:var(--ds-font)!important}
+#cloudov .bx{max-width:460px}
+#cloudov .bx:has(.xp){max-width:1100px}
+#cloudov .cd{background:var(--card);border-color:var(--line);border-radius:var(--ds-r-lg);padding:14px}
+#cloudov input,#cloudov select{background:var(--ds-sunk);border-color:var(--ds-line2);color:var(--tx);min-height:46px}
+#cloudov button{min-height:46px;background:var(--blu);font-weight:500}
+#cloudov button.s{background:var(--ds-s2);color:var(--tx);border:1px solid var(--ds-line2)}
+#cloudov small{color:var(--mut)}
+#cloudov .xp-rec{font-style:normal;font-size:12px;color:var(--gold);border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);border-radius:10px;padding:1px 8px}
+.xp h2{font-size:22px;margin:6px 0 4px}
+.xp-lead{color:var(--mut);font-size:14px;line-height:1.7;margin:0 0 10px}
+.xp-lead b{color:var(--tx)}
+#cloudov .xp-chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:4px 0 6px;padding-bottom:2px}
+#cloudov .xp-chip{width:auto;flex:none;min-height:38px;padding:0 14px;margin:0;border-radius:19px;background:var(--card);border:1px solid var(--line);color:var(--mut);font-size:13px}
+#cloudov .xp-chip.on{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 55%,transparent);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.xp-grid{display:grid;grid-template-columns:1fr;gap:8px;margin:8px 0 12px}
+.xp-c{display:flex;align-items:stretch;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.xp-c.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+.xp-c.tk{opacity:.55}
+#cloudov .xp-pk{flex:1;min-width:0;display:flex;align-items:center;gap:10px;text-align:start;background:none;color:var(--tx);margin:0;padding:10px 12px;border-radius:0;min-height:64px}
+#cloudov .xp-pk:disabled{cursor:not-allowed}
+.xp-f{font-size:30px;line-height:1;flex:none}
+.xp-n{display:flex;flex-direction:column;min-width:0;flex:1}
+.xp-n b{font-size:15px;font-weight:600}
+.xp-n small{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xp-t{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.xp-t em{font-style:normal;font-size:11px;color:var(--mut);background:var(--ds-sunk);border-radius:8px;padding:1px 7px;white-space:nowrap}
+.xp-t em.xp-tk{color:var(--ds-bad)}
+#cloudov .xp-cm{width:64px;flex:none;margin:0;border-radius:0;background:var(--ds-sunk);color:var(--mut);font-size:12px;border-inline-start:1px solid var(--line);padding:0 4px}
+#cloudov .xp-cm.on{color:var(--gold)}
+.xp-dock{background:var(--bg);padding:10px 0 calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);margin-top:8px}
+.xp-sel{display:flex;gap:10px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:6px}
+.xp-sel span:last-child{display:flex;flex-direction:column}
+.xp-lbl{font-size:12px;color:var(--mut)}
+.xp-code summary{font-size:13px;color:var(--mut);cursor:pointer}
+.xp-cmph{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#cloudov .xp-cmph button{width:auto;min-height:36px;padding:0 12px;margin:0}
+.xp-tbl{display:grid;gap:8px 12px;margin:10px 0;align-items:start;font-size:13px}
+.xp-hint{display:block;margin:4px 0 8px}
+@media (min-width:640px){.xp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1024px){
+ .xp{display:grid;grid-template-columns:minmax(0,1fr) 340px;column-gap:24px;align-items:start}
+ .xp>*:not(.xp-dock){grid-column:1}
+ .xp-dock{grid-column:2;grid-row:1 / span 8;position:sticky;top:16px;border-top:0;padding:0}
+ .xp-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+
+/* ---------- Landscape phones ---------- */
+@media (max-height:500px) and (orientation:landscape) and (max-width:1023px){
+ :root{--ds-nav-h:52px}
+ nav#nav button{flex-direction:row;gap:6px;font-size:12px}
+ nav#nav button svg{width:18px;height:18px}
+ .top{padding:6px 12px}
+ #pw,#ix{display:none!important}
+ #main{padding-bottom:72px}
+ .modal>div{max-height:94vh}
+}
+
+/* ---------- First goal ---------- */
+.ux-goal{border-color:color-mix(in srgb,var(--gold) 40%,var(--line))}
+.ux-step{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.ux-step:first-of-type{border-top:0}
+.ux-dot{width:28px;height:28px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;background:var(--ds-sunk);color:var(--mut);border:1px solid var(--ds-line2)}
+.ux-step.ok .ux-dot{background:color-mix(in srgb,var(--grn) 22%,transparent);color:var(--ds-ok);border-color:transparent}
+.ux-step.cur .ux-dot{border-color:var(--gold);color:var(--gold)}
+.ux-step.ok b{color:var(--mut);font-weight:500;text-decoration:line-through;text-decoration-color:var(--ds-line2)}
+.ux-st{flex:1;display:flex;flex-direction:column;min-width:0}
+.ux-st b{font-size:14px;font-weight:600}
+.ux-goal-f{display:flex;justify-content:flex-end}
+.ux-link{background:none;border:0;color:var(--mut);font:13px var(--ds-font);min-height:36px;padding:0 4px;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- Guided tour ---------- */
+#coach{position:fixed;inset:0;z-index:9500}
+.cx-ring{position:fixed;border-radius:14px;box-shadow:0 0 0 9999px rgba(4,8,16,.66);border:2px solid var(--gold);pointer-events:none;transition:all .2s}
+#coach.cx-c{background:rgba(4,8,16,.66)}
+.cx-box{position:fixed;background:var(--card);color:var(--tx);border:1px solid var(--ds-line2);border-radius:16px;padding:14px 16px;box-shadow:var(--ds-shadow);max-width:calc(100vw - 24px)}
+#coach.cx-c .cx-box{top:50%;left:50%;transform:translate(-50%,-50%);width:min(380px,calc(100vw - 32px))}
+.cx-box h3{margin:6px 0 4px;font-size:17px}
+.cx-box p{color:var(--mut);line-height:1.75;font-size:14px;margin:0 0 12px}
+.cx-act{display:flex;gap:8px}
+.cx-act .cx-pri{flex:1;background:var(--gold);color:var(--ds-on-gold);font-weight:600}
+.cx-act .cx-sec{background:var(--ds-s2);color:var(--tx)}
+.cx-skip{background:none;border:0;color:var(--mut);font:13px var(--ds-font);min-height:36px;text-decoration:underline;text-underline-offset:3px}
+
+/* ---------- Connection banner ---------- */
+#netb{background:color-mix(in srgb,var(--ds-amber) 18%,var(--ds-head));color:var(--tx);border-bottom:1px solid color-mix(in srgb,var(--ds-amber) 45%,transparent);font-size:13px;padding:8px 14px;text-align:center}
+#netb.ok{background:color-mix(in srgb,var(--grn) 18%,var(--ds-head));border-color:color-mix(in srgb,var(--grn) 45%,transparent)}
+@media (min-width:1024px){#netb{grid-area:main;align-self:start;position:relative;z-index:2;margin:8px 24px 0;border-radius:10px;border:1px solid color-mix(in srgb,var(--ds-amber) 45%,transparent)}}
+
+/* ---------- National banner ---------- */
+.ux-hero{column-span:all;display:flex;align-items:center;gap:14px;padding:16px;margin-bottom:12px;border-radius:var(--ds-r-lg);border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 9%,var(--card)),var(--card) 55%)}
+.ux-hf{font-size:46px;line-height:1;flex:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.35))}
+.ux-hm{flex:1;min-width:0}
+.ux-hm small{font-size:13px}
+.ux-hm h2{font-size:20px;font-weight:700;margin:2px 0 6px;line-height:1.3}
+.ux-hs{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
+.ux-hs b{color:var(--gold);font-weight:600}
+.ux-hb{flex:none;background:var(--ds-s2)!important;color:var(--tx)!important;border:1px solid var(--ds-line2)!important}
+@media (max-width:420px){.ux-hb{display:none}.ux-hf{font-size:40px}.ux-hm h2{font-size:18px}}
+@media (min-width:1024px){.ux-hero{padding:20px 24px}.ux-hf{font-size:60px}.ux-hm h2{font-size:24px}}
 </style><script id="ux-shell">
 /* EMPIRE X — Responsive shell v1 (Phase 2.2 / P0)
    Information architecture: 5 sections covering every existing screen (no screen removed).
@@ -1948,14 +2051,103 @@ function modeCard(){var m=UI.mode||"dark";function b(k,t){return '<button class=
 function applyMode(){var m=UI.mode||"dark";if(m==="auto")m=(W.matchMedia&&W.matchMedia("(prefers-color-scheme: light)").matches)?"light":"dark";D.documentElement.setAttribute("data-mode",m);var mc=D.querySelector('meta[name=theme-color]');if(mc)mc.setAttribute("content",m==="light"?"#F3F1EC":"#0B1220")}
 function applySide(){if(UI.side==="c")D.documentElement.setAttribute("data-side","c");else D.documentElement.removeAttribute("data-side")}
 
-W.UX={secs:SECS,names:NM,secOf:secOf,
+var TQ=[];
+W.UX={secs:SECS,track:function(n,p){TQ.push({n:n,p:p||{},t:Date.now(),tab:(S_().tab||"")});if(TQ.length>200)TQ.shift()},_tq:TQ,names:NM,secOf:secOf,
  mode:function(k){UI.mode=k||(D.documentElement.getAttribute("data-mode")==="light"?"dark":"light");saveUI();applyMode();try{renderNav();if(S_().tab==="set")W.view()}catch(e){}},
  side:function(){UI.side=UI.side==="c"?"":"c";saveUI();applySide();renderNav()}};
 
 applyMode();applySide();
-if(install()){try{W.nav();W.view()}catch(e){}}
+/* The cloud build keeps the game script inert (type=text/plain) until the player joins, so wait for it. */
+function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&typeof W.nav==="function"}catch(e){return false}}
+function boot(){if(!ready())return false;if(install()){try{W.nav();W.view()}catch(e){}}return true}
+if(!boot()){var bt=setInterval(function(){if(boot())clearInterval(bt)},60)}
 })();
-</script><!--UX2_END--><script>window.__BUILD="5c51b88b"</script>
+/* EMPIRE X — First 5 minutes (Phase 2.2 / A)
+   - Interactive guided tour (spotlight on the real element), skippable and resumable.
+   - "Your first goal": first project → first decision → first mission, tracked from real state.
+   - Offline / reconnect banner.
+   No rewards and no economic effect: progress markers only (S.onb). */
+(function(){
+"use strict";
+var W=window,D=document;
+function G(){try{return (typeof S!=="undefined"&&S)||null}catch(e){return null}}
+function sv(){try{W.save&&W.save()}catch(e){}}
+function track(n,p){try{W.UX&&UX.track&&UX.track(n,p)}catch(e){}}
+
+/* ---------- first goal ---------- */
+function lvSum(){var s=G();if(!s||!s.lv)return 0;var t=0;for(var k in s.lv)t+=+s.lv[k]||0;return t}
+function claims(){var s=G();return s&&s.m&&s.m.cl?Object.keys(s.m.cl).length:0}
+function ensure(){var s=G();if(!s)return null;if(!s.onb||typeof s.onb!=="object")s.onb={t0:Date.now(),lv0:lvSum(),d0:(s.decH||[]).length,m0:claims(),done:0};return s.onb}
+var STEPS=[
+ {id:"build",t:"ابدأ أول مشروع",d:"ابنِ أو طوّر مبنى في مدينتك — المزرعة ومقر الحكومة بداية جيدة.",go:"city",ok:function(o,s){return lvSum()>o.lv0||Object.keys(s.q||{}).length>0}},
+ {id:"dec",t:"اتخذ أول قرار رئاسي",d:"راجع التكلفة والنتيجة ثم اعتمد قرارًا واحدًا.",go:"dec",ok:function(o,s){return (s.decH||[]).length>o.d0}},
+ {id:"mis",t:"أنجز أول مهمة",d:"افتح المهام واستلم مكافأة أول مهمة مكتملة.",go:"mis",ok:function(o){return claims()>o.m0}}
+];
+function progress(){var s=G(),o=ensure();if(!o)return null;var st=STEPS.map(function(x){return !!x.ok(o,s)});return{o:o,st:st,n:st.filter(Boolean).length}}
+function goalCard(){var p=progress();if(!p||p.o.done||p.o.hide)return "";
+ var next=p.st.indexOf(false);
+ return '<section class="card ux-goal" aria-label="هدفك الأول"><div class="row"><b>🎯 هدفك الأول</b><small>'+p.n+' / 3 · نحو 5 دقائق</small></div><div class="bar" style="margin:8px 0 10px"><i style="width:'+Math.round(p.n/3*100)+'%;background:var(--gold)"></i></div>'+
+  STEPS.map(function(x,i){var done=p.st[i],cur=i===next;return '<div class="ux-step'+(done?" ok":"")+(cur?" cur":"")+'"><span class="ux-dot" aria-hidden="true">'+(done?"✓":i+1)+'</span><span class="ux-st"><b>'+x.t+"</b>"+(cur?"<small>"+x.d+"</small>":"")+"</span>"+(cur?'<button class="b" onclick="S.tab=\''+x.go+'\';nav();view()">ابدأ</button>':"")+"</div>"}).join("")+
+  '<div class="ux-goal-f"><button class="ux-link" onclick="UXO.hide()">إخفاء</button></div></section>'}
+var last=null;
+function check(){try{var s0=G();if(s0&&s0.tutDone&&D.getElementById("coach"))close(false)}catch(e){}var p=progress();if(!p||p.o.done)return;if(last){var nw=p.st.findIndex(function(v,i){return v&&!last[i]});if(nw>=0){track("goal_step",{id:STEPS[nw].id,n:p.n});
+ if(p.n===3){p.o.done=Date.now();sv();track("goal_done",{sec:Math.round((Date.now()-p.o.t0)/1000)});celebrate()}
+ else{var nx=p.st.indexOf(false);try{W.toast("✅ أنجزت: "+STEPS[nw].t+" — التالي: "+STEPS[nx].t)}catch(e){}sv()}}}last=p.st.slice()}
+function celebrate(){var m=D.getElementById("mod");if(!m)return;m.innerHTML='<div class="modal" onclick="if(event.target==this)closeM()"><div style="text-align:center"><div style="font-size:44px;line-height:1.2">🏆</div><h3>أحسنت يا سيادة '+(W.IDL&&IDL.title?IDL.title():"الرئيس")+'</h3><p style="color:var(--mut);line-height:1.8;margin:6px 0 14px">أطلقت أول مشروع واتخذت أول قرار وأنجزت أول مهمة. دولتك الآن تعمل؛ تابع المستشار والمهام اليومية لتنمو أسرع.</p><button class="b" style="width:100%" onclick="closeM();S.tab=\'state\';nav();view()">متابعة إلى لوحة الدولة</button></div></div>'}
+
+/* ---------- national banner (command centre identity) ---------- */
+function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function hero(){try{var lv=kl(),rk=myRank(),nm=(W.__cloud&&W.__cloud.name)||"";
+ return '<section class="ux-hero" aria-label="هوية الدولة"><div class="ux-hf" aria-hidden="true">'+MYF()+'</div><div class="ux-hm"><small>'+esc(IDL.title())+(nm?" · "+esc(nm):"")+"</small><h2>"+esc(MYO())+'</h2><div class="ux-hs"><span>المستوى <b>'+lv+"</b> · "+esc(tier(lv))+'</span><span>الترتيب العالمي <b>#'+rk+'</b></span><span>العاصمة <b>'+esc(IDL.cap())+'</b></span></div></div><button class="b ux-hb" onclick="S.tab=\'map\';nav();view()">الخريطة</button></section>'}catch(e){return ""}}
+
+/* ---------- guided tour ---------- */
+var TOUR=[
+ {sel:null,t:"مرحبًا بك في مركز القيادة",d:"أنت تقود دولتك الآن: تبني وتنتج وتقرر وتتحالف. جولة قصيرة (أقل من دقيقة) تعرّفك بالأساسيات، ويمكنك تخطيها وإعادتها من الإعدادات."},
+ {sel:".top",t:"موارد دولتك",d:"الذهب والغذاء وبقية الموارد مع معدل إنتاجها في الساعة. اضغط على أي مورد لتفاصيله.",tab:"state"},
+ {sel:".ux-goal",t:"هدفك الأول",d:"ثلاث خطوات تبدأ بها: أول مشروع، أول قرار، أول مهمة. اضغط «ابدأ» لتنتقل مباشرة.",tab:"state"},
+ {sel:"#side,#nav",t:"الأقسام الخمسة",d:"الدولة، الاقتصاد، الدفاع، العالم، الحكومة — كل شاشات اللعبة داخلها، وأي شاشة تصلها بنقرتين.",pick:true},
+ {sel:"#bn",up:"button",t:"الإشعارات",d:"تنبيهات انتهاء البناء ونقص الموارد والأحداث المهمة تظهر هنا.",tab:"state"}
+];
+var ti=-1;
+function el(st){if(!st.sel)return null;var L=st.sel.split(","),e=null;for(var i=0;i<L.length&&!e;i++){var c=D.querySelector(L[i]);if(c&&c.getBoundingClientRect().width>0)e=c}if(e&&st.up)e=e.closest(st.up)||e;return e}
+function close(done){var c=D.getElementById("coach");if(c)c.remove();W.removeEventListener("resize",place);var s=G();if(s){if(done){s.tutDone=1;delete s.tutStep}sv()}ti=-1}
+function place(){var c=D.getElementById("coach");if(!c||ti<0)return;var st=TOUR[ti],e=el(st),ring=c.querySelector(".cx-ring"),box=c.querySelector(".cx-box");
+ if(!e){ring.style.display="none";c.classList.add("cx-c");box.style.cssText="";return}
+ c.classList.remove("cx-c");try{e.scrollIntoView({block:"nearest"})}catch(x){}var r=e.getBoundingClientRect(),pad=6;
+ ring.style.display="block";ring.style.cssText="display:block;top:"+(r.top-pad)+"px;left:"+(r.left-pad)+"px;width:"+(r.width+pad*2)+"px;height:"+(r.height+pad*2)+"px";
+ var bw=Math.min(360,innerWidth-24),bh=box.offsetHeight||180,below=r.bottom+12+bh<innerHeight,top=below?r.bottom+12:Math.max(12,r.top-12-bh);
+ if(r.height>innerHeight*.6){top=Math.max(12,innerHeight/2-bh/2)}var left=Math.min(Math.max(12,r.left+r.width/2-bw/2),innerWidth-bw-12);
+ if(r.width<300&&r.height>innerHeight*.5){left=r.left>innerWidth/2?r.left-bw-16:r.right+16;left=Math.min(Math.max(12,left),innerWidth-bw-12)}
+ box.style.cssText="top:"+top+"px;left:"+left+"px;width:"+bw+"px"}
+function step(i){var s=G();if(!s)return;if(i>=TOUR.length){close(true);track("tutorial_complete",{});return}if(i<0)i=0;ti=i;s.tutStep=i;var st=TOUR[i];
+ if(st.tab&&s.tab!==st.tab){s.tab=st.tab;try{W.nav();W.view()}catch(e){}}try{W.closeM()}catch(e){}
+ var c=D.getElementById("coach");if(!c){c=D.createElement("div");c.id="coach";c.setAttribute("role","dialog");c.setAttribute("aria-modal","true");c.setAttribute("aria-labelledby","cx-t");D.body.appendChild(c);W.addEventListener("resize",place)}
+ c.innerHTML='<div class="cx-ring"></div><div class="cx-box"><div class="row"><small>'+(i+1)+" / "+TOUR.length+'</small><button class="cx-skip" onclick="UXO.skip()">تخطي الجولة</button></div><h3 id="cx-t">'+st.t+"</h3><p>"+st.d+'</p><div class="cx-act">'+(i?'<button class="b cx-sec" onclick="UXO.step('+(i-1)+')">السابق</button>':"")+'<button class="b cx-pri" onclick="UXO.step('+(i+1)+')">'+(i==TOUR.length-1?"ابدأ اللعب":"التالي")+"</button></div></div>";
+ requestAnimationFrame(place);setTimeout(place,120);var b=c.querySelector(".cx-pri");if(b)b.focus({preventScroll:true});track("tutorial_step",{i:i})}
+function startTour(i){var s=G();if(!s)return;s.tutDone=0;step(typeof i==="number"?i:0)}
+
+/* ---------- offline banner ---------- */
+function net(){var on=navigator.onLine!==false,b=D.getElementById("netb");
+ if(on){if(b){b.classList.add("ok");b.textContent="✅ عاد الاتصال — تجري المزامنة";setTimeout(function(){var x=D.getElementById("netb");if(x&&navigator.onLine!==false)x.remove()},2500)}try{W.__cloudSave&&W.__cloudSave()}catch(e){}return}
+ if(!b){b=D.createElement("div");b.id="netb";b.setAttribute("role","status");var m=D.getElementById("main");if(m&&m.parentNode)m.parentNode.insertBefore(b,m);else D.body.appendChild(b)}
+ b.classList.remove("ok");b.textContent="📴 غير متصل — تقدمك محفوظ على هذا الجهاز وسيُزامَن تلقائيًا عند عودة الاتصال"}
+
+/* ---------- install ---------- */
+function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&W.UX&&UX.secs}catch(e){return false}}
+var installed=false;
+function install(){if(installed||!ready())return installed;installed=true;
+ W.UXO={step:step,skip:function(){track("tutorial_skip",{i:ti});close(true)},start:startTour,hide:function(){var o=ensure();if(o){o.hide=1;sv();W.view()}},goal:progress};
+ W.tut=function(i){var s=G();if(s&&s.tutDone)return;step(typeof s.tutStep==="number"?s.tutStep:(i||0))};
+ var vs=W.vState;if(typeof vs==="function")W.vState=function(){return hero()+goalCard()+vs.apply(this,arguments)};
+ var st0=W.vSet;if(typeof st0==="function")W.vSet=function(){return '<div class="card"><b>🧭 الشرح والبداية</b><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="b" style="flex:1" onclick="UXO.start(0)">إعادة الجولة التعريفية</button>'+(function(){var o=ensure();return o&&o.hide&&!o.done?'<button class="b" style="flex:1;background:var(--ds-s2);color:var(--tx)" onclick="S.onb.hide=0;save();S.tab=\'state\';nav();view()">إظهار «هدفك الأول»</button>':""})()+"</div></div>"+st0.apply(this,arguments)};
+ ensure();check();setInterval(check,1500);
+ W.addEventListener("online",net);W.addEventListener("offline",net);if(navigator.onLine===false)net();
+ var s=G();if(s&&!s.tutDone&&typeof s.tutStep==="number"&&s.tutStep>0)setTimeout(function(){if(!D.getElementById("coach")&&!(D.getElementById("mod")||{}).innerHTML)step(s.tutStep)},900);
+ try{W.view()}catch(e){}
+ return true}
+if(!install()){var t=setInterval(function(){if(install())clearInterval(t)},80)}
+})();
+</script><!--UX2_END--><script>window.__BUILD="8bce1cba"</script>
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="cloud.js"></script>

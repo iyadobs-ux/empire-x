@@ -5,7 +5,7 @@ const url='file://'+path.resolve(path.dirname(fileURLToPath(import.meta.url)),'.
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 const p=await (await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'})).newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
-await p.addInitScript(()=>{window.__cloud={country:'de',name:'T',server:'x'}});await p.goto(url);await p.waitForTimeout(900);
+await p.addInitScript(()=>{window.__cloud={country:'de',name:'T',server:'x'}});await p.goto(url);await p.waitForTimeout(900);await p.evaluate(()=>{try{UXO.skip()}catch(e){}});
 const T=k=>p.evaluate(k=>{try{closeM()}catch(e){};S.tab=k;view();return document.getElementById('main').innerText},k);
 // سوق ووقود
 let t=await T('shop');ok(/الوقود/.test(t)&&/الأدوية/.test(t),'الوقود والأدوية في السوق');

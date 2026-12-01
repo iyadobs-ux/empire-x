@@ -104,7 +104,7 @@ const as=async(u,s,pr)=>{await db.exec(`reset role; set role authenticated; sele
 // ================= H) لاعبان حقيقيان في متصفحين: دردشة عامة وخاصة وصداقة
 {const A=await ctxOf(),B=await ctxOf();
  for(const [x,e,n,c] of[[A,'chatA@x.com','أحمد','ae'],[B,'chatB@x.com','بدر','ma']]){await x.p.goto(url);await x.p.waitForTimeout(1200);await signup(x.p,e,n);await x.p.click(C+'.pick >> nth=0');await x.p.waitForTimeout(700);await x.p.selectOption(C+'#cs',c);await x.p.click(C+'#jn');await x.p.waitForTimeout(3500)}
- for(const x of[A,B]){await x.p.evaluate(()=>{try{closeM()}catch(e){}});await x.p.waitForTimeout(150);await x.p.click('#sc-fab');await x.p.waitForTimeout(500);await x.p.click('.sc-row[data-ch^="pub:"]');await x.p.waitForTimeout(800)}
+ for(const x of[A,B]){await x.p.evaluate(()=>{try{closeM()}catch(e){}});await x.p.waitForTimeout(150);await x.p.evaluate(()=>{try{UXO.skip()}catch(e){}});await x.p.click('#sc-fab');await x.p.waitForTimeout(500);await x.p.click('.sc-row[data-ch^="pub:"]');await x.p.waitForTimeout(800)}
  await A.p.fill('#sc-in','مرحبا من أحمد');await A.p.click('[data-a=send]');await A.p.waitForTimeout(10500);
  ok(/مرحبا من أحمد/.test(await B.p.textContent('#sc-b')),'الرسالة العامة تصل للاعب الثاني في متصفح آخر (عبر الاستطلاع لأن WebSocket غير متاح في الاختبار)');
  ok(!A.errs.length&&!B.errs.length,'بلا أخطاء JS في اللاعبين: '+A.errs.concat(B.errs).join('|'));
