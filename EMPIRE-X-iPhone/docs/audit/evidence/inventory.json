@@ -1,0 +1,360 @@
+{
+ "static": {
+  "defs": 84,
+  "unique": 52,
+  "redefined": [
+   [
+    "vMis",
+    2
+   ],
+   [
+    "vEv",
+    3
+   ],
+   [
+    "vShop",
+    3
+   ],
+   [
+    "vWin",
+    2
+   ],
+   [
+    "vCity",
+    2
+   ],
+   [
+    "vArmy",
+    3
+   ],
+   [
+    "vRank",
+    5
+   ],
+   [
+    "vWev",
+    3
+   ],
+   [
+    "vState",
+    4
+   ],
+   [
+    "vMore",
+    4
+   ],
+   [
+    "vEco",
+    2
+   ],
+   [
+    "vDip",
+    2
+   ],
+   [
+    "vSet",
+    2
+   ],
+   [
+    "vBud",
+    3
+   ],
+   [
+    "vNotes",
+    2
+   ],
+   [
+    "vDec",
+    2
+   ],
+   [
+    "vCab",
+    3
+   ],
+   [
+    "vPres",
+    2
+   ],
+   [
+    "vInfra",
+    2
+   ]
+  ],
+  "assignedWrappers": [
+   "vSet",
+   "vState",
+   "vInd",
+   "vBourse",
+   "vCab"
+  ]
+ },
+ "live": 52,
+ "called": 46,
+ "per": {
+  "state": [
+   "vState",
+   "vWin"
+  ],
+  "city": [
+   "vCity",
+   "vCityZones"
+  ],
+  "dec": [
+   "vDec"
+  ],
+  "mis": [
+   "vMis"
+  ],
+  "notes": [
+   "vNotes"
+  ],
+  "eco": [
+   "vEco"
+  ],
+  "bud": [
+   "vBud"
+  ],
+  "bank": [
+   "vBank"
+  ],
+  "bourse": [
+   "vBourse"
+  ],
+  "biz": [
+   "vBiz"
+  ],
+  "ind": [
+   "vInd"
+  ],
+  "infra": [
+   "vInfra",
+   "vInfDash"
+  ],
+  "mega": [
+   "vMega"
+  ],
+  "tour": [
+   "vTour"
+  ],
+  "store": [
+   "vStore"
+  ],
+  "shop": [
+   "vShop",
+   "vMarket"
+  ],
+  "rsv": [
+   "vRsv"
+  ],
+  "rsc": [
+   "vRsc"
+  ],
+  "army": [
+   "vArmy"
+  ],
+  "secx": [
+   "vSecx"
+  ],
+  "intel": [
+   "vIntel"
+  ],
+  "map": [
+   "vMap"
+  ],
+  "dip": [
+   "vDip"
+  ],
+  "org": [
+   "vOrg"
+  ],
+  "ev": [
+   "vEv",
+   "vWev",
+   "vEvHist",
+   "vEv0",
+   "vLog",
+   "vLog0",
+   "vOps"
+  ],
+  "rank": [
+   "vWin",
+   "vRank"
+  ],
+  "season": [
+   "vSeason"
+  ],
+  "cab": [
+   "vCab"
+  ],
+  "pres": [
+   "vPres"
+  ],
+  "parl": [
+   "vParl"
+  ],
+  "pol": [
+   "vPol"
+  ],
+  "media": [
+   "vMedia"
+  ],
+  "cal": [
+   "vCal"
+  ],
+  "sport": [
+   "vSport"
+  ],
+  "set": [
+   "vSet"
+  ],
+  "more": [
+   "vMore"
+  ]
+ },
+ "uncalled": [
+  "vMapOld",
+  "vRank0",
+  "vCt",
+  "vInfCities",
+  "vInfOps",
+  "vInfJoint"
+ ],
+ "oc": [
+  "approveBud",
+  "bankRate",
+  "bmod",
+  "bt",
+  "buySh",
+  "buyX",
+  "campaign",
+  "celebrate",
+  "claim",
+  "claim2",
+  "congrats",
+  "decide",
+  "disband",
+  "doRsc",
+  "facBuild",
+  "fire",
+  "found",
+  "gPrep",
+  "getGold",
+  "gift",
+  "hide",
+  "hire",
+  "importP",
+  "ind",
+  "infTab",
+  "issueBond",
+  "istUp",
+  "lmUp",
+  "lvlModal",
+  "mUp",
+  "medUp",
+  "mode",
+  "moveMin",
+  "mpStart",
+  "nav",
+  "orgJoin",
+  "proposeLaw",
+  "pvFound",
+  "resetBud",
+  "resetGame",
+  "rsvIn",
+  "rsvOut",
+  "sellSh",
+  "sellX",
+  "sendFb",
+  "setPol",
+  "spBid",
+  "spBuild",
+  "spClub",
+  "spRights",
+  "spStar",
+  "spy",
+  "stBuyRes",
+  "stLogin",
+  "stOffer",
+  "stPkg",
+  "stPts2",
+  "stVip",
+  "stVipGift",
+  "stWelcome",
+  "start",
+  "swfIn",
+  "swfOut",
+  "tap2",
+  "togDeleg",
+  "train",
+  "tut",
+  "upIntel",
+  "view",
+  "wact",
+  "zoom"
+ ],
+ "btn": {
+  "state": 22,
+  "city": 67,
+  "dec": 8,
+  "mis": 17,
+  "notes": 12,
+  "eco": 13,
+  "bud": 16,
+  "bank": 20,
+  "bourse": 62,
+  "biz": 22,
+  "ind": 39,
+  "infra": 18,
+  "mega": 20,
+  "tour": 20,
+  "store": 42,
+  "shop": 36,
+  "rsv": 20,
+  "rsc": 19,
+  "army": 33,
+  "secx": 11,
+  "intel": 12,
+  "map": 188,
+  "dip": 17,
+  "org": 17,
+  "ev": 11,
+  "rank": 7,
+  "season": 7,
+  "cab": 128,
+  "pres": 9,
+  "parl": 17,
+  "pol": 17,
+  "media": 23,
+  "cal": 33,
+  "sport": 22,
+  "set": 17,
+  "more": 35
+ },
+ "C": {
+  "B": 26,
+  "U": 15,
+  "DEC": 75,
+  "WEV": 24,
+  "MIS": 5,
+  "ORG": 10,
+  "LM": 6,
+  "FAC": 22,
+  "MIN": 20,
+  "POL": 8,
+  "TIERS": 7,
+  "MORE": 30,
+  "NAT": 10,
+  "RN": 12,
+  "THEMES": 3,
+  "TER": 174,
+  "IND": 6,
+  "RSCH": 5,
+  "SEC": 12,
+  "FRC": 6,
+  "MKB": 7,
+  "POS": 11,
+  "SVL": 4,
+  "WGT": 6
+ },
+ "errs": []
+}

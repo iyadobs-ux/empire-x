@@ -2077,7 +2077,7 @@ function ensure(){var s=G();if(!s)return null;if(!s.onb||typeof s.onb!=="object"
 var STEPS=[
  {id:"build",t:"ابدأ أول مشروع",d:"ابنِ أو طوّر مبنى في مدينتك — المزرعة ومقر الحكومة بداية جيدة.",go:"city",ok:function(o,s){return lvSum()>o.lv0||Object.keys(s.q||{}).length>0}},
  {id:"dec",t:"اتخذ أول قرار رئاسي",d:"راجع التكلفة والنتيجة ثم اعتمد قرارًا واحدًا.",go:"dec",ok:function(o,s){return (s.decH||[]).length>o.d0}},
- {id:"mis",t:"أنجز أول مهمة",d:"افتح المهام واستلم مكافأة أول مهمة مكتملة.",go:"mis",ok:function(o){return claims()>o.m0}}
+ {id:"mis",t:"أنجز أول مهمة",d:"افتح المهام واستلم مكافأة أول مهمة مكتملة.",go:"mis",ok:function(o){return !!o.mis||claims()>o.m0}}
 ];
 function progress(){var s=G(),o=ensure();if(!o)return null;var st=STEPS.map(function(x){return !!x.ok(o,s)});return{o:o,st:st,n:st.filter(Boolean).length}}
 function goalCard(){var p=progress();if(!p||p.o.done||p.o.hide)return "";
@@ -2089,7 +2089,8 @@ var last=null;
 function check(){try{var s0=G();if(s0&&s0.tutDone&&D.getElementById("coach"))close(false)}catch(e){}var p=progress();if(!p||p.o.done)return;if(last){var nw=p.st.findIndex(function(v,i){return v&&!last[i]});if(nw>=0){track("goal_step",{id:STEPS[nw].id,n:p.n});
  if(p.n===3){p.o.done=Date.now();sv();track("goal_done",{sec:Math.round((Date.now()-p.o.t0)/1000)});celebrate()}
  else{var nx=p.st.indexOf(false);try{W.toast("✅ أنجزت: "+STEPS[nw].t+" — التالي: "+STEPS[nx].t)}catch(e){}sv()}}}last=p.st.slice()}
-function celebrate(){var m=D.getElementById("mod");if(!m)return;m.innerHTML='<div class="modal" onclick="if(event.target==this)closeM()"><div style="text-align:center"><div style="font-size:44px;line-height:1.2">🏆</div><h3>أحسنت يا سيادة '+(W.IDL&&IDL.title?IDL.title():"الرئيس")+'</h3><p style="color:var(--mut);line-height:1.8;margin:6px 0 14px">أطلقت أول مشروع واتخذت أول قرار وأنجزت أول مهمة. دولتك الآن تعمل؛ تابع المستشار والمهام اليومية لتنمو أسرع.</p><button class="b" style="width:100%" onclick="closeM();S.tab=\'state\';nav();view()">متابعة إلى لوحة الدولة</button></div></div>'}
+function celebrate(){var s=G();if(s&&s.tab==="state")try{W.view()}catch(e){}try{W.toast("🏆 أنجزت هدفك الأول — التفاصيل في لوحة الدولة")}catch(e){}}
+function doneCard(){var o=ensure();if(!o||!o.done||o.cel)return "";return '<section class="card ux-goal ux-done" aria-label="اكتمل هدفك الأول"><div class="row"><b>🏆 أحسنت يا سيادة '+esc(W.IDL&&IDL.title?IDL.title():"الرئيس")+'</b><button class="ux-link" onclick="UXO.ack()">إغلاق</button></div><p style="color:var(--mut);line-height:1.8;margin:6px 0 10px">أطلقت أول مشروع واتخذت أول قرار وأنجزت أول مهمة. <b style="color:var(--tx)">هدفك التالي:</b> أكمل مهام اليوم والأسبوع لتسرّع نمو دولتك.</p><button class="b" style="width:100%" onclick="UXO.ack();S.tab=\'mis\';nav();view()">افتح المهام</button></section>'}
 
 /* ---------- national banner (command centre identity) ---------- */
 function esc(t){return String(t==null?"":t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
@@ -2132,10 +2133,12 @@ function net(){var on=navigator.onLine!==false,b=D.getElementById("netb");
 function ready(){try{return typeof S!=="undefined"&&S&&typeof W.view==="function"&&W.UX&&UX.secs}catch(e){return false}}
 var installed=false;
 function install(){if(installed||!ready())return installed;installed=true;
- W.UXO={step:step,skip:function(){track("tutorial_skip",{i:ti});close(true)},start:startTour,hide:function(){var o=ensure();if(o){o.hide=1;sv();W.view()}},goal:progress};
+ W.UXO={step:step,skip:function(){track("tutorial_skip",{i:ti});close(true)},start:startTour,hide:function(){var o=ensure();if(o){o.hide=1;sv();W.view()}},ack:function(){var o=ensure();if(o){o.cel=1;sv();W.view()}},goal:progress};
  W.tut=function(i){var s=G();if(s&&s.tutDone)return;step(typeof s.tutStep==="number"?s.tutStep:(i||0))};
- var vs=W.vState;if(typeof vs==="function")W.vState=function(){return hero()+goalCard()+vs.apply(this,arguments)};
+ var vs=W.vState;if(typeof vs==="function")W.vState=function(){return hero()+goalCard()+doneCard()+vs.apply(this,arguments)};
  var st0=W.vSet;if(typeof st0==="function")W.vSet=function(){return '<div class="card"><b>🧭 الشرح والبداية</b><div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="b" style="flex:1" onclick="UXO.start(0)">إعادة الجولة التعريفية</button>'+(function(){var o=ensure();return o&&o.hide&&!o.done?'<button class="b" style="flex:1;background:var(--ds-s2);color:var(--tx)" onclick="S.onb.hide=0;save();S.tab=\'state\';nav();view()">إظهار «هدفك الأول»</button>':""})()+"</div></div>"+st0.apply(this,arguments)};
+ ["claim","claim2"].forEach(function(n){var f=W[n];if(typeof f==="function")W[n]=function(){var s=G(),k=s&&JSON.stringify([s.m&&s.m.cl,s.per]);var r=f.apply(this,arguments);try{if(s&&JSON.stringify([s.m&&s.m.cl,s.per])!==k){var o=ensure();if(o&&!o.mis){o.mis=1;sv()}}}catch(e){}return r}});
+ W.addEventListener("ex:mission",function(){var o=ensure();if(o&&!o.mis){o.mis=1;sv()}});
  ensure();check();setInterval(check,1500);
  W.addEventListener("online",net);W.addEventListener("offline",net);if(navigator.onLine===false)net();
  var s=G();if(s&&!s.tutDone&&typeof s.tutStep==="number"&&s.tutStep>0)setTimeout(function(){if(!D.getElementById("coach")&&!(D.getElementById("mod")||{}).innerHTML)step(s.tutStep)},900);

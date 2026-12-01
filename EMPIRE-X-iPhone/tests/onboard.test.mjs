@@ -54,9 +54,10 @@ await p.evaluate(()=>{S.res.gold=1e6;S.res.wood=1e6;S.res.stone=1e6;S.res.iron=1
 ok(await p.evaluate(()=>UXO.goal().st[0]===true),'build detected');ok(/أنجزت/.test(await p.evaluate(()=>document.getElementById('toast').textContent)),'clear result feedback after a step');
 await p.evaluate(()=>{if(!(S.dec||[]).length)decTick&&decTick();S.dec=S.dec&&S.dec.length?S.dec:[{id:DEC[0].id,ts:Date.now()}];const sc=decOf(S.dec[0].id);const oi=sc.opts.findIndex(o=>can(o.c));decide(0,oi<0?0:oi)});await p.waitForTimeout(1700);
 ok(await p.evaluate(()=>UXO.goal().st[1]===true),'decision detected');
-await p.evaluate(()=>{const x=MIS.find(q=>!S.m.cl[q.id]);S.m.cl[x.id]=1;save()});await p.waitForTimeout(1700);
-ok(await p.evaluate(()=>UXO.goal().n===3&&!!S.onb.done),'goal completes');ok(await p.evaluate(()=>/أحسنت/.test(document.getElementById('mod').innerText)),'completion message');
-await p.evaluate(()=>{closeM();S.tab='state';nav();view()});ok(await p.evaluate(()=>!document.querySelector('.ux-goal')),'goal card leaves after completion');
+await p.evaluate(()=>{S.st.on=(S.m.base.on||0)+200;claim('e')});await p.waitForTimeout(1700);
+ok(await p.evaluate(()=>UXO.goal().n===3&&!!S.onb.done),'goal completes');ok(await p.evaluate(()=>!document.getElementById('mod').innerHTML),'completion does not interrupt with a modal');
+await p.evaluate(()=>{S.tab='state';nav();view()});ok(await p.evaluate(()=>/أحسنت/.test(document.getElementById('main').innerText)&&/هدفك التالي/.test(document.getElementById('main').innerText)),'completion card names the next goal');await p.click('.ux-done .ux-link');
+ok(await p.evaluate(()=>!document.querySelector('.ux-goal')),'goal card leaves after acknowledgement');
 // offline banner
 await ctx.setOffline(true);await p.waitForTimeout(150);ok(await p.evaluate(()=>/غير متصل/.test((document.getElementById('netb')||{}).textContent||'')),'offline banner');
 await ctx.setOffline(false);await p.waitForTimeout(150);ok(await p.evaluate(()=>/عاد الاتصال/.test((document.getElementById('netb')||{}).textContent||'')),'reconnect message');
