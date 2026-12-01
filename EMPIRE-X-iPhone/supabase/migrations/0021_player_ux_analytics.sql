@@ -52,7 +52,7 @@ grant execute on function public.log_ux_events(jsonb,text,jsonb) to authenticate
 
 -- ===== مؤشرات الإدارة (قراءة فقط). الفترة 1–365 يومًا.
 create or replace function public.admin_ux_metrics(p_days int default 30)
-returns jsonb language plpgsql stable security definer set search_path=public, pg_temp as $$
+returns jsonb language plpgsql security definer set search_path=public, pg_temp as $$
 declare d int:=least(greatest(coalesce(p_days,30),1),365); since timestamptz; r jsonb;
 begin
   perform public._admin_require('analytics.view');

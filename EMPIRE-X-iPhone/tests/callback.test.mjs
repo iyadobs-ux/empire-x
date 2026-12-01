@@ -20,7 +20,7 @@ ok(!/access_token|refresh_token/.test(t.w.location.href)&&t.w.location.pathname=
 t=page({url:'https://empirexgame.com/?error=access_denied&error_description=User+cancelled'});await wait(900);
 ok($(t.w,'em')&&/أُلغي تسجيل الدخول/.test($(t.w,'cer').textContent),'إلغاء Google: رسالة عربية');ok(!/error/.test(t.w.location.search),'رابط الخطأ يُنظَّف');
 t=page({url:'https://empirexgame.com/#error=server_error&error_code=bad_oauth_callback&error_description=Unable+to+exchange+external+code'});await wait(900);
-ok(/Google/.test($(t.w,'cer').textContent)&&!/Unable/.test(t.w.document.body.textContent),'فشل تبادل الرمز: رسالة عربية بلا نص تقني');
+ok(/Google/.test($(t.w,'cer').textContent)&&!/Unable/.test((()=>{const c=t.w.document.body.cloneNode(true);c.querySelectorAll('script,style').forEach(e=>e.remove());return c.textContent})()),'فشل تبادل الرمز: رسالة عربية بلا نص تقني');
 t=page({url:'https://empirexgame.com/#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired'});await wait(900);
 ok(/انتهت صلاحية الرابط/.test($(t.w,'cer').textContent),'رابط تأكيد البريد منتهي: رسالة واضحة');
 // 3) رابط الاسترجاع يبقى يعمل (لا يُنظَّف قبل تعيين كلمة المرور)
