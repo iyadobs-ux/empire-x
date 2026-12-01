@@ -39,7 +39,7 @@ const no=await p.evaluate(()=>{S.res.gold=0;S.res.food=0;S.res.wood=0;S.res.ston
 ok(no===null||(no.same&&/ينقصك/.test(no.t)),'unaffordable option does nothing and says what is missing '+JSON.stringify(no));
 // result after deciding
 const res=await p.evaluate(()=>{S.res.gold=1e6;['food','wood','stone','iron','oil','meds','fuel'].forEach(k=>S.res[k]=40000);view();const sc=decOf(S.dec[0].id),oi=sc.opts.findIndex(o=>can(o.c));const h=(S.decH||[]).length;decide(0,oi);return{h:(S.decH||[]).length-h,t:sc.opts[oi].t}});
-await p.waitForTimeout(80);ok(res.h===1,'decision applied once');ok(await p.evaluate(t=>{const m=document.getElementById('mod').innerText;return /النتيجة/.test(m)&&m.includes(t)},res.t),'result shown with the chosen option');
+await p.waitForTimeout(80);ok(res.h===1,'decision applied once');ok(await p.evaluate(t=>{const m=document.getElementById('mod').innerText;return /ما تغيّر فعلًا الآن/.test(m)&&m.includes(t)},res.t),'result shown with the chosen option');
 await p.evaluate(()=>closeM());
 
 // confirm / back before executing
