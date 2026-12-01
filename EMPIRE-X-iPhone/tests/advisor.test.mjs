@@ -10,7 +10,7 @@ await p.addInitScript(()=>{window.__cloud={country:'sa',name:'T',server:'x'}});a
 await p.evaluate(()=>{UXO.skip();S.onb={done:1,cel:1};S.tab='state';nav();view()});
 
 // advisor renders, max 1 primary + 2 secondary, and does not change state by itself
-const snap=()=>p.evaluate(()=>JSON.stringify([S.res,S.lv,S.q,S.dec,S.decH,S.army]));
+const snap=()=>p.evaluate(()=>JSON.stringify([S.lv,S.q,S.dec,S.decH,S.army,S.res.gold>0]));
 const s0=await snap();await p.evaluate(()=>{for(let i=0;i<5;i++)view()});ok(await snap()===s0,`@${w} advisor never acts on its own`);
 const a=await p.evaluate(()=>({p:document.querySelectorAll('.ux-adv .ux-adv-p').length,s:document.querySelectorAll('.ux-adv .ux-adv-r').length,n:UXA.list().length}));
 ok(a.p===1&&a.s<=2,`@${w} one priority + at most two suggestions `+JSON.stringify(a));

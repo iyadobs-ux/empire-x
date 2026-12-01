@@ -313,3 +313,26 @@ details>summary{min-height:36px;display:flex;align-items:center}
 .ux-st-p i{position:absolute;inset-inline-start:0;bottom:0;height:3px;background:var(--gold)}
 .ux-st-p.empty{color:var(--mut);justify-content:center}
 .ux-st-ok{font-size:13px;color:var(--ds-ok)}
+
+/* ---------- Batch C: tabs, achievements, level, notifications ---------- */
+.ux-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 0 10px;padding-bottom:2px;column-span:all}
+.ux-tabs::-webkit-scrollbar{display:none}
+.mv[data-tab=mis],.mv[data-tab=notes]{columns:auto!important}
+.ux-achs{display:grid;grid-template-columns:1fr;gap:8px}
+@media (min-width:768px){.ux-achs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1280px){.ux-achs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.ux-ach-c{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;opacity:.75}
+.ux-ach-c.got{opacity:1;border-color:color-mix(in srgb,var(--gold) 35%,var(--line))}
+.ux-ach-c .e{font-size:26px;flex:none}.ux-ach-c .m{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.ux-ach-c .m b{font-size:14px}.ux-ach-c .bar{display:block;margin-top:2px}
+.ux-ach-c em{font-style:normal;font-size:12px;font-weight:600}
+.ux-lvl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0}
+.ux-lvl span{display:flex;flex-direction:column;background:var(--ds-sunk);border-radius:10px;padding:8px}
+.ux-lvl small{font-size:11px}.ux-lvl b{font-size:14px}
+.ux-notes{display:flex;flex-direction:column}
+.ux-note{display:flex;align-items:center;gap:10px;background:none;border:0;border-top:1px solid var(--line);color:var(--tx);font:inherit;text-align:start;padding:10px 2px;min-height:var(--ds-tap)}
+.ux-note:first-of-type{border-top:0}.ux-note:disabled{cursor:default;opacity:1}
+.ux-note .m{flex:1;display:flex;flex-direction:column;min-width:0}.ux-note .m b{font-size:13px;font-weight:500}
+.ux-note .t{white-space:nowrap;font-size:12px}
+.ux-start{margin:8px 0}
+.ux-start .ux-dot{width:24px;height:24px;font-size:12px}

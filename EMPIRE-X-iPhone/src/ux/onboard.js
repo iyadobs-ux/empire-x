@@ -113,6 +113,7 @@ function install(){if(installed||!ready())return installed;installed=true;
  ["buyX","sellX"].forEach(function(n){var f=W[n];if(typeof f==="function")W[n]=function(){var s=G(),g=s&&s.res&&s.res.gold;var r=f.apply(this,arguments);try{if(s&&s.res.gold!==g){var o=ensure();o.mk=(o.mk||0)+1;sv()}}catch(e){}return r}});
  W.addEventListener("ex:mission",function(){var o=ensure();if(o&&!o.mis){o.mis=1;sv()}});
  ensure();check();setInterval(function(){check();checkStage()},1500);
+ setInterval(function(){try{var s0=G();if(s0&&s0.tutDone&&D.getElementById("coach"))close(false)}catch(e){}},300);
  W.addEventListener("online",net);W.addEventListener("offline",net);if(navigator.onLine===false)net();
  var s=G();if(s&&!s.tutDone&&typeof s.tutStep==="number"&&s.tutStep>0)setTimeout(function(){if(!D.getElementById("coach")&&!(D.getElementById("mod")||{}).innerHTML)step(s.tutStep)},900);
  try{W.view()}catch(e){}

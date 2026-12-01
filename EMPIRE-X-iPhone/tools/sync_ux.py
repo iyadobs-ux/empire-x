@@ -4,7 +4,7 @@ Usage: python3 tools/sync_ux.py [--check]"""
 import sys,re,pathlib
 R=pathlib.Path(__file__).resolve().parents[1]/'src'
 g=R/'game.html';h=g.read_text(encoding='utf-8')
-blk='<!--UX2_BEGIN--><style id="ux-ds">\n'+(R/'ux'/'ds.css').read_text(encoding='utf-8')+'</style><script id="ux-shell">\n'+''.join((R/'ux'/n).read_text(encoding='utf-8') for n in ('shell.js','onboard.js','advisor.js'))+'</script><!--UX2_END-->'
+blk='<!--UX2_BEGIN--><style id="ux-ds">\n'+(R/'ux'/'ds.css').read_text(encoding='utf-8')+'</style><script id="ux-shell">\n'+''.join((R/'ux'/n).read_text(encoding='utf-8') for n in ('shell.js','onboard.js','advisor.js','progress.js'))+'</script><!--UX2_END-->'
 pat=re.compile(r'<!--UX2_BEGIN-->.*?<!--UX2_END-->',re.S)
 new=pat.sub(lambda m:blk,h,1) if pat.search(h) else h.replace('</body>',blk+'</body>',1)
 if '--check' in sys.argv:
