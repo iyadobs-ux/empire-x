@@ -7,7 +7,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;`);
 for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation','0010_admin_rbac','0011_admin_ops','0012_live_content','0013_admin_business','0014_admin_fixes','0015_admin_live','0016_signup_notifications'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 const codes=[...fs.readFileSync('../deploy/public/cloud.js','utf8').matchAll(/\["([a-z0-9_-]{2,6})", "/g)].map(m=>m[1]);
-ok(codes.length==174,'174 دولة في اللعبة: '+codes.length);
+ok(codes.length==175,'175 دولة في اللعبة (سعة السيرفر تبقى 174): '+codes.length);
 const as=async(u,sql,p)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{return{r:(await db.query(sql,p||[])).rows}}catch(e){return{e:e.message}}finally{await db.exec('reset role')}};
 const T={};const time=async(k,f)=>{const t=performance.now();const r=await f();(T[k]=T[k]||[]).push(performance.now()-t);return r};
 const stat=k=>{const a=[...T[k]].sort((x,y)=>x-y);return `${k}: n=${a.length} p50=${a[Math.floor(a.length*.5)].toFixed(1)}ms p95=${a[Math.floor(a.length*.95)].toFixed(1)}ms max=${a[a.length-1].toFixed(1)}ms`};

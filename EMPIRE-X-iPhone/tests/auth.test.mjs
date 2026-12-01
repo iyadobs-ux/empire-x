@@ -59,11 +59,11 @@ const as=async(u,s,pr)=>{await db.exec(`reset role; set role authenticated; sele
  await db.exec(`update public.servers set status='open',max_players=174 where id='${S2}'`);
  // E) شاشة الدول: تحديث حي للمحجوز
  await p.click(C+'.pick >> nth=0');await p.waitForTimeout(800);
- const s0=await txt(p,C+'#cst');ok(/المتاح 174 دولة/.test(s0),'شاشة الدول تعرض المتاح والمحجوز: '+s0);
+ const s0=await txt(p,C+'#cst');ok(/المتاح 175 دولة/.test(s0),'شاشة الدول تعرض المتاح والمحجوز: '+s0);
  await p.selectOption(C+'#cs','jp');const j=await mk('jp@x.com','ياباني');await as(j,`select public.join_server('${S1}','jp')`);
  await p.waitForTimeout(7500);const opt=await p.$eval(C+'#cs option[value=jp]',o=>({d:o.disabled,t:o.textContent}));ok(opt.d&&/محجوزة/.test(opt.t),'اليابان صارت «محجوزة» أثناء المشاهدة دون إعادة تحميل');
  ok(/حُجزت هذه الدولة للتو/.test(await txt(p,C+'#cer')),'تنبيه للاعب بأن دولته المختارة حُجزت للتو');
- ok(/المحجوز 1 من 174/.test(await txt(p,C+'#cst')),'العداد: '+await txt(p,C+'#cst'));
+ ok(/المحجوز 1 من 175/.test(await txt(p,C+'#cst')),'العداد: '+await txt(p,C+'#cst'));
  // محاولة حجز دولة محجوزة عبر الواجهة (سباق): نحجزها خارج الصفحة ثم نضغط انضمام
  await p.selectOption(C+'#cs','br');const k=await mk('br@x.com','برازيلي');await as(k,`select public.join_server('${S1}','br')`);
  await p.click(C+'#jn');await p.waitForTimeout(1200);ok(/محجوزة|حُجزت/.test(await txt(p,C+'#cer')),'الانضمام لدولة حُجزت قبل لحظات يُرفض برسالة واضحة: '+await txt(p,C+'#cer'));

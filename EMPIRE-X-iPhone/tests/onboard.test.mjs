@@ -12,7 +12,7 @@ for(const w of [360,1440]){
  await p.goto(base+'/');await p.waitForSelector(C+'#sw');await p.click(C+'#sw');await p.fill(C+'#em',`ob${w}_${Date.now()}@x.com`);await p.fill(C+'#pw','secret1');await p.fill(C+'#dn','بداية');await p.click(C+'#go');
  await p.waitForSelector(C+'.pick',{timeout:20000});ok(await p.$(C+'.xp-rec')!==null,`@${w} recommended server badge`);
  await p.click(C+'.pick');await p.waitForSelector(C+'#cg .xp-pk');
- const n=await p.$$eval(C+'#cg .xp-pk',e=>e.length);ok(n===174,`@${w} 174 country cards (${n})`);
+ const n=await p.$$eval(C+'#cg .xp-pk',e=>e.length);ok(n===175,`@${w} 175 country cards (${n})`);
  ok(await p.evaluate(()=>document.querySelector('#cloudov').scrollWidth<=innerWidth),`@${w} no horizontal scroll`);
  await p.click(C+'.xp-chip[data-r="gulf"]');const gulf=(await p.$$eval(C+'#cg .xp-pk',e=>e.map(x=>x.dataset.c))).sort().join();const gx=await p.evaluate(()=>{const R='sa ae kw qa bh om ye'.split(' ');return [...document.querySelectorAll('#cloudov #cs option')].map(o=>o.value).filter(c=>R.includes(c)).sort().join()});ok(gulf===gx&&gulf.length>10,'gulf filter '+gulf);
  await p.click(C+'.xp-chip[data-r=""]');await p.fill(C+'#cq','طوكيو');ok((await p.$$eval(C+'#cg .xp-pk',e=>e.map(x=>x.dataset.c))).join()==='jp','search by capital');
