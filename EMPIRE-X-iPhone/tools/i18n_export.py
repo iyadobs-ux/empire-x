@@ -16,6 +16,8 @@ DATA=re.compile(r'(?:const|var|let)\s+([A-Z][A-Z0-9_]{0,10})\s*=\s*[\[{]')
 out=collections.OrderedDict();stats=collections.Counter()
 for f in FILES:
     src=(R/f).read_text(encoding='utf-8')
+    # the inlined UX layer + dictionary are covered by tests/i18n.test.mjs; keep line numbers by blanking it
+    src=re.sub(r'<!--UX2_BEGIN-->.*?<!--UX2_END-->',lambda m:re.sub(r'[^\n]',' ',m.group(0)),src,flags=re.S)
     # positions of function definitions and data catalogs
     fns=[(m.start(),m.group(1)) for m in re.finditer(r'function\s+([A-Za-z_$][\w$]*)\s*\(',src)]
     fns+=[(m.start(),m.group(1)) for m in re.finditer(r'([A-Za-z_$][\w$]*)\s*=\s*(?:function\s*\(|\([^)]*\)\s*=>)',src)]

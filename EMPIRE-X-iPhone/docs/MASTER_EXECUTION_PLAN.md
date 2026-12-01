@@ -8,9 +8,9 @@
 ## آخر تحديث (نقطة الاستئناف — 2026-12-01 19:30)
 - **آخر نسخة مختبرة:** `94e29bc` (+ commit التوثيق والتسليم التالي). الفرع `ux/phase-2-2`. Production و`main` لم يُمسّا.
 - **رابط Staging (من بيانات Vercel الفعلية — check-run «Vercel Preview Comments»):** https://empire-x-git-ux-phase-2-2-empire-x3.vercel.app — لم يُفتح من بيئة Claude (قيود الشبكة).
-- **الترحيلات:** `0020_capacity_175` = **مطبّقة على Staging فقط** (مع ملف تراجع، مختبرة على نسخة بشكل Production). `0021` (قياس تجربة اللاعب) = **لم تُنشأ بعد** (مخطط ضمن الدفعة D).
+- **الترحيلات:** `0020_capacity_175` = **مطبّقة على Staging فقط** (مع ملف تراجع، مختبرة على نسخة بشكل Production). `0021_player_ux_analytics` + `0021b_admin_ux_metrics_volatile` = **مطبّقتان على Staging** (من سجل ترحيلات Staging؛ أنجزتهما جلسة Claude موازية، commits `51e20b6`، `c5a6cde`). `0022` (فحص صلاحية `admin_reward_state`) = في المستودع، **غير مطبّقة على Staging بعد**. لا شيء منها على Production.
 - **وضع العمل (توجيه المالك 19:17):** تقليل الاستهلاك؛ الترجمة يتولاها Gemini من `docs/i18n/missing_strings.json` ثم يدمجها Claude؛ الاختبار المستقل لـManus وفق `docs/handoff/MANUS_TEST_CHECKLIST.md`؛ لا محاكاة كبيرة ولا وكلاء؛ المنظومة القانونية متوقفة حتى وثائق Gemini.
-- **الاستئناف التالي لـClaude:** (1) دمج ترجمات Gemini في `src/i18n/en.js` واختبارها، (2) ترحيل 0021 على Staging، (3) إغلاق Phase 2.2، (4) معالجة ملاحظات Manus.
+- **الاستئناف التالي لـClaude:** (1) دمج مراجعة Gemini (`GEMINI_TRANSLATION_REVIEW.csv` عبر `tools/i18n_merge.py`) + ترجمة 390 مقطعًا متبقيًا لشاشات الدخول والمحادثة (`missing_strings.json`)، (2) تطبيق 0022 على Staging واختبارها، (3) إغلاق Phase 2.2، (4) معالجة ملاحظات Manus.
 
 ### نتائج الاختبارات المسجلة لهذه الدورة (684 فحصًا، 0 فشل — commits `a89c7dc`…`94e29bc`)
 decisions 11 · progress 17 · i18n 10 · advisor 44 · onboard 58 · shell 55 · servers 43 · auth 38 · admin 214 · admin-ui 55 · db 71 · stress 20 · audit-ux 25 · ux 23. لا تُعاد إلا عند تغيير مؤثر.
@@ -28,7 +28,7 @@ decisions 11 · progress 17 · i18n 10 · advisor 44 · onboard 58 · shell 55 �
 | M7 | إضافة البحرين ومراجعة قائمة الدول | 2 | P2 | Completed | — | `src/game.html` (TER، CAP) | country 10/0 + identity/servers/stress/auth | `4c57feb` | 27 دولة صغيرة غير موجودة في الخريطة الأساسية (قرار D5)؛ سعة السيرفر تبقى 174 (D6) | معتمدة |
 | M8 | تقرير مقارنة التوازن العسكري/الاقتصادي (دراسة فقط) | 5 | P2 | Requires Owner Approval | M4 | `docs/audit/ECONOMY_BALANCE_REVIEW.md` | محاكاة 4 متغيرات × 3 أساليب | التالي | اعتماد P4 ثم محاكاة طويلة (M13) | **نعم** |
 | M9 | الدفعة C — المهام والإنجازات والعودة والإشعارات | 2 | P1 | Completed | M6 | `src/ux/progress.js` | progress 17/0 + regression | `d5d70c6` | — | لا (بلا مكافآت جديدة) |
-| M10 | الدفعة D — الجزء 2: دمج ترجمة Gemini (3,744 مقطعًا) + قياس التجربة 0021 على Staging + الأجهزة | 2 | P1 | Blocked (بانتظار ترجمات Gemini) | M20 | `src/i18n/en.js` | — | — | — | القياس معتمد على Staging |
+| M10 | الدفعة D — الجزء 2: قاموس إنجليزي كامل لشاشات اللعبة (مسودة آلية مدمجة) + القياس 0021 على Staging | 2 | P1 | In Progress | M20 | `src/i18n/en.js`، `0021_*` | جلسة موازية: `fdb9449`، `51e20b6` | `c5a6cde` | مراجعة Gemini لـ3,354 مقطعًا؛ 390 مقطعًا لشاشات الدخول والمحادثة غير مترجمة | القياس معتمد على Staging |
 | M18 | سعة السيرفر 175 (0020) | 2 | P2 | Completed (Staging) | M7 | `supabase/migrations/0020_capacity_175.sql` + rollback | نسخة إنتاج محلية: تطبيق/تراجع/إعادة؛ servers 43/0، auth 38/0 | `6375d51` | Production بعد اعتماد مستقل؛ دراسة ربط السعة بعدد الدول القابلة للحجز | Production: نعم |
 | M19 | محاكاة التوازن 7/30/90/365 يومًا لكل المقترحات (بلا تطبيق) | 5 | P2 | Completed (دراسة) | M8 | `tests/audit/longsim.mjs`، `ECONOMY_BALANCE_REVIEW.md` §8 | 16 تشغيلًا بخطوة 24 س + مرجعان بخطوة 4 س | التالي | سياسة الاقتصادي في الأداة تحتاج إصلاحًا وإعادة قياس؛ P4 لم يُحاكَ طويلًا | القرار للمالك |
 | M20 | الدفعة D — الجزء 1: بنية الترجمة + الإنجليزية لطبقة الواجهة | 2 | P1 | Completed | M9 | `src/ux/i18n.js`، `src/i18n/en.js`، `tools/i18n_extract.py` | i18n 10/0 | `ce8ae44` | محتوى اللعبة (~3,700 مقطع) على دفعات | لا |
