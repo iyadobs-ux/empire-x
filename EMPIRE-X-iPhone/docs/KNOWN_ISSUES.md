@@ -22,3 +22,8 @@ AUD-01 اقتصاد في المتصفح (قرار المالك) · OPEN-004 Real
 - `admin_ux_metrics` كانت STABLE (يخالف اتفاقية الإدارة، كشفه `admin.test`) → VOLATILE (مطبّق على Staging).
 - `callback.test` كان يفحص نص السكربت (ظهرت «Unable» من القاموس) → يستثني script/style.
 - تعارض ترقيم: القياس صار 0021 (الوثائق القديمة تقول 0020 = قياس؛ الفعلي 0020 = السعة).
+
+## آخر تشغيل للاختبارات (2026-12-01، مرشَّح `ux/phase-2-2` ≈ c5a6cde؛ نتائج فعلية)
+نجح كله (0 فشل): admin 214 · admin-ui 55 · admin-live 40 · admin-domain 17 · advisor 44 · audit-security 54 · auth 38 · callback 16 · country 10 · db 71 · dec-init 30 · decisions 11 · devices 42 · diag 7 · domain 21 · e2e 21 · economy 78 · envbind 36 · errors 22 · fab 9 · i18n 10 · i18n-full 5 (35 شاشة) · logout 48 · onboard 58 · progress 17 · prod-upgrade 25 · resilience 33 · reward-state-guard 15 · security 110 · servers 43 · session 20 · shell 55 · signup-notify 75 · slow-net 43 · social 133 · social-e2e 54 · stale-last 4 · stress 20 · sw 6 · trade 29 · trade-inputs 67 · ux 23 · ux-analytics 27 · identity 6 · audit-ux (35 شاشة × 5 أجهزة، 0 أخطاء).
+لم تُشغَّل: econ-sim (طويل)، backup-pipeline وملفات `.pg16.sh` (تتطلب PG16 محلي)، اختبار شامل نهائي بعد دمج 94e29bc و1c85b79 (أُعيد تشغيل advisor/i18n-full/ux-analytics/reward-state-guard فقط). **الاختبار الشامل الواحد قبل الاعتماد لم يُنفَّذ بعد.**
+ملاحظة: تشغيل جزء من الاختبارات تزامن مع rebase فأُعيد تشغيله؛ النتائج أعلاه من التشغيل الصحيح.

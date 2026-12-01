@@ -15,3 +15,6 @@
 
 ## لاحقًا
 تحسينات الأداء بعد قياس (فهارس FK الـ26، تغليف `auth.uid()` بـ select في 21 سياسة RLS، دمج سياسات servers) — لا تُنفَّذ بلا قياس · تحميل كسول للقاموس · اقتصاد على الخادم (AUD-01) · اختبار ضغط Realtime>200 (يتطلب خدمة مدفوعة).
+
+## ملفات من جلسة موازية (على `ux/phase-2-2`)
+`docs/handoff/MANUS_TEST_CHECKLIST.md` (قائمة اختبارات Manus) · `docs/i18n/missing_strings.json` (390 نصًا ما زالت بلا ترجمة) · `docs/audit/AI_RANKING_STUDY.md` · `tools/i18n_export.py`. ملف مراجعة المسودة الكامل: `docs/i18n/GEMINI_TRANSLATION_REVIEW.csv`.
