@@ -2077,6 +2077,7 @@ window.EX_I18N_EN={
 "مستوى الحاكم والدولة":"Governor and state level","الرتبة":"Rank","الرتبة التالية":"Next rank","الأعلى":"Highest","كيف يُحسب: نصف مجموع مستويات المباني":"How it is calculated: half the sum of building levels","سدس عدد الأقاليم":"one sixth of provinces","، بحد أقصى":", up to","للمستوى":"For level","وصلت للحد الأقصى":"You reached the maximum","تحتاج نحو":"You need about","ترقية إضافية في المباني، أو # أقاليم جديدة":"more building upgrades, or # new provinces",
 "مركز الإشعارات":"Notification centre","الكل":"All","التنبيهات المتكررة نفسها تُدمج خلال ساعة":"Identical repeated alerts are merged within an hour","يحتاج انتباهك":"Needs your attention","لا إشعارات":"No notifications","ابدأ من هنا":"Start here","مرحبًا بعودتك":"Welcome back",
 "العربية":"العربية","المدينة":"City","المهام اليومية والأسبوعية":"Daily and weekly missions",
+"هذا المورد لا يُتداول في السوق":"This resource is not traded on the market",
 "#-#":"#-#"
 };
 /* EMPIRE X — runtime i18n (Phase 2.2 / D). Arabic stays the source; English is applied to rendered
@@ -2368,8 +2369,8 @@ function cands(){var s=G();if(!s)return[];var L=[],r=T(function(){return rate()}
  var ready=T(function(){return MIS.filter(function(x){return !s.m.cl[x.id]&&(s.st[x.k]-s.m.base[x.k])>=x.n&&!(typeof isProt==="function"&&isProt()&&(x.k=="atk"||x.k=="conq"))})},[]);
  if(ready.length)L.push({id:"mis",w:70,lv:"imp",t:ready.length==1?"مكافأة مهمة جاهزة: "+ready[0].t:ready.length+" مكافآت مهام جاهزة",why:"أكملت شروطها؛ الاستلام يدوي.",chips:[["الجائزة",T(function(){return cs(ready[0].r)},"")]],go:"mis"});
  // 4) storage full → value lost
- Object.keys(T(function(){return RN},{})).forEach(function(k){if(!s.res||!cp||k=="gold")return;if(s.res[k]>=cp*.98&&(r[k]||0)>0){var g=T(function(){return Math.floor(mpr(k)*(1-spr())*1000*(k==IDL.spec()?1.1:1))},null);
-  L.push({id:"full_"+k,w:55,lv:"imp",t:"مخزن "+RN[k]+" "+RNM[k]+" ممتلئ",why:"الإنتاج الزائد يضيع حتى تبيع أو ترفع السعة.",chips:[g?["بيع 1,000","+"+nf(g)+" 🪙"]:null,["البديل","ترقية المخازن"]],go:"shop"})}});
+ Object.keys(T(function(){return RN},{})).forEach(function(k){if(!s.res||!cp||k=="gold")return;if(s.res[k]>=cp*.98&&(r[k]||0)>0){var mk=T(function(){return k in MKB},false),g=mk?T(function(){var v=Math.floor(mpr(k)*(1-spr())*1000*(k==IDL.spec()?1.1:1));return isFinite(v)?v:null},null):null;
+  L.push({id:"full_"+k,w:55,lv:"imp",t:"مخزن "+RN[k]+" "+RNM[k]+" ممتلئ",why:"الإنتاج الزائد يضيع حتى تبيع أو ترفع السعة.",chips:[g?["بيع 1,000","+"+nf(g)+" 🪙"]:null,["البديل","ترقية المخازن"]],go:g?"shop":"city"})}});
  // 5) unrest
  var un=T(function(){return unrest()},0);if(un>=60)L.push({id:"unrest",w:85,lv:"crit",t:"اضطراب داخلي مرتفع ("+Math.round(un)+"%)",why:"تراجع الشعبية والاستقرار يرفع خطر الأزمات.",chips:[["أين","مؤشرات الرئاسة"]],go:"pres"});
  // 6) minister about to resign (loyalty < 25 triggers resignation)
@@ -2452,6 +2453,7 @@ function install(){if(done||!ready())return done;done=true;
    var x=split(o.fx||{}),m=D.getElementById("mod");m.innerHTML='<div class="modal" onclick="if(event.target==this)closeM()"><div role="dialog" aria-modal="true" aria-label="تأكيد القرار"><h3>تأكيد القرار</h3><p style="margin:2px 0 10px;color:var(--mut)">'+esc(sc.t)+'</p><div class="card" style="margin:0 0 10px"><b>'+esc(o.t)+'</b><div class="ux-dcl"><small>التكلفة</small><span>'+(Object.keys(o.c||{}).length?esc(cs(o.c)):"مجاني")+"</span></div>"+(x.g.length?'<div class="ux-dcl good"><small>الفائدة</small><span>'+x.g.map(esc).join(" · ")+"</span></div>":"")+((x.b.length||(o.fx&&o.fx.gamble))?'<div class="ux-dcl risk"><small>المخاطر</small><span>'+x.b.map(esc).join(" · ")+(o.fx&&o.fx.gamble?(x.b.length?" · ":"")+"نتيجة غير مضمونة":"")+"</span></div>":"")+'</div><div style="display:flex;gap:8px"><button class="b ux-pri" style="flex:2;background:var(--gold);color:var(--ds-on-gold);font-weight:600" onclick="'+("closeM();decide("+i+","+oi+",'"+esc(q.id)+"')")+'">تأكيد</button><button class="b" style="flex:1;background:var(--ds-s2);color:var(--tx)" onclick="closeM()">تراجع</button></div></div></div>'},
   status:statusCard};
  W.vDec=vDec2;
+ ["sellX","buyX"].forEach(function(n){var f=W[n];if(typeof f==="function")W[n]=function(k){if(!T(function(){return k in MKB},false)){try{toast("هذا المورد لا يُتداول في السوق")}catch(e){}return}return f.apply(this,arguments)}});
  var d0=W.decide;W.decide=function(i,oi,id){var s=G();
   if(id){var k=(s.dec||[]).findIndex(function(x){return x.id===id});if(k<0){try{toast("انتهت صلاحية هذا القرار أو نُفّذ")}catch(e){}try{W.view()}catch(e){}return}i=k}
   var q=s&&s.dec&&s.dec[i],sc=q&&T(function(){return decOf(q.id)},null),o=sc&&sc.opts[oi],n0=(s.decH||[]).length;

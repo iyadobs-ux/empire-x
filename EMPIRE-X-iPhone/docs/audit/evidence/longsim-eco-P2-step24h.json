@@ -1,0 +1,99 @@
+{
+ "persona": "eco",
+ "variant": "P2",
+ "stepHours": 24,
+ "acts": 4293,
+ "idleSteps": 0,
+ "snaps": [
+  {
+   "day": 7,
+   "lv": 2,
+   "score": 910,
+   "rank": 72,
+   "gold": null,
+   "food": 49000,
+   "mil": 50,
+   "prov": 3,
+   "comp": {
+    "mil": 0.003,
+    "eco": 0.068,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.72,
+    "dip": 0
+   },
+   "sat": 77,
+   "bad": [
+    "gold"
+   ]
+  },
+  {
+   "day": 30,
+   "lv": 2,
+   "score": 953,
+   "rank": 79,
+   "gold": null,
+   "food": 49000,
+   "mil": 50,
+   "prov": 3,
+   "comp": {
+    "mil": 0.003,
+    "eco": 0.07,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.757,
+    "dip": 0
+   },
+   "sat": 88,
+   "bad": [
+    "gold"
+   ]
+  },
+  {
+   "day": 90,
+   "lv": 2,
+   "score": 940,
+   "rank": 95,
+   "gold": null,
+   "food": 49000,
+   "mil": 50,
+   "prov": 3,
+   "comp": {
+    "mil": 0.003,
+    "eco": 0.076,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.73,
+    "dip": 0
+   },
+   "sat": 80,
+   "bad": [
+    "gold"
+   ]
+  },
+  {
+   "day": 365,
+   "lv": 2,
+   "score": 926,
+   "rank": 129,
+   "gold": null,
+   "food": 49000,
+   "mil": 50,
+   "prov": 3,
+   "comp": {
+    "mil": 0.003,
+    "eco": 0.073,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.723,
+    "dip": 0
+   },
+   "sat": 78,
+   "bad": [
+    "gold"
+   ]
+  }
+ ],
+ "errs": [],
+ "perr": 0
+}

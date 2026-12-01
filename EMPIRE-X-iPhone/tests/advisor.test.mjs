@@ -42,6 +42,9 @@ const res=await p.evaluate(()=>{S.res.gold=1e6;['food','wood','stone','iron','oi
 await p.waitForTimeout(80);ok(res.h===1,'decision applied once');ok(await p.evaluate(t=>{const m=document.getElementById('mod').innerText;return /ما تغيّر فعلًا الآن/.test(m)&&m.includes(t)},res.t),'result shown with the chosen option');
 await p.evaluate(()=>closeM());
 
+// non-tradable resources: no NaN gold, no misleading sell tip
+ok(await p.evaluate(()=>{const g=S.res.gold;['power','water','rp','labor','gold'].forEach(k=>{S.res[k]=Math.max(S.res[k],5000);sellX(k);buyX(k)});return Number.isFinite(S.res.gold)&&S.res.gold===g}),'sell/buy of non-tradable resources refused, gold stays valid');
+ok(await p.evaluate(()=>{S.res.power=capv();S.res.water=capv();const L=UXA.list().filter(x=>/^full_(power|water)/.test(x.id));return L.every(x=>!JSON.stringify(x.chips).includes('NaN')&&x.go==='city')}),'full non-tradable storage: no sell figure, links to the city');
 // confirm / back before executing
 const cf=await p.evaluate(()=>{S.res.gold=1e6;['food','wood','stone','iron','oil','meds','fuel'].forEach(k=>S.res[k]=40000);if(!(S.dec||[]).length)S.dec=[{id:DEC[1].id,ts:Date.now()}];S.tab='dec';nav();view();const h=(S.decH||[]).length;const b=[...document.querySelectorAll('.ux-dc button')].find(x=>!x.hasAttribute('aria-disabled'));b.click();const m=document.getElementById('mod').innerText;const back=[...document.querySelectorAll('#mod button')].find(x=>x.textContent.includes('تراجع'));back.click();const afterBack=(S.decH||[]).length==h&&!document.getElementById('mod').innerHTML;
  [...document.querySelectorAll('.ux-dc button')].find(x=>!x.hasAttribute('aria-disabled')).click();[...document.querySelectorAll('#mod button')].find(x=>x.textContent.includes('تأكيد')).click();return{sheet:/تأكيد القرار/.test(m)&&/التكلفة/.test(m),afterBack,applied:(S.decH||[]).length==h+1}});

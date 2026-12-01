@@ -1,0 +1,91 @@
+{
+ "persona": "mil",
+ "variant": "current",
+ "stepHours": 4,
+ "acts": 8873,
+ "idleSteps": 1,
+ "snaps": [
+  {
+   "day": 7,
+   "lv": 23,
+   "score": 632,
+   "rank": 84,
+   "gold": 0,
+   "food": 49850,
+   "mil": 255,
+   "prov": 3,
+   "comp": {
+    "mil": 0.014,
+    "eco": 0.093,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.35,
+    "dip": 0
+   },
+   "sat": 83,
+   "bad": []
+  },
+  {
+   "day": 30,
+   "lv": 28,
+   "score": 630,
+   "rank": 93,
+   "gold": 0,
+   "food": 49850,
+   "mil": 945,
+   "prov": 3,
+   "comp": {
+    "mil": 0.052,
+    "eco": 0.064,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.325,
+    "dip": 0
+   },
+   "sat": 80,
+   "bad": []
+  },
+  {
+   "day": 90,
+   "lv": 28,
+   "score": 499,
+   "rank": 116,
+   "gold": 0,
+   "food": 49850,
+   "mil": 2745,
+   "prov": 3,
+   "comp": {
+    "mil": 0.14,
+    "eco": 0,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.133,
+    "dip": 0
+   },
+   "sat": 62,
+   "bad": []
+  },
+  {
+   "day": 365,
+   "lv": 28,
+   "score": 489,
+   "rank": 150,
+   "gold": 0,
+   "food": 50000,
+   "mil": 2800,
+   "prov": 3,
+   "comp": {
+    "mil": 0.139,
+    "eco": 0.004,
+    "tech": 0,
+    "land": 0.01,
+    "hlth": 0.117,
+    "dip": 0
+   },
+   "sat": 61,
+   "bad": []
+  }
+ ],
+ "errs": [],
+ "perr": 0
+}

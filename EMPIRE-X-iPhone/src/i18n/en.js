@@ -39,5 +39,6 @@ window.EX_I18N_EN={
 "مستوى الحاكم والدولة":"Governor and state level","الرتبة":"Rank","الرتبة التالية":"Next rank","الأعلى":"Highest","كيف يُحسب: نصف مجموع مستويات المباني":"How it is calculated: half the sum of building levels","سدس عدد الأقاليم":"one sixth of provinces","، بحد أقصى":", up to","للمستوى":"For level","وصلت للحد الأقصى":"You reached the maximum","تحتاج نحو":"You need about","ترقية إضافية في المباني، أو # أقاليم جديدة":"more building upgrades, or # new provinces",
 "مركز الإشعارات":"Notification centre","الكل":"All","التنبيهات المتكررة نفسها تُدمج خلال ساعة":"Identical repeated alerts are merged within an hour","يحتاج انتباهك":"Needs your attention","لا إشعارات":"No notifications","ابدأ من هنا":"Start here","مرحبًا بعودتك":"Welcome back",
 "العربية":"العربية","المدينة":"City","المهام اليومية والأسبوعية":"Daily and weekly missions",
+"هذا المورد لا يُتداول في السوق":"This resource is not traded on the market",
 "#-#":"#-#"
 };
