@@ -1,7 +1,7 @@
 // توافق الأجهزة والأداء في Chrome حقيقي: هواتف Android/iPhone (مع إبطاء المعالج ×4 للهواتف) وأجهزة لوحية وكمبيوتر
 process.argv[3]='lib';
 const {ok,port,b,srv,db}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 const url=`http://localhost:${port}/`,C='#cloudov ';
 const TABS='state map city army rank mis shop ev more eco dip rsc set bud notes dec pres bank rsv season cal sport biz store infra parl media secx ind bourse cab intel mega pol org tour'.split(' ');
 const PROFILES=[

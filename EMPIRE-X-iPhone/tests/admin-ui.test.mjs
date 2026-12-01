@@ -1,7 +1,7 @@
 // لوحة الإدارة + اللعبة معًا في Chrome حقيقي (خادم مصادقة تجريبي مع MFA + Postgres حقيقي)
 process.argv[3]='lib';
 const {ok,port,b,srv,db,node}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 const FAKE=globalThis.__FAKE,base=`http://localhost:${port}`,C='#cloudov ';
 const CFG=`window.GAME_CONFIG={SUPABASE_URL:"http://localhost:${port}",SUPABASE_ANON_KEY:"anon",GOOGLE:false};`;
 async function ctxOf(dev){const ctx=await b.newContext({...(dev||{viewport:{width:1366,height:820}}),serviceWorkers:'block'});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:CFG}));

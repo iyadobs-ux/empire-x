@@ -2,7 +2,7 @@
 // السبب: طبقة الحسابات تبقى فارغة أثناء استعادة الجلسة، فيعتبرها حارس التشغيل فشلًا عند 3.5 ثانية ويغطي الشاشة حتى بعد بدء اللعبة.
 process.argv[3]='lib';
 const {ok,mk,port,db,b}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 const C='#cloudov ';const base=`http://localhost:${port}`;
 const delayRoute=(ctx,ms,hang)=>ctx.route(/\/(auth|rest)\/v1\//,async r=>{if(hang)return;if(ms)await new Promise(x=>setTimeout(x,ms));r.continue()});
 const state=p=>p.evaluate(()=>({panel:!!document.getElementById('gpanel'),started:window.__guard.started,ovShown:(document.getElementById('cloudov')||{style:{}}).style.display!='none',ovTxt:(document.getElementById('cloudov')||{innerText:''}).innerText,main:(document.getElementById('main')||{innerText:''}).innerText.length,errs:window.__guard.errs.slice()}));

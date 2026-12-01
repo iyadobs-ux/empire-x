@@ -1,5 +1,5 @@
 // هوية الدولة: كل الدول الـ174 + ترحيل الحفظ القديم (سعودي) إلى دولة أخرى — متصفح Chrome حقيقي
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');const {chromium}=require('playwright');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');const {chromium}=require('playwright');
 import path from 'path';import {fileURLToPath} from 'url';
 const url='file://'+path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../src/game.html');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};

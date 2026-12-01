@@ -1,7 +1,7 @@
 // P0: تشغيل اللعبة مع قرارات معلّقة من كل أجزاء الكتالوج (بيانات قديمة وجديدة) — متصفح جديد/خفي، Android وiPhone والكمبيوتر
 process.argv[3]='lib';
 const {ok,mk,port,db,b,srv}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 import fs from 'fs';
 const C='#cloudov ';const base=`http://localhost:${port}`;
 const html=fs.readFileSync('../deploy/public/index.html','utf8');

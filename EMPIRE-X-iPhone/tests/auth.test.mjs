@@ -1,7 +1,7 @@
 // فحص تسجيل الدخول واللعب الجماعي في Chrome حقيقي عبر مكتبة Supabase الحقيقية وخادم محاكٍ فوق Postgres
 process.argv[3]='lib';
 const {ok,port,b,srv,db}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');
 const FAKE=globalThis.__FAKE;const url=`http://localhost:${port}/`;const C='#cloudov ';
 const cfg=(over)=>`window.GAME_CONFIG=${JSON.stringify({SUPABASE_URL:`http://localhost:${port}`,SUPABASE_ANON_KEY:'sb_publishable_test',...over})};`;
 async function ctxOf(over){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:cfg(over)}));const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return{ctx,p,errs}}

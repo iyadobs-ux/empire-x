@@ -1,6 +1,6 @@
 // اختبار في متصفح Chrome حقيقي عبر خادم ويب، مع Postgres حقيقي (pglite) خلف عميل Supabase تجريبي
 import {PGlite} from '@electric-sql/pglite';import fs from 'fs';import http from 'http';import path from 'path';
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');const {chromium}=require('playwright');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');const {chromium}=require('playwright');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};globalThis.__sum=()=>pass+' passed, '+fail+' failed';
 const ROOT=process.argv[2]||'../deploy/public';
 const db=new PGlite();
