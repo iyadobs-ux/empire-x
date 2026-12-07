@@ -6,3 +6,23 @@
 - **لم يُنشر شيء على Production. لم تُعدّل قاعدة Production.**
 - **الخطوة التالية:** موافقة المالك ⇒ نسخة احتياطية ⇒ PR إلى main ⇒ تحقق ما بعد النشر (09).
 - **للاستئناف:** اقرأ هذا الملف + 10؛ الأدوات: `tests/ui-shots.mjs` (`node ui-shots.mjs ../deploy/public lib <out> [widths]`، `CSP=1` لفحص CSP).
+
+## المشاكل المفتوحة (لا تُغلق إلا بدليل اختبار فعلي) — 2026-12-07
+| # | المشكلة | الأولوية | الحالة |
+|---|---|---|---|
+| OI-01 | الحسابات الاقتصادية في المتصفح (Client-side economy) | P1 | OPEN — يحتاج قرار المالك |
+| OI-02 | حسابات المعارك في المتصفح | P1 | OPEN |
+| OI-03 | إنفاذ مكافحة الغش (`econ_enforce_shares=0`) | P1 | OPEN — قرار المالك |
+| OI-04 | فشل اختبار المحاكاة الاقتصادية `econ-sim` (سابق، يفشل على main) | P2 | OPEN |
+| OI-05 | نسخة احتياطية للإنتاج + تحقق الاستعادة قبل النشر | P1 | OPEN |
+| OI-06 | اختبار Google OAuth حقيقي | P2 | NOT TESTED |
+| OI-07 | اختبار Safari وFirefox | P2 | NOT TESTED |
+| OI-08 | اختبار أجهزة Android وiOS حقيقية | P2 | NOT TESTED |
+| OI-09 | تحقق SPF/DKIM/DMARC | P2 | BLOCKED (DNS + موصل Resend) |
+| OI-10 | Leaked Password Protection (خطة Pro) | P2 | OPEN — تكلفة |
+| OI-11 | security.txt (جهة اتصال حقيقية) | P2 | BLOCKED |
+| OI-12 | تكامل المدفوعات | P3 | NOT APPLICABLE حاليًا |
+| OI-13 | Core Web Vitals ميدانية | P2 | NOT TESTED |
+
+## خطة التطوير التالية
+إعادة تصميم كاملة للواجهة وفق تصميم المالك — **لا بدء قبل استلام التصميم المعتمد**. التحسينات البصرية الحالية مؤقتة للنسخة السابقة.
