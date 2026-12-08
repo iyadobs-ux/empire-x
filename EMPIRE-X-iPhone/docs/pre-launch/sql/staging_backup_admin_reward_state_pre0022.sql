@@ -1,0 +1,2 @@
+-- نسخة احتياطية لتعريف admin_reward_state على Staging قبل 0022 (2026-12-08)، md5=6d45b344ca3cd1387d9156c937df0f11
+-- مطابقة لـ supabase/rollback/rollback_0022.sql (تعريف 0012). عدد الحملات وقتها: 0.
