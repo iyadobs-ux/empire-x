@@ -1,7 +1,7 @@
 // تسجيل الخروج وتبديل الحساب في Chrome حقيقي بمحاكاة Android (Pixel 7) و iPhone 14، مع Postgres حقيقي خلف خادم مصادقة تجريبي
 process.argv[3]='lib';
 const {ok,port,b,srv,db}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 const url=`http://localhost:${port}/`,C='#cloudov ';
 async function dev(name){const ctx=await b.newContext({...devices[name],serviceWorkers:'block'});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:`window.GAME_CONFIG={SUPABASE_URL:"http://localhost:${port}",SUPABASE_ANON_KEY:"anon",GOOGLE:false};`}));const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return{ctx,p,errs}}
 async function signup(p,email,name,cc){await p.goto(url);await p.waitForTimeout(1200);await p.click(C+'#sw');await p.fill(C+'#em',email);await p.fill(C+'#pw','secret1');await p.fill(C+'#dn',name);await p.click(C+'#go');await p.waitForTimeout(1200);await p.click(C+'.pick');await p.waitForTimeout(600);await p.selectOption(C+'#cs',cc);await p.click(C+'#jn');await p.waitForTimeout(3000);await cm(p)}

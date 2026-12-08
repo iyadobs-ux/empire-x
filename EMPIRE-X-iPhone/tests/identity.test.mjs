@@ -1,12 +1,12 @@
 // هوية الدولة: كل الدول الـ174 + ترحيل الحفظ القديم (سعودي) إلى دولة أخرى — متصفح Chrome حقيقي
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');const {chromium}=require('playwright');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');const {chromium}=require('playwright');
 import path from 'path';import {fileURLToPath} from 'url';
 const url='file://'+path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../src/game.html');
 let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)}};
 const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
 const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
 let p=await ctx.newPage();await p.goto(url);await p.waitForTimeout(700);
-const ids=await p.evaluate(()=>TER.map(t=>t.id));ok(ids.length==174,'174 دولة');
+const ids=await p.evaluate(()=>TER.map(t=>t.id));ok(ids.length==175,'175 دولة (مع البحرين)');
 const errs=new Set();let bad=[];
 for(const c of ids){const q=await ctx.newPage();q.on('pageerror',e=>errs.add(c+e.message));
  await q.addInitScript(c=>{try{localStorage.clear()}catch(e){};window.__cloud={country:c,name:'T',server:'x'}},c);

@@ -1,6 +1,6 @@
 process.argv[3]='lib';
 const {ok,mk,port,b,srv,db}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');const {devices}=require('playwright');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');const {devices}=require('playwright');
 const url=`http://localhost:${port}/`;const C='#cloudov ';let fails=0;
 const mainLen=p=>p.evaluate(()=>{const m=document.getElementById('main');return m?m.innerText.length:-1});
 const panel=p=>p.evaluate(()=>{const d=document.getElementById('gpanel');return d?d.textContent:null});

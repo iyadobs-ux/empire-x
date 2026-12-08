@@ -1,7 +1,7 @@
 // فحص تسجيل الدخول واللعب الجماعي في Chrome حقيقي عبر مكتبة Supabase الحقيقية وخادم محاكٍ فوق Postgres
 process.argv[3]='lib';
 const {ok,port,b,srv,db}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const require=createRequire('/home/claude/w/');
+import {createRequire} from 'module';const require=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/');
 const FAKE=globalThis.__FAKE;const url=`http://localhost:${port}/`;const C='#cloudov ';
 const cfg=(over)=>`window.GAME_CONFIG=${JSON.stringify({SUPABASE_URL:`http://localhost:${port}`,SUPABASE_ANON_KEY:'sb_publishable_test',...over})};`;
 async function ctxOf(over){const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});await ctx.route('**/config.js',r=>r.fulfill({contentType:'text/javascript',body:cfg(over)}));const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return{ctx,p,errs}}
@@ -59,11 +59,11 @@ const as=async(u,s,pr)=>{await db.exec(`reset role; set role authenticated; sele
  await db.exec(`update public.servers set status='open',max_players=174 where id='${S2}'`);
  // E) شاشة الدول: تحديث حي للمحجوز
  await p.click(C+'.pick >> nth=0');await p.waitForTimeout(800);
- const s0=await txt(p,C+'#cst');ok(/المتاح 174 دولة/.test(s0),'شاشة الدول تعرض المتاح والمحجوز: '+s0);
+ const s0=await txt(p,C+'#cst');ok(/المتاح 175 دولة/.test(s0),'شاشة الدول تعرض المتاح والمحجوز: '+s0);
  await p.selectOption(C+'#cs','jp');const j=await mk('jp@x.com','ياباني');await as(j,`select public.join_server('${S1}','jp')`);
  await p.waitForTimeout(7500);const opt=await p.$eval(C+'#cs option[value=jp]',o=>({d:o.disabled,t:o.textContent}));ok(opt.d&&/محجوزة/.test(opt.t),'اليابان صارت «محجوزة» أثناء المشاهدة دون إعادة تحميل');
  ok(/حُجزت هذه الدولة للتو/.test(await txt(p,C+'#cer')),'تنبيه للاعب بأن دولته المختارة حُجزت للتو');
- ok(/المحجوز 1 من 174/.test(await txt(p,C+'#cst')),'العداد: '+await txt(p,C+'#cst'));
+ ok(/المحجوز 1 من 175/.test(await txt(p,C+'#cst')),'العداد: '+await txt(p,C+'#cst'));
  // محاولة حجز دولة محجوزة عبر الواجهة (سباق): نحجزها خارج الصفحة ثم نضغط انضمام
  await p.selectOption(C+'#cs','br');const k=await mk('br@x.com','برازيلي');await as(k,`select public.join_server('${S1}','br')`);
  await p.click(C+'#jn');await p.waitForTimeout(1200);ok(/محجوزة|حُجزت/.test(await txt(p,C+'#cer')),'الانضمام لدولة حُجزت قبل لحظات يُرفض برسالة واضحة: '+await txt(p,C+'#cer'));
@@ -88,11 +88,11 @@ const as=async(u,s,pr)=>{await db.exec(`reset role; set role authenticated; sele
  await p.fill('#em','adm@x.com');await p.fill('#pw','admpass1');await p.click('#go');await p.waitForTimeout(1800);
  await p.click('button:has-text("السيرفرات")');await p.waitForTimeout(1200);
  ok(await p.$('#mk'),'لوحة الإدارة: تبويب السيرفرات يفتح');
- ok((await p.$eval('#m',e=>e.max))=='174','حقل السعة محدود بـ 174');
+ ok((await p.$eval('#m',e=>e.max))=='175','حقل السعة محدود بـ 175');
  await p.fill('#n','سيرفر الموسم الجديد');await p.fill('#m','174');await p.click('#mk');await p.waitForTimeout(1500);
  ok((await SQL(`select max_players from public.servers where name='سيرفر الموسم الجديد'`))[0]?.max_players==174,'الإدارة أنشأت سيرفرًا جديدًا بسعة 174');
  await p.fill('#n','سيرفر كبير');await p.fill('#m','500');await p.click('#mk');await p.waitForTimeout(1200);
- ok(/بين 1 و174/.test(await txt(p,'#er')),'سعة 500 مرفوضة برسالة عربية: '+await txt(p,'#er'));
+ ok(/بين 1 و175/.test(await txt(p,'#er')),'سعة 500 مرفوضة برسالة عربية: '+await txt(p,'#er'));
  ok((await SQL(`select count(*)::int c from public.servers where name='سيرفر كبير'`))[0].c==0,'لم يُنشأ سيرفر بسعة غير مسموحة');
  await ctx.close();
  // غير المدير لا يدخل

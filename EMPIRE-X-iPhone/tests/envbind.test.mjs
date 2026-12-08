@@ -4,12 +4,13 @@ let pass=0,fail=0;const ok=(c,m)=>{if(c)pass++;else{fail++;console.log('FAIL',m)
 const PR='rjkytwrgtxrnpwkalfyv',ST='mcsnjftcjagrlfnwxlqs',PRU=`https://${PR}.supabase.co`,STU=`https://${ST}.supabase.co`,KEY='sb_publishable_testkey123';
 // ---- 1) سكربت البناء write-config.py
 const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'wc-'));fs.mkdirSync(path.join(tmp,'public'));
-for(const f of['write-config.py','config.production.js'])fs.copyFileSync('../deploy/'+f,path.join(tmp,f));
+for(const f of['write-config.py','config.production.js','config.staging.js'])fs.copyFileSync('../deploy/'+f,path.join(tmp,f));
 const wc=env=>{const e={PATH:process.env.PATH};for(const k in env)if(env[k]!=null)e[k]=env[k];const r=spawnSync('python3',[path.join(tmp,'write-config.py')],{env:e,encoding:'utf8'});const cfg=fs.existsSync(path.join(tmp,'public/config.js'))?fs.readFileSync(path.join(tmp,'public/config.js'),'utf8'):'';fs.rmSync(path.join(tmp,'public/config.js'),{force:true});return{code:r.status,out:r.stdout+r.stderr,cfg}};
 let r=wc({VERCEL_ENV:'preview',SUPABASE_URL:PRU,SUPABASE_PUBLISHABLE_KEY:KEY});ok(r.code!==0&&/قاعدة الإنتاج/.test(r.out)&&!r.cfg,'Preview + رابط الإنتاج: يفشل البناء');
 r=wc({VERCEL_ENV:'development',SUPABASE_URL:PRU,SUPABASE_PUBLISHABLE_KEY:KEY});ok(r.code!==0,'Development + الإنتاج: يفشل');
 r=wc({VERCEL_ENV:'preview',NEXT_PUBLIC_SUPABASE_URL:STU,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:KEY});ok(r.code==0&&r.cfg.includes(ST)&&/"ENV": ?"staging"/.test(r.cfg),'Preview + Staging: يُكتب ENV=staging');
-r=wc({VERCEL_ENV:'preview'});ok(r.code==0&&r.cfg.trim()=='window.GAME_CONFIG={};'&&!r.cfg.includes(PR),'Preview بلا متغيرات: إعداد فارغ، لا رجوع للإنتاج');
+r=wc({VERCEL_ENV:'preview'});ok(r.code==0&&r.cfg.includes('mcsnjftcjagrlfnwxlqs')&&/"ENV": ?"staging"/.test(r.cfg)&&!r.cfg.includes(PR),'Preview بلا متغيرات: يُربط بـStaging (config.staging.js)، لا رجوع للإنتاج أبدًا');
+r=wc({VERCEL_ENV:'development'});ok(r.code==0&&r.cfg.includes('mcsnjftcjagrlfnwxlqs')&&!r.cfg.includes(PR),'Development بلا متغيرات: Staging');
 r=wc({});ok(r.code==0&&r.cfg.trim()=='window.GAME_CONFIG={};','بناء بلا بيئة Vercel: إعداد فارغ');
 r=wc({VERCEL_ENV:'production'});ok(r.code==0&&r.cfg.includes(PR)&&/"ENV": ?"production"/.test(r.cfg),'Production بلا متغيرات: إعدادات الإنتاج المعتمدة');
 r=wc({VERCEL_ENV:'production',SUPABASE_URL:STU,SUPABASE_PUBLISHABLE_KEY:KEY});ok(r.code!==0&&/غير الإنتاج/.test(r.out),'Production + Staging: يفشل البناء');

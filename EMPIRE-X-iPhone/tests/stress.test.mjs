@@ -9,7 +9,7 @@ for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0
 const as=async(u,sql,p)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{return{r:(await db.query(sql,p||[])).rows}}catch(e){return{e:e.message}}finally{await db.exec('reset role')}};
 const mk=async(email,name)=>(await db.query(`insert into auth.users(email,raw_user_meta_data) values($1,$2) returning id`,[email,JSON.stringify({name})])).rows[0].id;
 const ADM=await mk('admin@x.com','م');await db.exec(`update public.profiles set is_admin=true where id='${ADM}'`);
-const codes=[...fs.readFileSync('../deploy/public/cloud.js','utf8').matchAll(/\["([a-z0-9_-]{2,6})", "/g)].map(m=>m[1]);ok(codes.length==174,'174 دولة');
+const codes=[...fs.readFileSync('../deploy/public/cloud.js','utf8').matchAll(/\["([a-z0-9_-]{2,6})", "/g)].map(m=>m[1]);ok(codes.length==175,'175 دولة (السعة 174)');
 const SV=(await as(ADM,`select public.admin_create_server('ضغط',174,false,null) v`)).r[0].v;
 const U=[];for(let i=0;i<174;i++){const u=await mk(`u${i}@x.com`,`لاعب ${i}`);U.push(u);const j=await as(u,`select public.join_server('${SV}','${codes[i]}')`);if(j.e)console.log('join',j.e)}
 ok((await db.query(`select count(*)::int c from public.server_players where server_id='${SV}'`)).rows[0].c==174,'174 لاعبًا في السيرفر');

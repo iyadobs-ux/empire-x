@@ -1,7 +1,7 @@
 // تجربة اللعبة على أحجام أجهزة (محاكاة): كل شاشة — أخطاء، تمرير أفقي، أزرار مغطاة؛ + زمن التحميل والذاكرة
 process.argv[3]='lib';
 const {ok,port,b,srv}=await import('./browser.test.mjs');
-import {createRequire} from 'module';const {devices}=createRequire('/home/claude/w/')('playwright');
+import {createRequire} from 'module';const {devices}=createRequire(process.env.PW_ROOT||'/opt/node-tools/node_modules/')('playwright');
 const C='#cloudov ',base=`http://localhost:${port}`,CFG=`window.GAME_CONFIG={SUPABASE_URL:"http://localhost:${port}",SUPABASE_ANON_KEY:"anon",GOOGLE:false};`;
 const DEV={'Pixel 7':devices['Pixel 7'],'iPhone 14':devices['iPhone 14'],'iPad (gen 7)':devices['iPad (gen 7)'],'Laptop 1366':{viewport:{width:1366,height:768}},'Desktop 1920':{viewport:{width:1920,height:1080}}};
 const perf={};let n=0;

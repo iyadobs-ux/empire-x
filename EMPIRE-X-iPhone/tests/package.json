@@ -12,6 +12,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
     "@supabase/supabase-js": "^2.119.2",
-    "jsdom": "^31.0.1"
+    "jsdom": "^31.0.1",
+    "ws": "^8.23.1"
   }
 }

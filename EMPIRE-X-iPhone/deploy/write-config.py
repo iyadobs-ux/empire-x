@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # يولّد public/config.js أثناء بناء Vercel مع ربط صارم للبيئة:
 #  - Production يستخدم مشروع الإنتاج فقط، وPreview/Development لا يجوز أن تشير إلى قاعدة الإنتاج أبدًا.
-#  - إن غابت المتغيرات: Production يعود لإعدادات الإنتاج المعتمدة (config.production.js)، أما Preview فيُكتب إعداد فارغ (تتوقف اللعبة بدل الاتصال بالإنتاج).
+#  - إن غابت المتغيرات: Production يعود لإعدادات الإنتاج المعتمدة (config.production.js)، وPreview/Development إلى Staging (config.staging.js)؛ أي بناء آخر يُكتب له إعداد فارغ.
 import os,json,re,base64
 E=os.environ.get
 HERE=os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +19,12 @@ if not (u and k):
         t=open(os.path.join(HERE,'config.production.js'),encoding='utf-8').read()
         mu=re.search(r'SUPABASE_URL:"([^"]+)"',t);mk=re.search(r'SUPABASE_ANON_KEY:"([^"]+)"',t)
         u=mu.group(1) if mu else '';k=mk.group(1) if mk else '';src='config.production.js'
+    elif VE in('preview','development'):
+        # معاينات الفروع بلا متغيرات (مثل متغيرات مقيّدة بفروع معينة): تُربط بـStaging فقط، وليس بالإنتاج أبدًا
+        t=open(os.path.join(HERE,'config.staging.js'),encoding='utf-8').read()
+        mu=re.search(r'SUPABASE_URL:"([^"]+)"',t);mk=re.search(r'SUPABASE_ANON_KEY:"([^"]+)"',t)
+        u=mu.group(1) if mu else '';k=mk.group(1) if mk else '';src='config.staging.js'
+        if ref(u)!=STGREF:raise SystemExit('ERROR: config.staging.js لا يشير إلى مشروع Staging')
     else:
         u=k=''
 r=ref(u)
