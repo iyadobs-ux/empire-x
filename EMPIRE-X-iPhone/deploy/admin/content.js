@@ -228,7 +228,19 @@ A.section({id:'analytics',icon:'🔎',group:'g_biz',perm:'analytics.view',render
    el('div',{class:'card'},el('h3',{text:AR('أكثر المهام إكمالًا','Top missions')}),A.table([{l:AR('المهمة','Mission'),k:'name_ar'},{l:AR('الإكمالات','Completions'),k:'n'}],d.top_missions)),
    el('div',{class:'card'},el('h3',{text:AR('أكثر الأحداث مشاركة','Top events')}),A.table([{l:AR('الحدث','Event'),k:'title_ar'},{l:AR('المشاركات','Responses'),k:'n'}],d.top_events)),
    m?el('div',{class:'card'},el('h3',{text:AR('الإيرادات الشهرية','Monthly revenue')}),A.table([{l:AR('الشهر','Month'),k:'m'},{l:AR('الإيراد','Revenue'),f:function(x){return fmt(x.revenue,2)}}],m.revenue_by_month)):null,
-   el('div',{class:'card'},el('h3',{text:AR('مصادر الاكتساب','Acquisition sources')}),el('div',{class:'state na',text:d.acquisition_note}))))}
+   el('div',{class:'card'},el('h3',{text:AR('مصادر الاكتساب','Acquisition sources')}),el('div',{class:'state na',text:d.acquisition_note}))));uxBox(box,days)}
+ async function uxBox(box,days){var c=el('div',{class:'card',style:'margin-top:12px'},el('h3',{text:AR('تجربة اللاعب (جولة، أول هدف، المستشار، الاحتفاظ)','Player experience (tour, first goal, advisor, retention)')}));box.appendChild(c);var m;
+  try{m=await A.rpc('admin_ux_metrics',{p_days:days})}catch(e){c.appendChild(el('div',{class:'state na',text:AR('غير مفعّل على هذه البيئة بعد (ترحيلة 0021)','Not enabled on this environment yet (migration 0021)')}));return}
+  var pc=function(v){return v==null?'—':v+'%'},sc=function(v){return v==null?'—':Math.round(v)+' s'};
+  c.appendChild(el('div',{class:'small muted',text:m.tracking_since?AR('التتبع منذ ','Tracking since ')+m.tracking_since:AR('لا أحداث بعد','No events yet')}));
+  c.appendChild(el('div',{class:'grid g4',style:'margin-top:8px'},A.kpi(AR('لاعبون متتبَّعون','Tracked players'),m.players_tracked),A.kpi(AR('لاعبون جدد','New players'),m.new_players),
+   A.kpi(AR('إكمال الجولة %','Tour completion %'),m.tutorial.completion_pct,{sub:AR('بدأ ','started ')+m.tutorial.started+' · '+AR('تخطّى ','skipped ')+m.tutorial.skipped}),
+   A.kpi(AR('أول هدف (وسيط)','First goal (median)'),m.first_goal.median_sec==null?null:Math.round(m.first_goal.median_sec),{sub:AR('ثانية · أنجزه ','sec · done by ')+m.first_goal.done_players}),
+   A.kpi(AR('أول قرار — لاعبون','First decision — players'),m.first_decision.players),A.kpi(AR('أول إنجاز — لاعبون','First achievement — players'),m.first_achievement.players),
+   A.kpi(AR('استخدام المستشار %','Advisor usage %'),m.advisor.players_pct,{sub:m.advisor.clicks+AR(' نقرة',' clicks')}),A.kpi(AR('جلسات بلا أعطال %','Clean sessions %'),m.errors.clean_sessions_pct,{sub:AR('أخطاء ','errors ')+m.errors.total})));
+  c.appendChild(el('div',{class:'grid g4',style:'margin-top:8px'},A.kpi('D1 %',m.retention.d1_pct),A.kpi('D7 %',m.retention.d7_pct),A.kpi('D30 %',m.retention.d30_pct),A.kpi(AR('حجم الفوج','Cohort'),m.retention.cohort)));
+  c.appendChild(el('div',{class:'grid g2',style:'margin-top:8px'},A.table([{l:AR('آخر شاشة قبل المغادرة','Last screen before leaving'),k:'tab'},{l:AR('الجلسات','Sessions'),k:'n'}],m.leave_points||[]),
+   el('div',{class:'small muted',text:AR('اللغة: ','Language: ')+JSON.stringify(m.lang)+' · '+AR('الجهاز: ','Device: ')+JSON.stringify(m.device)})))}
  A.onRefresh(load);load()}});
 
 // ===== حالة اللعبة
