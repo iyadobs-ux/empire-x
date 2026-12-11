@@ -69,22 +69,26 @@ declare m admin_members; old jsonb; lo numeric; hi numeric; begin
   perform _admin_audit('v2.setting.set', 'setting', p_key, to_jsonb(old), to_jsonb(p_value), p_reason); return jsonb_build_object('ok', true); end $$;
 create or replace function public.v2_suggest_cells(p_server uuid, p_limit int default 5) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare uid uuid := auth.uid(); mind int := v2_num('v2.min_empire_dist', 4)::int; secs int := v2_num('v2.reserve_seconds', 120)::int; res jsonb;
+declare uid uuid := auth.uid(); mind int := v2_num('v2.min_empire_dist', 4)::int; secs int := v2_num('v2.reserve_seconds', 120)::int; res jsonb := '[]'; samp int;
 begin
   if uid is null then raise exception 'AUTH_REQUIRED'; end if;
   if exists (select 1 from empires where user_id = uid and server_id = p_server) then raise exception 'ALREADY_FOUNDED'; end if;
   update land_cells set reserved_by = null, reserved_until = null where server_id = p_server and reserved_by = uid;
+  -- مرور أول بعيّنة صغيرة (سريع)، ثم مرور كامل إن لم تُوجد نتيجة (خريطة شبه ممتلئة)
+  foreach samp in array array[48, 1000000] loop
   with owned as materialized (select q, r from land_cells where server_id = p_server and owner_empire_id is not null),
   rescells as materialized (select q, r from land_cells where server_id = p_server and resource_type is not null and owner_empire_id is null),
   cand as materialized (
     select c.id, c.q, c.r from land_cells c
     where c.server_id = p_server and c.owner_empire_id is null and c.terrain <> 'water' and (c.reserved_until is null or c.reserved_until < now())
       and not exists (select 1 from owned o where greatest(abs(o.q - c.q), abs(o.r - c.r), abs((o.q + o.r) - (c.q + c.r))) < mind)
-    order by random() limit 48),
+    order by random() limit samp),
   good as (select cd.id from cand cd where (select count(*) from rescells n where greatest(abs(n.q - cd.q), abs(n.r - cd.r), abs((n.q + n.r) - (cd.q + cd.r))) <= 3) >= 2),
   pick as (select c.id from land_cells c join good g on g.id = c.id order by random() limit greatest(1, least(p_limit, 8)) for update of c skip locked),
   upd as (update land_cells c set reserved_by = uid, reserved_until = now() + make_interval(secs => secs) from pick where c.id = pick.id returning c.id, c.q, c.r, c.terrain, c.resource_type)
   select coalesce(jsonb_agg(jsonb_build_object('cell_id', id, 'q', q, 'r', r, 'terrain', terrain, 'resource', resource_type)), '[]') into res from upd;
+  exit when jsonb_array_length(res) > 0;
+  end loop;
   return res;
 end $$;
 create index if not exists land_cells_server_owner_idx on public.land_cells (server_id) where owner_empire_id is not null;
