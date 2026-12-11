@@ -1,0 +1,26 @@
+<!doctype html><html lang="ar"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>B — Painted Isometric</title><link rel="stylesheet" href="hud.css"><div id="stage"><canvas id="c"></canvas></div><script src="hud.js"></script>
+<script type="module">
+import{makeScene}from'./iso.js';
+const cv=document.getElementById('c'),dpr=Math.min(devicePixelRatio,2),W=innerWidth,H=innerHeight;cv.width=W*dpr;cv.height=H*dpr;cv.style.width=W+'px';cv.style.height=H+'px';const g=cv.getContext('2d');
+let zoom=.82,ox=0,oy=0;
+const P={cx:0,cy:0,t:0,grass:'#6fae4a',sand:'#dcc98e',pine:'#2f6b3a',leaf:'#58a845',stone:'#ddd0b2',wall:'#d9c7a0',roofA:'#bd3b2e',roofB:'#2b8a88',gold:'#e8b73a',win:'#ffcf6a',flag:'#1f7a4a',road:'#c9b184',plaza:'#d8cba9',wheat:'#e2c155',
+ water:(x,y)=>'#2e93ab',
+ clear(){g.setTransform(dpr,0,0,dpr,0,0);const s=g.createLinearGradient(0,0,0,H);s.addColorStop(0,'#2b7fa0');s.addColorStop(.5,'#46a4bb');s.addColorStop(1,'#2a7d95');g.fillStyle=s;g.fillRect(0,0,W,H);g.setTransform(dpr*zoom,0,0,dpr*zoom,ox*dpr,oy*dpr);
+  // water sparkle
+  g.globalAlpha=.25;g.strokeStyle='#fff';for(let i=0;i<40;i++){const x=(i*97)%700-100,y=(i*53)%900,w=14+Math.sin(P.t+i)*5;g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);g.stroke()}g.globalAlpha=1},
+ poly(p,f,s){g.beginPath();g.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)g.lineTo(p[i][0],p[i][1]);g.closePath();g.fillStyle=f;g.fill();if(s){g.strokeStyle=s;g.stroke()}else{g.strokeStyle=f;g.lineWidth=.6;g.stroke()}},
+ circ(x,y,r,f,k=1){g.beginPath();g.ellipse(x,y,r,r*k,0,0,6.283);g.fillStyle=f;g.fill()}};
+P.cx=W/zoom/2+30;P.cy=H/zoom/2-(14.5+15.3)*11/1+60;
+const sc=makeScene(P);const tags=sc.marks.map(m=>[m,addTag(m[2],m[3])]);
+// sun glow & vignette overlay in screen space
+let drag=null,pts=new Map(),pd=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY])});
+cv.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const o=pts.get(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==2){const v=[...pts.values()],d=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(pd)zoom=Math.max(1,Math.min(3,zoom*d/pd));pd=d}else{ox+=e.clientX-o[0];oy+=e.clientY-o[1]}});
+cv.addEventListener('pointerup',e=>{pts.delete(e.pointerId);pd=0});
+function loop(t){P.t=t/1000;sc.draw();
+ g.setTransform(dpr,0,0,dpr,0,0);const vg=g.createRadialGradient(W/2,H*.45,H*.3,W/2,H*.45,H*.8);vg.addColorStop(0,'#0000');vg.addColorStop(1,'#04120acc');g.fillStyle=vg;g.fillRect(0,0,W,H);
+ // clouds
+ g.fillStyle='#ffffff55';for(let i=0;i<5;i++){const x=((P.t*8+i*160)%620)-120,y=150+i*120;for(let k=0;k<4;k++){g.beginPath();g.ellipse(x+k*22,y+(k%2)*5,26,11,0,0,6.28);g.fill()}}
+ tags.forEach(([m,e])=>{const[sx,sy]=sc.proj(m[0],m[1],m[4]);e.style.left=(sx*zoom+ox)+'px';e.style.top=(sy*zoom+oy)+'px'});requestAnimationFrame(loop)}
+requestAnimationFrame(loop);window.ready=true;
+</script></html>

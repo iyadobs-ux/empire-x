@@ -1,0 +1,14 @@
+const I={gold:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="#e2b441" stroke="#8a6414" stroke-width="2"/><circle cx="12" cy="12" r="5.5" fill="none" stroke="#f9e08a" stroke-width="1.6"/></svg>',
+food:'<svg viewBox="0 0 24 24"><path d="M12 3v18M12 8c-3 0-4-2-4-4 3 0 4 2 4 4zm0 0c3 0 4-2 4-4-3 0-4 2-4 4zm0 6c-3 0-4-2-4-4 3 0 4 2 4 4zm0 0c3 0 4-2 4-4-3 0-4 2-4 4z" stroke="#e8c24d" stroke-width="1.8" fill="#c99a2e"/></svg>',
+wood:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="5" rx="2.5" fill="#a46a35"/><rect x="3" y="12.5" width="18" height="5" rx="2.5" fill="#8a5527"/><circle cx="19" cy="8.5" r="1.4" fill="#e0b078"/><circle cx="19" cy="15" r="1.4" fill="#d2a066"/></svg>',
+stone:'<svg viewBox="0 0 24 24"><path d="M3 18l3-8 6-4 7 5 2 7z" fill="#9aa3a8" stroke="#4d565b" stroke-width="1.5"/><path d="M6 10l6 3 7-1" stroke="#d6dde0" stroke-width="1.2" fill="none"/></svg>',
+iron:'<svg viewBox="0 0 24 24"><path d="M4 16l3-7h10l3 7z" fill="#7d8fa3" stroke="#3d4c5c" stroke-width="1.5"/><path d="M7 9l2-3h6l2 3" fill="#b7c6d6"/></svg>',
+gem:'<svg viewBox="0 0 24 24"><path d="M6 4h12l4 6-10 11L2 10z" fill="#46c5ee" stroke="#1d7898" stroke-width="1.5"/><path d="M2 10h20M9 4l-3 6 6 11 6-11-3-6" stroke="#bff0ff" stroke-width="1" fill="none"/></svg>'};
+const N=[['المزيد','M4 6h16M4 12h16M4 18h16'],['الدفاع','M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z'],['المدينة','M3 20V10l4-3 3 2 4-5 7 6v10z'],['العالم','M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'],['الدولة','M3 20h18M5 20V10m4 10V10m6 10V10m4 10V10M2 10l10-6 10 6']];
+document.body.insertAdjacentHTML('beforeend',`
+<div class="top"><div class="row"><div class="chip sq">🔔</div><div class="chip sq">✉</div><div class="chip ruler"><div class="av"></div><div style="flex:1"><div class="nm">دولة الصقر</div><div class="lv">المستوى 3 · القوة 4,820</div><div class="xp"><i></i></div></div></div></div>
+<div class="chip res">${[['gold','100K','+637'],['food','50K','-100'],['wood','50K'],['stone','30K'],['iron','25K'],['gem','500']].map(([k,v,d])=>`<div>${I[k]}${v}${d?`<small class="${d[0]=='-'?'n':''}">${d}</small>`:'<small>&nbsp;</small>'}</div>`).join('')}</div></div>
+<div class="side"><div class="chip">📜</div><div class="chip">⚔</div><div class="chip">🎁</div></div>
+<div class="min" id="min"><div class="chip tip">اضغط على القصر وطوّره إلى المستوى 4.</div><div class="pt"><span class="x" onclick="document.getElementById('min').style.display='none'">×</span></div></div>
+<div class="chip nav">${N.map(([t,d],i)=>`<div class="${i==2?'on c':''}">${i==2?'<b>':''}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>${i==2?'</b>':''}${t}</div>`).join('')}</div>`);
+window.tags=[];window.addTag=(txt,lv)=>{const e=document.createElement('div');e.className='chip tag';e.innerHTML=`<b>${lv}</b>${txt}`;document.body.appendChild(e);return e};
