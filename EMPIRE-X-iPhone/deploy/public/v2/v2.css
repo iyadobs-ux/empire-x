@@ -173,3 +173,25 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
  #adv .bub{display:none}
 }
 [hidden]{display:none!important}
+/* ===== v4 نهائي: HUD أصغر، شعار، قائمة أصغر، إطارات أرفع ===== */
+.logo{position:absolute;top:calc(2px + env(safe-area-inset-top));inset-inline:0;z-index:7;text-align:center;font-family:Lalezar,Cairo,sans-serif;font-size:17px;line-height:16px;letter-spacing:3px;pointer-events:none;background:linear-gradient(180deg,#fff7c4,#e8b92f 55%,#8a5f0c);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 0 #2a1802) drop-shadow(0 0 6px #e8b92f66)}
+#hud{padding:calc(20px + env(safe-area-inset-top)) 6px 2px!important}
+#hud .hrow{gap:5px}
+.pcard{padding:3px 8px 3px 5px!important;gap:6px!important;border-radius:13px!important;box-shadow:0 0 0 1px #d7a840,0 2px 8px #000a,0 0 10px #e8b92f22!important}
+.pflag{width:32px!important;height:32px!important}.pport{width:22px!important;height:22px!important;margin-inline-start:-10px!important}.pport svg{width:22px!important;height:22px!important}
+.pn{font-size:14px!important}.pm{font-size:10.5px!important}.xp{height:4px!important;margin-top:2px!important}
+.hbtn{width:30px!important;height:30px!important;box-shadow:0 0 0 1px #b8892f,0 2px 6px #000a!important}.hbtn svg{width:17px;height:17px}
+.rbar{margin-top:4px!important;padding:3px 2px!important;border-radius:14px!important;box-shadow:0 0 0 1px #d7a840,0 2px 8px #000a,0 0 10px #e8b92f22!important}
+.rs svg{width:17px!important;height:17px!important}.rs b{font-size:11.5px!important}.rs i{font-size:8.5px!important}
+#nav{height:62px!important;padding-bottom:calc(4px + env(safe-area-inset-bottom))!important}
+#nav::before{height:46px!important;bottom:calc(4px + env(safe-area-inset-bottom))!important;border-radius:16px!important;box-shadow:0 0 0 1px #d7a840,0 -3px 12px #000a,0 0 12px #e8b92f1f!important}
+#nav button,#nav button.mid{height:46px!important;font-size:10.5px!important;gap:0!important}
+#nav button svg{width:22px!important;height:22px!important;color:#e8c25a;filter:drop-shadow(0 1px 0 #3a2806) drop-shadow(0 0 4px #e8b92f66)}
+#nav button.on svg{color:#fff0a8;filter:drop-shadow(0 0 6px #ffd45a)}
+#nav button.lk svg{color:#8d8566;filter:none}
+#nav button.on{border-radius:13px!important;box-shadow:inset 0 0 0 1px #e2b957,0 0 10px #e2b95744!important}
+#adv{bottom:calc(66px + env(safe-area-inset-bottom))!important}
+#adv .av{border-radius:10px;box-shadow:0 0 0 1px #d7a840,0 4px 10px #000c;width:50px;height:58px}
+.frame{box-shadow:0 0 0 1px #d7a84099,0 4px 14px #0009!important}
+.st3{padding-top:calc(104px + env(safe-area-inset-top))!important;padding-bottom:76px!important;gap:8px!important}
+@media (orientation:landscape) and (max-height:520px){.st3{padding-top:calc(86px + env(safe-area-inset-top))!important}}
