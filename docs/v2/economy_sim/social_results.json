@@ -1,0 +1,49 @@
+{
+ "N": 400,
+ "seed": 11,
+ "baseline_no_social": {
+  "hq_med": 21.0,
+  "power_med": 236400.0,
+  "gini": 0.094,
+  "top10_share": 11.7,
+  "free_hq": 18.0,
+  "pay_hq": 21.0,
+  "free_power": 167700.0,
+  "pay_power": 236400.0,
+  "pct_raided": 0.0,
+  "raids_per_raider_max": 0,
+  "stats": {
+   "battles": 0,
+   "wins": 0,
+   "loot_gold": 0,
+   "trade_vol": 0,
+   "aid_vol": 0,
+   "blocked_prot": 0,
+   "blocked_ally": 0,
+   "blocked_low": 0
+  }
+ },
+ "with_social": {
+  "hq_med": 21.0,
+  "power_med": 234350.0,
+  "gini": 0.06,
+  "top10_share": 11.0,
+  "free_hq": 20.0,
+  "pay_hq": 21.0,
+  "free_power": 207325.0,
+  "pay_power": 236400.0,
+  "pct_raided": 100.0,
+  "raids_per_raider_max": 52,
+  "stats": {
+   "battles": 12624,
+   "wins": 6445,
+   "loot_gold": 13263336837,
+   "trade_vol": 171233743,
+   "aid_vol": 2738427783,
+   "blocked_prot": 0,
+   "blocked_ally": 0,
+   "blocked_low": 0
+  }
+ },
+ "note": "القيم المنفذة من 0100/0103/0105-0108؛ احتمالات النشاط والقتال المبسّط وVIP 5% والأحداث افتراضات"
+}
