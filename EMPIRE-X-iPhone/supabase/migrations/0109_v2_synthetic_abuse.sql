@@ -71,13 +71,13 @@ declare m admin_members; tot int; r jsonb; begin
    'open_flags', (select count(*) from v2_flags where status = 'open'));
   return r; end $$;
 
-create or replace function public.v2_admin_players(p_q text, p_include_synthetic boolean default false) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+create or replace function public.v2_admin_players_all(p_q text, p_include_synthetic boolean) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare m admin_members; begin m := _admin_require('players.view');
   return coalesce((select jsonb_agg(x) from (select jsonb_build_object('id', e.id, 'name', e.name, 'server', e.server_id, 'style', e.ruler_style, 'hq', s.hq_level, 'power', s.power, 'protection', s.protection_state, 'created', e.created_at, 'last_seen', s.last_seen_at, 'synthetic', e.user_id in (select user_id from v2_synthetic)) x
     from empires e join empire_state s on s.empire_id = e.id where (p_include_synthetic or e.user_id not in (select user_id from v2_synthetic)) and (p_q is null or e.name ilike '%' || p_q || '%') order by s.power desc limit 50) q), '[]'); end $$;
-drop function if exists public.v2_admin_players(text);
-revoke all on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players(text,boolean) from public, anon;
-grant execute on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players(text,boolean) to authenticated;
+create or replace function public.v2_admin_players(p_q text) returns jsonb language sql security definer set search_path = public, pg_temp as $$ select public.v2_admin_players_all(p_q, false) $$;
+revoke all on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players_all(text,boolean), public.v2_admin_players(text) from public, anon;
+grant execute on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players_all(text,boolean), public.v2_admin_players(text) to authenticated;
 
 -- قراءة إدارية عبر RPC (RLS يمنع الإدارة من قراءة بيانات الغير مباشرة)
 create or replace function public.v2_admin_settings() returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$

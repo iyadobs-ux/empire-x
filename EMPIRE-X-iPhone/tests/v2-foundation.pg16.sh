@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -379,7 +379,7 @@ ok "$(as $U3 "select (v2_admin_analytics())->>'excluded_synthetic'")" 2 "تحل�
 EMP_ALL=$(V "select count(*) from empires"); EMP_REAL=$(V "select count(*) from empires where user_id not in (select user_id from v2_synthetic)")
 ok "$(as $U3 "select (v2_admin_analytics())->>'empires'")" "$EMP_REAL" "التحليلات تستبعد الحسابات الاصطناعية"
 ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null))")" "$EMP_REAL" "قائمة اللاعبين تستبعد الاصطناعي"
-ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null,true))")" "$EMP_ALL" "خيار إظهار الاصطناعي متاح"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_players_all(null,true))")" "$EMP_ALL" "خيار إظهار الاصطناعي متاح"
 ok "$(V "select count(*) from empires")" "$EMP_ALL" "الاصطناعي لم يُحذف"
 ok "$(as $U2 "select v2_device_ping('abcdefgh-fp-1')" | grep -c ERR)" 0 "ping جهاز"
 as $U2 "select v2_device_ping('device-shared-001')" >/dev/null; as $U1 "select v2_device_ping('device-shared-001')" >/dev/null
@@ -400,4 +400,15 @@ ok "$(as $U3 "select (v2_admin_settings())->>'v2.season_days'")" 30 "إعداد�
 ok "$(as $U3 "select jsonb_array_length((v2_admin_shop())->'defs')")" 6 "متجر إداري: المنتجات"
 ok "$(as $U3 "select (v2_admin_shop())::text" | grep -c receipt)" 0 "الإيصال لا يظهر في قائمة الإدارة"
 ok "$(as $U2 "select v2_admin_events()" | grep -c ADMIN_ONLY)" 1 "قراءة الأحداث الإدارية لغير الأدمن مرفوضة"
+# ===== 0110: سقف النهب اليومي =====
+P -c "update empires set server_id='$SV' where id in ('$E1','$E2'); update empire_state set protection_state='ended', protection_ended_reason='time', protection_ends_at=now()-interval '1 day', last_settled_at=now()+interval '1 hour' where empire_id in ('$E1','$E2'); update empire_state set hq_level=5 where empire_id='$E2'; delete from v2_battles; delete from v2_troops where empire_id in ('$E1','$E2'); insert into v2_troops(empire_id,code,n) values ('$E1','infantry',5000); update empire_resources set amount=100000 where empire_id='$E2' and res_code='gold'; update game_settings set value='0.15'::jsonb where key='v2.loot_cap_pct'; delete from v2_alliance_members; delete from v2_treaties" >/dev/null
+for i in 1 2 3; do as $U1 "select v2_attack('$E2','{\"infantry\":1000}','cap-test-000$i')" >/dev/null 2>&1; P -c "update v2_battles set at=at-interval '2 hours' where attacker='$E1'" >/dev/null; done
+LG=$(V "select coalesce(sum((loot->>'gold')::numeric),0)::bigint from v2_battles where defender='$E2' and win")
+ok "$LG" 15000 "سقف النهب: إجمالي النهب خلال 24س = 15% من المخزون الأصلي"
+ok "$(V "select count(*) from v2_battles where defender='$E2' and win")" 3 "ثلاث معارك فازت (الحرب تبقى ممكنة)"
+ok "$(V "select coalesce(loot->>'gold','0') from v2_battles where defender='$E2' order by id desc limit 1")" 0 "الهجوم الثالث لم ينهب بعد بلوغ السقف"
+P -c "update game_settings set value='1'::jsonb where key='v2.loot_cap_pct'" >/dev/null
+ok "$(as $U3 "select v2_admin_setting_set('v2.loot_cap_pct',0.02,'test reason')" | grep -c VALUE_OUT_OF_RANGE)" 1 "الحد الأدنى للسقف 5% (لا إيقاف النهب كليًا)"
+ok "$(as $U3 "select v2_admin_setting_set('v2.loot_cap_pct',0.4,'ضبط السقف')" | grep -c true)" 1 "السقف قابل للضبط من الإدارة"
+ok "$(V "select value from game_settings where key='v2.loot_cap_pct'")" 0.4 "قيمة السقف محدّثة"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]

@@ -1,6 +1,6 @@
 -- rollback 0109: يحذف جداول الإشارات الجديدة فقط (لا بيانات لاعبين) ويعيد دالتي 0108.
 begin;
-drop function if exists public.v2_admin_settings(), public.v2_admin_events(), public.v2_admin_shop(), public.v2_admin_players(text,boolean), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_flags(), public.v2_scan_abuse(), public.v2_device_ping(text);
+drop function if exists public.v2_admin_settings(), public.v2_admin_events(), public.v2_admin_shop(), public.v2_admin_players_all(text,boolean), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_flags(), public.v2_scan_abuse(), public.v2_device_ping(text);
 create or replace function public.v2_admin_analytics() returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare m admin_members; tot int; r jsonb; begin
   m := _admin_require('analytics.view'); select count(*) into tot from empires;

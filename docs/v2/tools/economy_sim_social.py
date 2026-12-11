@@ -13,7 +13,7 @@ REF={'food':1,'wood':1.2,'stone':1.5,'iron':2}
 def gini(v):
     s=sorted(v);n=len(s);t=sum(s)
     return sum((2*(i+1)-n-1)*x for i,x in enumerate(s))/(n*t) if t else 0
-def sim(par,seed,social):
+def sim(par,seed,social,cap=None,focus=False):
     rng=random.Random(seed);ps=[]
     for i in range(N):
         x=rng.random();acc=0
@@ -29,7 +29,7 @@ def sim(par,seed,social):
             al=s[k:k+10]
             for p in al:p.ally=al
     st_={'battles':0,'wins':0,'loot_gold':0.,'trade_vol':0.,'aid_vol':0.,'blocked_prot':0,'blocked_ally':0,'blocked_low':0}
-    last={}
+    last={};dl={}  # dl[(def,day)]={res:looted}
     for day in range(365):
         for p in ps:
             seg=p.seg
@@ -75,7 +75,7 @@ def sim(par,seed,social):
                 if age<30:continue
                 cand=[q for q in act if q is not p and q not in p.ally and (day-q.start)>=30]
                 if not cand:st_['blocked_prot']+=1;continue
-                q=rng.choice(cand);pw,qw=p.power(),q.power()
+                q=max(rng.sample(cand,min(5,len(cand))),key=lambda z:z.res['gold']) if focus else rng.choice(cand);pw,qw=p.power(),q.power()
                 if pw==0 or not(0.5<=qw/pw<=2):continue
                 if (p.i,q.i) in last and day-last[(p.i,q.i)]<1:continue
                 last[(p.i,q.i)]=day
@@ -86,7 +86,10 @@ def sim(par,seed,social):
                     if qw<0.25*pw:st_['blocked_low']+=1;continue
                     carry=pw*50
                     for k in('gold','wood','stone'):
-                        l=min(0.10*q.res[k],carry/3);q.res[k]-=l;p.res[k]=min(p.cap(k),p.res[k]+l)
+                        l=min(0.10*q.res[k],carry/3)
+                        if cap is not None:
+                            d=dl.setdefault((q.i,day),{});got=d.get(k,0.);allowed=max(0.,(q.res[k]+got)*cap-got);l=min(l,allowed);d[k]=got+l
+                        q.res[k]-=l;p.res[k]=min(p.cap(k),p.res[k]+l)
                         if k=='gold':st_['loot_gold']+=l
                     q.raided+=1
                 else:p.res['gold']-=cost
@@ -95,12 +98,14 @@ def sim(par,seed,social):
     free=by(lambda p:p.seg[3]==0 and p.seg[0] in('free_active','free_casual','free_intermittent'))
     pay=by(lambda p:p.seg[0] in('low_spender','mid_spender','high_spender'))
     top=sorted(pw,reverse=True)[:max(1,N//10)]
-    return dict(hq_med=st.median(p.lv['hq'] for p in ps),power_med=st.median(pw),gini=round(gini(pw),3),top10_share=round(sum(top)/max(1,sum(pw))*100,1),
+    mx=0.;
+    for (qi,dday),d in dl.items():mx=max(mx,max(d.values()) if d else 0)
+    daily_hits=[sum(1 for (qi,dd) in dl if qi==p.i) for p in ps]
+    return dict(attacks_per_year_total=st_['battles'],loot_gold=round(st_['loot_gold']),max_single_day_loot=round(mx),raided_days_median=st.median(daily_hits),hq_med=st.median(p.lv['hq'] for p in ps),power_med=st.median(pw),gini=round(gini(pw),3),top10_share=round(sum(top)/max(1,sum(pw))*100,1),
       free_hq=st.median(p.lv['hq'] for p in free),pay_hq=st.median(p.lv['hq'] for p in pay),free_power=st.median(p.power() for p in free),pay_power=st.median(p.power() for p in pay),
       pct_raided=round(100*sum(1 for p in ps if p.raided)/N,1),raids_per_raider_max=max(p.raids for p in ps),stats={k:round(v) for k,v in st_.items()})
 if __name__=='__main__':
-    par=E.make_params(gc=1.45,terrain=.05,tr_res='match')
-    out={'N':N,'seed':SEED,'baseline_no_social':sim(par,SEED,False),'with_social':sim(par,SEED,True),
-         'note':'القيم المنفذة من 0100/0103/0105-0108؛ احتمالات النشاط والقتال المبسّط وVIP 5% والأحداث افتراضات'}
-    os.makedirs(E.OUT,exist_ok=True);json.dump(out,open(E.OUT+'/social_results.json','w'),ensure_ascii=False,indent=1)
-    print(json.dumps(out,ensure_ascii=False,indent=1))
+    par=E.make_params(gc=1.45,terrain=.05,tr_res='match');out={'N':N,'seed':SEED,'runs':{}}
+    for name,cap in [('no_cap',None),('cap_0.15',0.15),('cap_0.25',0.25),('cap_0.35',0.35),('cap_0.50',0.50)]:
+        out['runs'][name]=sim(par,SEED,True,cap,focus=True);print(name,'max_day_loot',out['runs'][name]['max_single_day_loot'],'loot',out['runs'][name]['loot_gold'],out['runs'][name]['free_hq'],out['runs'][name]['pay_hq'],out['runs'][name]['stats']['wins'],flush=True)
+    os.makedirs(E.OUT,exist_ok=True);json.dump(out,open(E.OUT+'/social_cap_results_seed%d.json'%SEED,'w'),ensure_ascii=False,indent=1)
