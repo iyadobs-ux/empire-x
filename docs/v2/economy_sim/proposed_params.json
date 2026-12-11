@@ -1,0 +1,16 @@
+{
+ "note": "مقترح قابل للتعديل — غير معتمد تجاريًا",
+ "building_cost_growth": {
+  "current": 1.19,
+  "proposed_range": [
+   1.4,
+   1.5
+  ]
+ },
+ "terrain_bonus": {
+  "proposed": 0.05,
+  "max_tested": 0.1
+ },
+ "ruler_style": "مكافأة بدء فقط (منفذة)",
+ "econ_enforce_shares": 0
+}
