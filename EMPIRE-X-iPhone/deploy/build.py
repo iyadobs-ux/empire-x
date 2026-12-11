@@ -51,7 +51,7 @@ SW=("const V=\"ex-"+ver+"\";const SHELL=[\"./\",\"index.html\",\"cloud.js\",\"so
 (out/'sw.js').write_text(SW,encoding='utf-8')
 # لوحة الإدارة: تطبيق مستقل تمامًا عن واجهة اللاعبين (يُقدَّم على /admin/ وعلى admin.empirexgame.com)
 adir=out/'admin'; adir.mkdir(exist_ok=True)
-ajs=''.join((root/'deploy'/'admin'/n).read_text(encoding='utf-8') for n in ('core.js','ops.js','content.js'))
+ajs=''.join((root/'deploy'/'admin'/n).read_text(encoding='utf-8') for n in ('core.js','ops.js','content.js','v2.js'))
 acss=(root/'deploy'/'admin'/'admin.css').read_text(encoding='utf-8')
 abid=hashlib.md5((ajs+acss).encode('utf-8')).hexdigest()[:8]
 (adir/'admin.js').write_text(ajs,encoding='utf-8'); (adir/'admin.css').write_text(acss,encoding='utf-8')

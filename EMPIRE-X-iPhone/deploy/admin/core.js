@@ -18,7 +18,7 @@ var T={ar:{title:'مركز التحكم',login:'تسجيل الدخول',email:'
  not_admin:'This account is not on the admin team.',suspended:'This admin account is suspended.',typed:'Type this word to confirm:',days:'days',vs_prev:'vs previous period',staging:'🧪 STAGING — isolated test environment',
  lang:'العربية',theme:'Theme',idle:'Session ended after inactivity',done:'Done ✅',status:'Status',actions:'Actions',details:'Details',all:'All',yes:'Yes',no:'No'}};
 var lang=LS.g('exa_lang')==='en'?'en':'ar';A.lang=function(){return lang};
-var t=A.t=function(k){return (T[lang]&&T[lang][k])||T.ar[k]||k};
+A.T=T;var t=A.t=function(k){return (T[lang]&&T[lang][k])||T.ar[k]||k};
 var ERR={AUTH_REQUIRED:['سجّل الدخول أولًا','Sign in first'],ADMIN_ONLY:['ليست لديك صلاحية إدارية','Admin access required'],MFA_REQUIRED:['يتطلب التحقق بخطوتين','MFA required'],FORBIDDEN:['لا تملك صلاحية هذا الإجراء','You do not have permission for this action'],
  ESCALATION:['لا يمكن منح صلاحية مساوية أو أعلى من صلاحيتك','Cannot grant equal or higher privileges'],SELF_CHANGE:['لا يمكنك تعديل صلاحياتك بنفسك','You cannot change your own access'],SELF_ACTION:['لا يمكن تنفيذ الإجراء على حسابك','Not allowed on your own account'],
  REASON_REQUIRED:['السبب إلزامي (3 أحرف على الأقل)','Reason is required'],RATE_LIMIT:['محاولات كثيرة — انتظر قليلًا','Too many requests — wait a moment'],OUT_OF_RANGE:['القيمة خارج الحدود الآمنة','Value out of safe range'],
