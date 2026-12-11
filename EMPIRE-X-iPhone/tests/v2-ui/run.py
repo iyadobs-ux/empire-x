@@ -45,8 +45,8 @@ def main():
         ck(pg.is_disabled('#go'),'founding disabled before selecting')
         pt=pg.evaluate("(()=>{var id=window.__exv2.S.fnd.sug[0].cell_id;return[id]})()")
         xy=pg.evaluate("(id)=>{var m=window.__exv2.S.map;return m&&m.pt?m.pt(id):null}",pt[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(500);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.screenshot(path=SHOTS+'/v2-03e-land.png');pg.click('#go')
-        pg.wait_for_selector('#ent');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-04-founded.png');pg.click('#ent')
-        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png')
+        pg.wait_for_selector('#ent');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-04-founded.png');pg.click('#ent');pg.wait_for_timeout(1700);pg.screenshot(path=SHOTS+'/v2-04b-transition.png')
+        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(4500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png');ck('lk' in pg.get_attribute('#nav [data-t=world]','class'),'world locked during onboarding');pg.click('#nav [data-t=world]');ck(pg.evaluate('window.__exv2.S.tab')=='city','locked tab does not open');pg.click('#bn');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05b-notifications.png');pg.click('#px');pg.click('.rs >> nth=0');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05c-resource.png');pg.click('#rx')
         s=snap(pg);ck(s['empire']['name']=='دولة الصقر','empire name from server');ck(s['protection']['state']=='active','protection active')
         ck(float(s['resources']['gold']['amount'])>=100000,'start gold from server')
         # أول بناء: القصر
@@ -63,6 +63,9 @@ def main():
         # الحماية
         pg.click('#nav [data-t=def]');pg.wait_for_selector('#ep');ck(pg.is_disabled('#ep'),'manual end locked before readiness');pg.screenshot(path=SHOTS+'/v2-09-protection.png')
         pg.click('#nav [data-t=world]');pg.wait_for_selector('#wm canvas');pg.wait_for_timeout(1800);pg.screenshot(path=SHOTS+'/v2-10-world.png')
+        pg.click('#nav [data-t=more]');pg.wait_for_selector('#ql');pg.screenshot(path=SHOTS+'/v2-11b-more-quality.png')
+        q=pg.evaluate("(()=>{var o={};['low','mid','high'].forEach(k=>{City.setQuality(k);o[k]=[City.cfg.fps,City.cfg.K,City.cfg.dpr,City.cfg.ppl]});City.setQuality('auto');return o})()")
+        ck(q['low'][0]==30 and q['high'][1]==2 and q['mid'][2]==1.5 and q['low'][3]<q['high'][3],'quality levels differ: %s'%q)
         # إعادة تحميل
         gold_before=snap(pg)['resources']['gold']['amount'];hq=[x for x in snap(pg)['buildings'] if x['code']=='hq'][0]['level']
         pg.reload();pg.wait_for_selector('#cv');pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");s2=snap(pg)

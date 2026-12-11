@@ -109,3 +109,5 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 #wp{position:absolute;inset:0;padding:calc(132px + env(safe-area-inset-top)) 8px 96px;display:flex}
 .rs i .ic{margin-inline-start:2px;opacity:.7}
 .layer.top{padding-top:calc(58px + env(safe-area-inset-top))}
+.fly{position:fixed;z-index:95;pointer-events:none;transition:transform .8s cubic-bezier(.4,.1,.2,1),opacity .8s;filter:drop-shadow(0 0 6px #ffd45a)}
+#nav button.lk{opacity:.5}
