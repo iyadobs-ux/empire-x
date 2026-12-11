@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -304,4 +304,26 @@ AL=$(as $U1 "select (v2_ally_create('Conc','CC'))->>'id'"); as $U2 "select v2_al
 P -c "delete from v2_aid_log; update empire_resources set amount=100000 where empire_id='$E1' and res_code='food'" >/dev/null
 ( as $U1 "select v2_aid_send('$E2','food',15000)" > /tmp/a1.txt & as $U1 "select v2_aid_send('$E2','food',15000)" > /tmp/a2.txt & wait )
 ok "$(cat /tmp/a1.txt /tmp/a2.txt | grep -c true)" 1 "مساعدات متزامنة: لا تجاوز للسقف اليومي"
+# ===== 0107: أحداث/مهام دورية/موسم/عودة =====
+P -c "delete from v2_battles; delete from v2_trade_offers; delete from v2_aid_log; delete from v2_periodic_claims; update empire_state set last_seen_at=null, return_claimed_at=null where empire_id in ('$E1','$E2')" >/dev/null
+ok "$(as $U1 "select v2_periodic_claim('d_trade')" | grep -c QUEST_NOT_MET)" 1 "مهمة يومية غير مكتملة"
+OFX=$(as $U1 "select (v2_trade_post('wood',1000,1200))->>'id'"); as $U2 "select v2_trade_buy($OFX)" >/dev/null
+ok "$(as $U1 "select v2_periodic_claim('d_trade')" | grep -c true)" 1 "مهمة يومية مكتملة بعد صفقة فعلية"
+ok "$(as $U1 "select v2_periodic_claim('d_trade')" | grep -c ALREADY_CLAIMED)" 1 "لا استلام مزدوج في اليوم"
+P -c "update v2_periodic_claims set period_key='2000-01-01'" >/dev/null
+ok "$(as $U1 "select v2_periodic_claim('d_trade')" | grep -c true)" 1 "يوم جديد يسمح بالاستلام"
+ok "$(as $U1 "select (v2_season_info())->>'season'")" 1 "موسم"
+P -c "insert into v2_events (title_ar,starts_at,ends_at,mod_target,mod_value,state) values ('حصاد',now()-interval '1 hour',now()+interval '2 days','mod.prod_mult',0.1,'published'),('مسودة',now()-interval '1 hour',now()+interval '2 days',null,null,'draft')" >/dev/null
+EV=$(V "select id from v2_events where state='published'")
+ok "$(as $U1 "select jsonb_array_length((v2_world_hub())->'events')")" 1 "المسودة لا تظهر"
+ok "$(as $U1 "select v2_event_join($EV)" | grep -c true)" 1 "انضمام لحدث"
+ok "$(as $U1 "select v2_event_join($EV)" | grep -c ALREADY_CLAIMED)" 1 "لا انضمام مزدوج"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and target='mod.prod_mult' and value=0.1")" 1 "الحدث يضيف تأثير إنتاج فعليًا"
+ok "$(as $U1 "insert into v2_events(title_ar,starts_at,ends_at,state) values ('x',now(),now()+interval '1 day','published')" | grep -c 'permission denied')" 1 "لا إنشاء أحداث من العميل"
+ok "$(as $U1 "select (v2_checkin())->>'away_h'")" 0 "أول دخول بلا مكافأة"
+P -c "update empire_state set last_seen_at=now()-interval '30 hours' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_checkin())->'reward'->>'gold'")" 3000 "مكافأة العودة"
+P -c "update empire_state set last_seen_at=now()-interval '30 hours' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_checkin())->>'reward'")" "" "لا مكافأة عودة متكررة خلال 7 أيام"
+ok "$(as $U1 "select v2_quest_claim('ach_first_win','ach-000001')" | grep -c NOT_COMPLETED)" 1 "إنجاز غير مكتمل"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
