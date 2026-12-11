@@ -23,30 +23,34 @@ def ck(c,msg):
     if c:P+=1
     else:F+=1;print('FAIL',msg)
 def tap(pg,code):
-    pos={'hq':(180,200),'treasury':(262,150),'farm':(92,158),'lumberyard':(68,262),'quarry':(292,262),'mine':(232,332),'warehouse':(122,338)}[code]
-    r=pg.evaluate("(p)=>{var c=City.cv,b=c.getBoundingClientRect();return[b.left+(City.ox+p[0]*City.sc)/City.dpr,b.top+(City.oy+(p[1]-8)*City.sc)/City.dpr]}",list(pos))
+    pg.evaluate("(c)=>City.focus(c)",code);pg.wait_for_timeout(150)
+    r=pg.evaluate("(c)=>{var p=City.pos(c),b=City.cv.getBoundingClientRect();return[b.left+p[0],b.top+p[1]]}",code)
     pg.mouse.click(r[0],r[1])
 def snap(pg):return pg.evaluate("window.__exv2.S.snap")
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)));pg.on('response',lambda r:print('R',r.status,r.url[-70:]) if r.status>=400 else None)
-        pg.goto(url);pg.wait_for_selector('#em');pg.screenshot(path=SHOTS+'/v2-01-login.png')
+        pg.goto(url);pg.wait_for_selector('#sk');pg.wait_for_timeout(2500);pg.screenshot(path=SHOTS+'/v2-00-intro.png');ck(pg.is_visible('#st'),'intro start button');pg.click('#sk');pg.wait_for_selector('#em');pg.wait_for_timeout(600);pg.screenshot(path=SHOTS+'/v2-01-login.png');ck(pg.evaluate("localStorage.getItem('exv2.intro')")=='1','intro skip remembered')
         pg.click('[data-m=signup]');pg.fill('#em','dup@example.test');pg.fill('#pw','pass12345');pg.click('#go');pg.wait_for_selector('[data-s]');pg.evaluate("API.logout();location.reload()");pg.wait_for_selector('#em')
         pg.click('[data-m=signup]');pg.fill('#em','dup@example.test');pg.fill('#pw','otherpass1');pg.click('#go');pg.wait_for_function("document.querySelector('#er').textContent.includes('مسجّل مسبقًا')");ck(True,'repeated signup -> Arabic message')
         pg.click('[data-m=login]');pg.fill('#em','nobody@example.test');pg.fill('#pw','whatever123');pg.click('#go');pg.wait_for_function("document.querySelector('#er').textContent.includes('غير صحيحة')");ck(True,'invalid login Arabic message')
         pg.click('#eye');ck(pg.get_attribute('#pw','type')=='text','show password');pg.click('#fp');pg.wait_for_function("document.querySelector('#er').textContent.includes('رابط الاستعادة')");ck(True,'forgot password flow')
         pg.click('[data-m=signup]');pg.fill('#em','player1@example.test');pg.fill('#pw','pass12345');pg.click('#go')
         pg.wait_for_selector('[data-s]');ck(True,'servers');pg.screenshot(path=SHOTS+'/v2-02-servers.png');pg.click('[data-s]')
-        pg.fill('#n1','دولة الصقر');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.click('#nx');pg.click('#p1 button:nth-child(3)');pg.screenshot(path=SHOTS+'/v2-03-flag.png');pg.click('#nx')
-        pg.wait_for_timeout(300);0 and print('DBG',pg.evaluate('JSON.stringify([window.__exv2.S.fnd.server,(window.__exv2.S.fnd.cells||[]).length,window.__exv2.S.fnd.sug])'),pg.evaluate('(async()=>{try{var r=await API.select("land_cells?select=id&limit=2");return JSON.stringify(r)+API.online}catch(e){return "ERR "+e.message}})()'),pg.inner_text('#er'),pg.evaluate('document.querySelector("#mp").innerHTML.slice(0,200)'),pg.evaluate("document.querySelectorAll('svg.hex polygon').length"));pg.wait_for_selector('svg.hex polygon[stroke="#f1d77a"]');pg.screenshot(path=SHOTS+'/v2-04-location.png')
+        pg.wait_for_timeout(700);pg.screenshot(path=SHOTS+'/v2-03a-servers.png');pg.fill('#n1','دولة الصقر');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.wait_for_timeout(500);pg.screenshot(path=SHOTS+'/v2-03b-identity.png');pg.click('#nx')
+        pg.wait_for_selector('#st .sc');pg.click('#st [data-v=military]');ck(pg.evaluate("window.__exv2.S.fnd.style")=='military','ruler style chosen');pg.wait_for_timeout(500);pg.screenshot(path=SHOTS+'/v2-03c-ruler.png');pg.click('#nx')
+        pg.wait_for_selector('#fb');pg.click('#p1 button:nth-child(3)');pg.click('#pt [data-v=cross]');pg.wait_for_timeout(1500);pg.screenshot(path=SHOTS+'/v2-03d-flag.png');pg.click('#nx')
+        pg.wait_for_selector('#mp canvas');pg.wait_for_function("window.__exv2.S.fnd.sug&&window.__exv2.S.fnd.sug.length>0");pg.wait_for_timeout(800)
         ck(pg.is_disabled('#go'),'founding disabled before selecting')
-        pg.click('svg.hex polygon[stroke="#f1d77a"] >> nth=0',force=True);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.click('#go')
-        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(600);pg.screenshot(path=SHOTS+'/v2-05-city-start.png')
+        pt=pg.evaluate("(()=>{var id=window.__exv2.S.fnd.sug[0].cell_id;return[id]})()")
+        xy=pg.evaluate("(id)=>{var m=window.__exv2.S.map;return m&&m.pt?m.pt(id):null}",pt[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(500);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.screenshot(path=SHOTS+'/v2-03e-land.png');pg.click('#go')
+        pg.wait_for_selector('#ent');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-04-founded.png');pg.click('#ent')
+        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png')
         s=snap(pg);ck(s['empire']['name']=='دولة الصقر','empire name from server');ck(s['protection']['state']=='active','protection active')
         ck(float(s['resources']['gold']['amount'])>=100000,'start gold from server')
         # أول بناء: القصر
-        tap(pg,'hq');pg.wait_for_selector('#bu');pg.click('#bu');pg.wait_for_function("window.__exv2.S.snap.queue.length===1");ck(True,'hq upgrade queued')
+        tap(pg,'hq');pg.wait_for_timeout(500);pg.wait_for_selector('#bu');pg.click('#bu');pg.wait_for_function("window.__exv2.S.snap.queue.length===1");ck(True,'hq upgrade queued')
         pg.wait_for_timeout(3500);pg.wait_for_function("window.__exv2.sync().then(()=>window.__exv2.S.snap.buildings.find(b=>b.code==='hq').level>=2)",timeout=15000);ck(True,'hq lv2 after time')
         pg.wait_for_selector('#cq.pulse');pg.screenshot(path=SHOTS+'/v2-06-quest-ready.png');pg.click('#cq');pg.click('[data-q=ftue_q1]');pg.wait_for_function("window.__exv2.S.ftue.quests.find(q=>q.code==='ftue_q1').claimed");ck(True,'q1 claimed')
         g=float(snap(pg)['resources']['gems']['amount']);ck(g>=520,'gems reward server-side %s'%g)
@@ -57,8 +61,8 @@ def main():
         pg.click('#nav [data-t=city]');pg.click('#cq');pg.click('[data-q=ftue_q2]');pg.wait_for_selector('.ov');pg.wait_for_timeout(300);pg.screenshot(path=SHOTS+'/v2-08-achievement.png');ck(True,'celebration shown');pg.click('#okc')
         ck(snap(pg)['state']['onboarding_step']==6,'ftue step 6')
         # الحماية
-        pg.click('#nav [data-t=def]');pg.wait_for_selector('#ep');pg.screenshot(path=SHOTS+'/v2-09-protection.png')
-        pg.click('#nav [data-t=world]');pg.wait_for_selector('svg.hex polygon');pg.wait_for_timeout(300);pg.screenshot(path=SHOTS+'/v2-10-world.png')
+        pg.click('#nav [data-t=def]');pg.wait_for_selector('#ep');ck(pg.is_disabled('#ep'),'manual end locked before readiness');pg.screenshot(path=SHOTS+'/v2-09-protection.png')
+        pg.click('#nav [data-t=world]');pg.wait_for_selector('#wm canvas');pg.wait_for_timeout(1800);pg.screenshot(path=SHOTS+'/v2-10-world.png')
         # إعادة تحميل
         gold_before=snap(pg)['resources']['gold']['amount'];hq=[x for x in snap(pg)['buildings'] if x['code']=='hq'][0]['level']
         pg.reload();pg.wait_for_selector('#cv');pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");s2=snap(pg)

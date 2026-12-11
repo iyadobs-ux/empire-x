@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -144,7 +144,9 @@ ok "$(V "select protection_state||'/'||protection_ended_reason from empire_state
 P -c "update empire_state set protection_state='active', protection_ended_reason=null, protection_ends_at=now()+interval '9 days', hq_level=8, power=20000, ftue_completed_at=now(), last_settled_at=now() where empire_id='$E2'" >/dev/null
 P -c "select v2_settle_at('$E2', now()+interval '1 hour')" >/dev/null
 ok "$(V "select protection_ended_reason from empire_state where empire_id='$E2'")" "" "الجاهزية لا تتحقق إن كانت القوة المحسوبة أقل (القوة تُحسب من المباني)"
-ok "$(as $U3 "select v2_end_protection_early('prot-end-0001')" | grep -c '"ok": true')" 1 "إنهاء الحماية طوعًا"
+ok "$(as $U3 "select v2_end_protection_early('prot-end-0001')" | grep -c 'PROTECTION_NOT_READY')" 1 "إنهاء الحماية مرفوض قبل الجاهزية (0102)"
+V "update empire_state set hq_level=8, power=20000, ftue_completed_at=now() where empire_id=(select id from empires where user_id='$U3')" >/dev/null
+ok "$(as $U3 "select v2_end_protection_early('prot-end-0001')" | grep -c '"ok": true')" 1 "إنهاء الحماية طوعًا بعد الجاهزية"
 ok "$(V "select protection_ended_reason from empire_state s join empires e on e.id=s.empire_id where e.user_id='$U3'")" player "سبب الإنهاء: player"
 
 # ===== اللقطة =====
