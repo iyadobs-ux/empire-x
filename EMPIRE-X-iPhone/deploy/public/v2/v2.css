@@ -195,3 +195,16 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .frame{box-shadow:0 0 0 1px #d7a84099,0 4px 14px #0009!important}
 .st3{padding-top:calc(104px + env(safe-area-inset-top))!important;padding-bottom:76px!important;gap:8px!important}
 @media (orientation:landscape) and (max-height:520px){.st3{padding-top:calc(86px + env(safe-area-inset-top))!important}}
+
+/* Visual final pass 01: scope game chrome, preserve intro branding, accessible controls. */
+#app #logo{font-size:17px;line-height:20px;letter-spacing:3px}
+#app .layer .logo{position:relative;inset:auto;line-height:1.15;font-size:clamp(32px,9vw,64px);letter-spacing:2px}
+#hud .hbtn{width:44px!important;height:44px!important;flex-shrink:0}
+#hud .hbtn svg{width:21px;height:21px}
+#nav button:focus-visible,#hud button:focus-visible,.tile:focus-visible,.decbar:focus-visible{outline:2px solid #fff0a8;outline-offset:2px}
+#hud .rs i{font-size:10px!important}
+#hud .rs b{font-size:12px!important}
+.st3{padding-top:calc(120px + env(safe-area-inset-top))!important}
+#adv .bub{max-height:24vh;overflow:auto;overscroll-behavior:contain}
+@media(max-width:360px){#hud .hbtn{width:40px!important;height:44px!important}#hud .hrow{gap:3px}.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(orientation:landscape) and (max-height:520px){.st3{padding-top:calc(120px + env(safe-area-inset-top))!important}}
