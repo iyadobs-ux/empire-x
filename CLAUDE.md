@@ -38,3 +38,5 @@
 - قرارات المالك المعتمدة 2026-12-11: خريطة سداسية، ترحيل اختياري، منحنى B مبدئي، أصول مجانية مرخصة، بنية دفع متعددة المزودين (لا دفع حقيقي)، حدود القاصرين مؤجلة للمراجعة القانونية.
 - **واجهة v2** (2026-12-11): `EMPIRE-X-iPhone/deploy/public/v2/` (index.html, api.js, city.js, app.js, v2.css؛ بلا بناء). تعمل على RPC فقط. اختبار: `python3 EMPIRE-X-iPhone/tests/v2-ui/run.py` (Playwright + شيم محلي فوق PG16 حقيقي، 29/29) + لقطات `docs/v2/screens/`. اختبار التراجع: `tests/v2-rollback.pg16.sh` (15/15). الفرع مرفوع إلى GitHub.
 - المفتوح: حذف بيانات الاختبار على Staging (رُفض من نظام الأذونات رغم موافقة المالك)، رابط Vercel معاينة (غير مؤكد)، اختبار حي على Staging.
+
+- **الفرع البصري** (2026-12-11): `design/empire-x-2.0-visual` — واجهة v2 السينمائية (icons/audio/scene/worldmap/city.js) + ترحيل 0102 (بوابة جاهزية الحماية) على Staging. لا تعمّم التصميم قبل اعتماد المالك. الاختبار: `python3 EMPIRE-X-iPhone/tests/v2-ui/run.py` (37/37). الحالة: `docs/v2/PROJECT_STATUS.md`.
