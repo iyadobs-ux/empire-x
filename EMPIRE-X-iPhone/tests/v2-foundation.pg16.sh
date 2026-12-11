@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -225,4 +225,13 @@ ok "$(as $U5 "select count(*) from v2_decision_log")" 0 "RLS: سجل قرارا�
 ok "$(as $U5 "select (v2_ftue_skip('skip-0000001'))->>'step'")" 6 "تخطي FTUE"
 ok "$(as $U5 "select (v2_ftue_skip('skip-0000001'))->>'step'")" 6 "idempotency التخطي"
 
+# ===== 0103: تأثيرات التوجه/التضاريس + مباني جديدة =====
+ok "$(V "select count(*) from building_defs where code in ('energy_plant','water_well','pharmacy','market','barracks')")" 5 "مباني 0103"
+ok "$(V "select g_cost from building_defs where code='farm'")" 1.45 "نمو التكلفة 1.45"
+ok "$(V "select count(*)=count(distinct code) from buildings where empire_id='$E4'")" t "لا تكرار مباني"
+P -c "update empires set ruler_style='industrial' where id='$E4'" >/dev/null
+M1=$(V "select v2_res_mult('$E4','iron')"); P -c "update empires set ruler_style='economic' where id='$E4'" >/dev/null; M2=$(V "select v2_res_mult('$E4','iron')")
+ok "$(V "select $M1 > $M2")" t "توجه صناعي يرفع الحديد"
+ok "$(V "select v2_res_mult('$E4','gems') between 1 and 1.2")" t "حد المضاعف"
+ok "$(as $U4 "select v2_res_mult('$E4','iron')" | grep -c 'permission denied')" 1 "v2_res_mult غير قابلة للاستدعاء من العميل"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
