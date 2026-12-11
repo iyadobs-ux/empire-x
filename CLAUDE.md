@@ -40,3 +40,5 @@
 - المفتوح: حذف بيانات الاختبار على Staging (رُفض من نظام الأذونات رغم موافقة المالك)، رابط Vercel معاينة (غير مؤكد)، اختبار حي على Staging.
 
 - **الفرع البصري** (2026-12-11): `design/empire-x-2.0-visual` — واجهة v2 السينمائية (icons/audio/scene/worldmap/city.js) + ترحيل 0102 (بوابة جاهزية الحماية) على Staging. لا تعمّم التصميم قبل اعتماد المالك. الاختبار: `python3 EMPIRE-X-iPhone/tests/v2-ui/run.py` (40/40). الحالة: `docs/v2/PROJECT_STATUS.md`.
+
+- **حالة 0103–0110** (2026-12-11، الفرع البصري): Staging مطبّق حتى 0108. محلي فقط (جاهز، غير مطبّق، بانتظار موافقة المالك الصريحة بعد رفض آلي): `0109_v2_synthetic_abuse` و`0110_v2_loot_cap_suggest`. اختبارات: `tests/v2-foundation.pg16.sh` 221/221، `tests/v2-ui/run.py` 47/47، `tests/v2-ui/admin_run.py` 17/17، `tests/v2-load.pg16.sh`. اختبار Staging الحي المُراجَع (3 حسابات اصطناعية، معاملة تُلغى) نجح للهجوم/المعاهدة/التحالف/المساعدة/التجارة/مكافأة العودة. أنظر `docs/v2/PROJECT_STATUS.md` و`CLOSED_LAUNCH_READINESS.md`.
