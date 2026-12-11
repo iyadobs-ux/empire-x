@@ -39,6 +39,6 @@ def main():
         cv2.imwrite(str(OUT/rel.with_suffix(".webp")),im,[cv2.IMWRITE_WEBP_QUALITY,90])
         a["status"]="ready";n+=1;print("✓",a["id"])
     json.dump(M,open(R/"manifest.json","w"),ensure_ascii=False,indent=1)
-    json.dump([{k:a[k] for k in("id","file","w","h","layer","z","anchor","pos","cat","status") if k in a} for a in M],open(OUT.parent/"manifest.public.json","w"),ensure_ascii=False)
+    json.dump([{k:a[k] for k in("id","file","w","h","layer","z","anchor","pos","cat","status","y") if k in a} for a in M],open(OUT.parent/"manifest.public.json","w"),ensure_ascii=False)
     print(n,"imported")
 main()
