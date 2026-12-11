@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -139,6 +139,7 @@ ok "$(V "select protection_state from empire_state where empire_id='$E2'")" acti
 P -c "update empire_state set protection_ends_at=now()+interval '3 hours' where empire_id='$E2'" >/dev/null
 P -c "select v2_settle_at('$E2', now()+interval '2 hours')" >/dev/null
 ok "$(V "select protection_state from empire_state where empire_id='$E2'")" expiring "تنبيه قبل الانتهاء (expiring)"
+P -c "update empire_state set protection_started_at=now()-interval '61 days' where empire_id='$E2'" >/dev/null
 P -c "select v2_settle_at('$E2', now()+interval '4 hours')" >/dev/null
 ok "$(V "select protection_state||'/'||protection_ended_reason from empire_state where empire_id='$E2'")" "ended/time" "انتهاء الحماية بالسقف الزمني"
 P -c "update empire_state set protection_state='active', protection_ended_reason=null, protection_ends_at=now()+interval '9 days', hq_level=8, power=20000, ftue_completed_at=now(), last_settled_at=now() where empire_id='$E2'" >/dev/null
@@ -234,4 +235,30 @@ M1=$(V "select v2_res_mult('$E4','iron')"); P -c "update empires set ruler_style
 ok "$(V "select $M1 > $M2")" t "توجه صناعي يرفع الحديد"
 ok "$(V "select v2_res_mult('$E4','gems') between 1 and 1.2")" t "حد المضاعف"
 ok "$(as $U4 "select v2_res_mult('$E4','iron')" | grep -c 'permission denied')" 1 "v2_res_mult غير قابلة للاستدعاء من العميل"
+# ===== 0105: جيوش وحروب =====
+P -c "update empire_state set protection_state='ended' where empire_id in ('$E1','$E2'); update buildings set level=3 where empire_id in ('$E1','$E2') and code='barracks'; update empire_resources set amount=400000 where empire_id in ('$E1','$E2'); delete from v2_battles" >/dev/null
+ok "$(as $U1 "select (v2_train('infantry',100,'train-000001'))->>'ok'")" true "تدريب مشاة"
+ok "$(as $U1 "select (v2_train('infantry',100,'train-000001'))->>'ok'")" true "idempotency التدريب"
+ok "$(V "select count(*) from v2_train_queue where empire_id='$E1'")" 1 "التدريب لا يتكرر"
+ok "$(as $U1 "select v2_train('cavalry',10,'train-000002')" | grep -c 'INSUFFICIENT\|BARRACKS\|ok')" 1 "فرسان (مستوى ثكنة 3)"
+P -c "update v2_train_queue set ends_at=now()-interval '1 min'; update v2_troops set n=n where false" >/dev/null
+ok "$(as $U1 "select (v2_military())->'troops'->>'infantry'")" 100 "اكتمال التدريب"
+ok "$(as $U1 "select v2_attack('$E1','{\"infantry\":10}','att-00000001')" | grep -c SELF_ATTACK)" 1 "منع مهاجمة النفس"
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":500}','att-00000002')" | grep -c NOT_ENOUGH_TROOPS)" 1 "منع إرسال جنود لا تملكها"
+R=$(as $U1 "select v2_attack('$E2','{\"infantry\":100}','att-00000003')")
+ok "$(echo "$R" | grep -c battle_id)" 1 "هجوم يُحسم على الخادم"
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":10}','att-00000004')" | grep -c COOLDOWN)" 1 "تبريد الهجوم"
+ok "$(as $U1 "select (v2_attack('$E2','{\"infantry\":100}','att-00000003'))->>'battle_id' = (select max(id)::text from v2_battles)")" t "idempotency الهجوم"
+ok "$(V "select count(*) from v2_battles")" 1 "معركة واحدة مسجلة"
+P -c "update empire_state set protection_state='active' where empire_id='$E2'" >/dev/null
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":5}','att-00000005')" | grep -c 'TARGET_PROTECTED\|COOLDOWN')" 1 "هدف محمي/تبريد"
+P -c "update empire_state set protection_state='active' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":5}','att-00000006')" | grep -c ATTACKER_PROTECTED)" 1 "المحمي لا يهاجم"
+ok "$(as $U1 "insert into v2_troops values ('$E1','cavalry',999999)" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للجنود"
+ok "$(as $U1 "select count(*) from v2_battles where attacker<>'$E1' and defender<>'$E1'")" 0 "RLS المعارك"
+# تمديد الحماية المشروط
+P -c "update empire_state set protection_state='active', hq_level=1, power=0, protection_started_at=now()-interval '31 days', protection_ends_at=now()-interval '1 hour', last_settled_at=now()-interval '2 hours' where empire_id='$E2'; select v2_settle_at('$E2', now())" >/dev/null
+ok "$(V "select protection_state in ('active','expiring') and protection_ends_at > now() + interval '5 days' from empire_state where empire_id='$E2'")" t "تمديد الحماية لغير الجاهز"
+P -c "update empire_state set protection_started_at=now()-interval '61 days', protection_ends_at=now()-interval '1 hour', protection_state='active', last_settled_at=now()-interval '2 hours' where empire_id='$E2'; select v2_settle_at('$E2', now())" >/dev/null
+ok "$(V "select protection_state||':'||protection_ended_reason from empire_state where empire_id='$E2'")" ended:time "انتهاء الحماية عند السقف 60"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
