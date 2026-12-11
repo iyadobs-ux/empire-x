@@ -9,12 +9,12 @@ var NAME={hq:['القصر','Palace'],treasury:['الخزينة','Treasury'],mark
 var C={lang:'ar',data:null,sel:null,hint:null,view:{s:1,x:0,y:0},parts:[],rings:[],t:0,low:false,dpr:1,dead:false,cin:0};
 C.setLang=function(l){C.lang=l};
 C.resolve=function(q){if(q&&q!=='auto')return q;var n=navigator.hardwareConcurrency||4,m=navigator.deviceMemory||4;return(n<=4||m<=2)?'low':(n<=6||m<=4)?'mid':'high'};
-C.setQuality=function(q){C.q=q;C.lv=C.resolve(q);C.low=C.lv==='low'};C.setQuality(localStorage.getItem('exv2.q')||'auto');
+var CFG={low:{fps:30,K:1,dpr:1,ppl:0},mid:{fps:45,K:2,dpr:1.5,ppl:20},high:{fps:60,K:2,dpr:2,ppl:40}};C.setQuality=function(q){C.q=q;C.lv=C.resolve(q);C.low=C.lv==='low';C.cfg=CFG[C.lv]};C.setQuality(localStorage.getItem('exv2.q')||'auto');
 var TOP=112,BOT=92;
 function minS(){return Math.max(C.w/PW,.45*(C.h-TOP-BOT)/PH)}function defS(){return(C.h-TOP-BOT)/PH}
 function clamp(){var v=C.view;v.s=Math.max(minS(),Math.min(1.7,v.s));var w=PW*v.s,h=PH*v.s;v.x=w<=C.w?(C.w-w)/2:Math.min(0,Math.max(C.w-w,v.x));v.y=h<=C.h-TOP-BOT?TOP+((C.h-TOP-BOT)-h)/2:Math.min(TOP,Math.max(C.h-BOT-h,v.y))}
 function toS(p){return[C.view.x+p[0]*C.view.s,C.view.y+p[1]*C.view.s]}
-function resize(){var r=C.cv.getBoundingClientRect();C.dpr=Math.min(window.devicePixelRatio||1,2);C.w=r.width;C.h=r.height;C.cv.width=r.width*C.dpr;C.cv.height=r.height*C.dpr;if(!C.view.init){C.view.s=defS();C.view.x=C.w/2-830*C.view.s;C.view.y=TOP;C.view.init=1}clamp()}
+function resize(){var r=C.cv.getBoundingClientRect();C.dpr=Math.min(window.devicePixelRatio||1,C.cfg.dpr);C.w=r.width;C.h=r.height;C.cv.width=r.width*C.dpr;C.cv.height=r.height*C.dpr;if(!C.view.init){C.view.s=defS();C.view.x=C.w/2-830*C.view.s;C.view.y=TOP;C.view.init=1}clamp()}
 function bs(code){return C.data&&C.data.buildings.find(function(b){return b.code===code})}
 function nmOf(code){var b=bs(code),n=NAME[code]||[code,code];return b&&(b.name_ar||b.name_en)?(C.lang==='ar'?(b.name_ar||n[0]):(b.name_en||n[1])):(C.lang==='ar'?n[0]:n[1])}
 function qOf(code){return C.data&&C.data.queue&&C.data.queue.find(function(q){return q.code===code})}
@@ -69,7 +69,7 @@ C.mount=function(cv,onTap){C.cv=cv;C.cx=cv.getContext('2d');C.onTap=onTap;C.dead
  cancelAnimationFrame(C.raf);C.raf=requestAnimationFrame(draw)};
 C.unmount=function(){C.dead=true;cancelAnimationFrame(C.raf);window.removeEventListener('resize',resize)};
 C.update=function(d){C.data=d;if(d&&d.queue)d.queue.forEach(function(q){q.tot=q.total_s})};
-C.select=function(k){C.sel=k};C.setHint=function(h){C.hint=h};
+C.select=function(k){C.sel=k};C.focus=function(code){var p=SL[code];if(!p)return;var v=C.view;v.x=C.w/2-p[0]*v.s;v.y=TOP+(C.h-TOP-BOT)/2-p[1]*v.s;clamp()};C.setHint=function(h){C.hint=h};
 C.pos=function(code){var p=SL[code];if(!p)return null;var s=toS(p);return[s[0],s[1]]};
 C.burst=function(code){var p=SL[code]||SL.hq;C.rings.push({x:p[0],y:p[1],t:0});C.sp=C.sp||[];for(var i=0;i<30;i++){var a=Math.random()*6.28,sp=1+Math.random()*3;C.sp.push({x:p[0],y:p[1],vx:Math.cos(a)*sp,vy:Math.sin(a)*sp-1.5,l:1})}};
 C.cinematic=function(){C.cin=1};
