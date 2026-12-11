@@ -1,0 +1,82 @@
+#!/usr/bin/env python3
+"""اختبار رحلة لاعب جديد كاملة (Playwright + Chromium) على واجهة v2 فوق PG16 محلي حقيقي عبر الشيم. لا شبكة خارجية."""
+import subprocess,os,sys,time,re,json
+sys.path.insert(0,os.path.dirname(__file__))
+import shim
+from playwright.sync_api import sync_playwright
+R=os.path.normpath(os.path.join(os.path.dirname(__file__),'..','..'));SHOTS=os.path.join(R,'..','docs','v2','screens');os.makedirs(SHOTS,exist_ok=True)
+E=dict(os.environ,PGHOST='localhost',PGPORT=os.environ.get('PGPORT','5461'),PGUSER='postgres')
+def sh(cmd):return subprocess.run(cmd,shell=True,env=E,capture_output=True,text=True)
+def setup():
+    sh('dropdb --if-exists v2ui;createdb v2ui')
+    pre="""do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;do $$ begin create role service_role nologin; exception when duplicate_object then null; end $$;
+create schema auth;create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,encrypted_password text default 'X',raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{"provider":"email"}',last_sign_in_at timestamptz,email_confirmed_at timestamptz,created_at timestamptz default now());
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;"""
+    open('/tmp/_pre.sql','w').write(pre)
+    for f in ['/tmp/_pre.sql',R+'/supabase/prod/_baseline_production_0001_0004.sql',R+'/supabase/prod/02_upgrade_0005_0009.sql',R+'/supabase/migrations/0100_v2_foundation.sql',R+'/supabase/migrations/0101_v2_decisions_quests.sql']:
+        p=sh('psql -X -q -v ON_ERROR_STOP=1 -d v2ui -f '+f)
+        if p.returncode and 'baseline' not in f and '02_upgrade' not in f:print(p.stderr);sys.exit(2)
+    sh("""psql -X -q -d v2ui -c "insert into servers(id,name,max_players,status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','سيرفر الاختبار',100,'open'); update servers set status='open'; select v2_seed_land(id,10) from servers;" """)
+P=F=0
+def ck(c,msg):
+    global P,F
+    if c:P+=1
+    else:F+=1;print('FAIL',msg)
+def tap(pg,code):
+    pos={'hq':(180,200),'treasury':(262,150),'farm':(92,158),'lumberyard':(68,262),'quarry':(292,262),'mine':(232,332),'warehouse':(122,338)}[code]
+    r=pg.evaluate("(p)=>{var c=City.cv,b=c.getBoundingClientRect();return[b.left+(City.ox+p[0]*City.sc)/City.dpr,b.top+(City.oy+(p[1]-8)*City.sc)/City.dpr]}",list(pos))
+    pg.mouse.click(r[0],r[1])
+def snap(pg):return pg.evaluate("window.__exv2.S.snap")
+def main():
+    setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)));pg.on('response',lambda r:print('R',r.status,r.url[-70:]) if r.status>=400 else None)
+        pg.goto(url);pg.wait_for_selector('#em');pg.screenshot(path=SHOTS+'/v2-01-login.png')
+        pg.click('[data-m=signup]');pg.fill('#em','player1@example.test');pg.fill('#pw','pass12345');pg.click('#go')
+        pg.wait_for_selector('[data-s]');ck(True,'servers');pg.screenshot(path=SHOTS+'/v2-02-servers.png');pg.click('[data-s]')
+        pg.fill('#n1','دولة الصقر');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.click('#nx');pg.click('#p1 button:nth-child(3)');pg.screenshot(path=SHOTS+'/v2-03-flag.png');pg.click('#nx')
+        pg.wait_for_timeout(300);0 and print('DBG',pg.evaluate('JSON.stringify([window.__exv2.S.fnd.server,(window.__exv2.S.fnd.cells||[]).length,window.__exv2.S.fnd.sug])'),pg.evaluate('(async()=>{try{var r=await API.select("land_cells?select=id&limit=2");return JSON.stringify(r)+API.online}catch(e){return "ERR "+e.message}})()'),pg.inner_text('#er'),pg.evaluate('document.querySelector("#mp").innerHTML.slice(0,200)'),pg.evaluate("document.querySelectorAll('svg.hex polygon').length"));pg.wait_for_selector('svg.hex polygon[stroke="#f1d77a"]');pg.screenshot(path=SHOTS+'/v2-04-location.png')
+        ck(pg.is_disabled('#go'),'founding disabled before selecting')
+        pg.click('svg.hex polygon[stroke="#f1d77a"] >> nth=0',force=True);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.click('#go')
+        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(600);pg.screenshot(path=SHOTS+'/v2-05-city-start.png')
+        s=snap(pg);ck(s['empire']['name']=='دولة الصقر','empire name from server');ck(s['protection']['state']=='active','protection active')
+        ck(float(s['resources']['gold']['amount'])>=100000,'start gold from server')
+        # أول بناء: القصر
+        tap(pg,'hq');pg.wait_for_selector('#bu');pg.click('#bu');pg.wait_for_function("window.__exv2.S.snap.queue.length===1");ck(True,'hq upgrade queued')
+        pg.wait_for_timeout(3500);pg.wait_for_function("window.__exv2.sync().then(()=>window.__exv2.S.snap.buildings.find(b=>b.code==='hq').level>=2)",timeout=15000);ck(True,'hq lv2 after time')
+        pg.wait_for_selector('#cq.pulse');pg.screenshot(path=SHOTS+'/v2-06-quest-ready.png');pg.click('#cq');pg.click('[data-q=ftue_q1]');pg.wait_for_function("window.__exv2.S.ftue.quests.find(q=>q.code==='ftue_q1').claimed");ck(True,'q1 claimed')
+        g=float(snap(pg)['resources']['gems']['amount']);ck(g>=520,'gems reward server-side %s'%g)
+        tap(pg,'farm');pg.wait_for_selector('#bu');pg.click('#bu');pg.wait_for_function("window.__exv2.S.snap.queue.length===1");pg.wait_for_timeout(2500)
+        pg.wait_for_function("window.__exv2.sync().then(()=>window.__exv2.S.snap.buildings.find(b=>b.code==='farm').level>=1)",timeout=15000);ck(True,'farm built')
+        pg.click('#nav [data-t=state]');pg.wait_for_selector('[data-d=ftue_direction]');pg.screenshot(path=SHOTS+'/v2-07-decision.png');pg.click('[data-d=ftue_direction][data-o=industrial]')
+        pg.wait_for_function("window.__exv2.S.snap.state.direction==='industrial'");ck(True,'direction applied')
+        pg.click('#nav [data-t=city]');pg.click('#cq');pg.click('[data-q=ftue_q2]');pg.wait_for_selector('.ov');pg.wait_for_timeout(300);pg.screenshot(path=SHOTS+'/v2-08-achievement.png');ck(True,'celebration shown');pg.click('#okc')
+        ck(snap(pg)['state']['onboarding_step']==6,'ftue step 6')
+        # الحماية
+        pg.click('#nav [data-t=def]');pg.wait_for_selector('#ep');pg.screenshot(path=SHOTS+'/v2-09-protection.png')
+        pg.click('#nav [data-t=world]');pg.wait_for_selector('svg.hex polygon');pg.wait_for_timeout(300);pg.screenshot(path=SHOTS+'/v2-10-world.png')
+        # إعادة تحميل
+        gold_before=snap(pg)['resources']['gold']['amount'];hq=[x for x in snap(pg)['buildings'] if x['code']=='hq'][0]['level']
+        pg.reload();pg.wait_for_selector('#cv');pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");s2=snap(pg)
+        ck([x for x in s2['buildings'] if x['code']=='hq'][0]['level']==hq,'reload keeps hq level');ck(s2['empire']['name']=='دولة الصقر','reload keeps empire');ck(float(s2['resources']['gold']['amount'])>=float(gold_before)-1,'gold persists')
+        # انقطاع
+        ctx.set_offline(True);pg.evaluate("window.__exv2.sync()");pg.wait_for_function("!document.querySelector('#off').hidden",timeout=8000);ck(True,'offline banner');pg.screenshot(path=SHOTS+'/v2-11-offline.png')
+        ctx.set_offline(False);pg.evaluate("window.__exv2.sync()");pg.wait_for_function("document.querySelector('#off').hidden",timeout=8000);ck(True,'reconnected banner hidden')
+        # تلاعب
+        r=pg.evaluate("""async()=>{var A=window.__exv2.API,o={};var q=window.__exv2.S.snap;
+          try{await A.rpc('v2_build_start',{p_code:'hq',p_idem:'short'});o.noidem='ok'}catch(e){o.noidem=e.message}
+          try{await A.rpc('v2_speedup',{p_queue:'00000000-0000-0000-0000-000000000000',p_minutes:99999,p_idem:'abcdefgh1234'});o.sp='ok'}catch(e){o.sp=e.message}
+          try{await fetch(A.url+'/rest/v1/empire_resources',{method:'PATCH',headers:{apikey:'x','Content-Type':'application/json',Authorization:'Bearer '+A.session.access_token},body:JSON.stringify({amount:1e9})}).then(async r=>{o.patch=r.status+' '+(await r.text())})}catch(e){o.patch='err'}
+          try{await A.rpc('v2_found_empire',{p_server:window.__exv2.S.snap.empire.server_id,p_name:'ثانية',p_capital:'xx',p_ruler:'yy',p_style:'economic',p_flag:{},p_emblem:{},p_colors:{},p_cell:1,p_idem:'abcdefgh9999'});o.found2='ok'}catch(e){o.found2=e.message}
+          window.__exv2.S.snap.resources.gold.amount=9e9;await window.__exv2.sync();o.goldAfter=window.__exv2.S.snap.resources.gold.amount;return o}""")
+        print(json.dumps(r,ensure_ascii=False))
+        ck('IDEM_REQUIRED' in r['noidem'],'build without idem rejected');ck(r['sp']!='ok','speedup invalid rejected');ck(r['patch'].startswith('403') or 'permission' in r['patch'],'direct table write denied: '+r['patch'][:60]);ck(r['found2']!='ok','second empire rejected')
+        ck(float(r['goldAfter'])<1e8,'client-side tamper reverted by server sync')
+        # تجاوب
+        for w,h,n in [(360,640,'s'),(390,844,'m'),(768,1024,'t'),(1280,800,'d')]:
+            pg.set_viewport_size({'width':w,'height':h});pg.click('#nav [data-t=city]');pg.wait_for_timeout(500)
+            ov=pg.evaluate("document.documentElement.scrollWidth-window.innerWidth");ck(ov<=1,'no horizontal overflow %dx%d (%d)'%(w,h,ov));pg.screenshot(path=SHOTS+'/v2-resp-%s.png'%n)
+        ck(not errs,'no page errors: %s'%errs[:2])
+        b.close()
+    print('v2-ui: pass=%d fail=%d'%(P,F));sys.exit(1 if F else 0)
+main()
