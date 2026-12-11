@@ -13,9 +13,12 @@ B={ # code:(produces,base_out,cost,base_time_s,unlock_hq)  — من building_def
  'hq':(None,0,{'gold':3000,'wood':1500,'stone':1000},120,1),'treasury':('gold',900,{'gold':1200,'wood':600,'stone':400},60,1),
  'farm':('food',600,{'gold':1000,'wood':800},60,1),'lumberyard':('wood',500,{'gold':1000,'stone':500},60,1),
  'quarry':('stone',350,{'gold':1200,'wood':800},75,1),'mine':('iron',250,{'gold':1800,'wood':1000,'stone':800},90,2),
- 'warehouse':(None,0,{'gold':2000,'wood':1500,'stone':1000},90,2)}
-CAP={'gold':500000,'food':300000,'wood':300000,'stone':200000,'iron':150000}
-START={'gold':100000,'food':50000,'wood':50000,'stone':30000,'iron':25000}
+ 'warehouse':(None,0,{'gold':2000,'wood':1500,'stone':1000},90,2),
+ 'energy_plant':('energy',400,{'gold':2500,'stone':1200,'iron':600},120,3),'water_well':('water',400,{'gold':1500,'stone':900},90,3),
+ 'pharmacy':('medicine',120,{'gold':3000,'wood':1000,'stone':800},150,4),'market':('gold',700,{'gold':2000,'wood':1200,'stone':800},100,3),
+ 'barracks':(None,0,{'gold':2500,'wood':1500,'iron':1000},150,4)}
+CAP={'gold':500000,'food':300000,'wood':300000,'stone':200000,'iron':150000,'energy':100000,'water':100000,'medicine':50000}
+START={'gold':100000,'food':50000,'wood':50000,'stone':30000,'iron':25000,'energy':20000,'water':20000,'medicine':5000}
 # مكافآت التوجه (قرار ftue_direction الفعلي)
 STYLE={'economic':{'gold':4000},'industrial':{'wood':3000,'iron':2000},'military':{'iron':2500},'developmental':{}}
 # شرائح اللاعبين: (اسم، جلسات/يوم، أيام نشطة/أسبوع، دقائق تسريع/يوم [افتراض]، وزن)
@@ -60,7 +63,7 @@ class P:
         best=None
         for c,(p,bo,cost,bt,uh) in B.items():
             L=s.lv[c]
-            if L>=30 or uh>s.lv['hq'] or (c!='hq' and L+1>s.lv['hq']):continue
+            if L>=30 or uh>s.lv['hq'] or (c!='hq' and L+1>s.lv['hq']) or (c=='barracks'):continue
             need=lvl_cost(cost,L+1,s.par['gc'])
             if all(s.res.get(k,0)>=v for k,v in need.items()):
                 gain=bo*s.par['go']**L if p else (1 if c=='hq' else .3 if c=='warehouse' else .0)
@@ -103,7 +106,8 @@ def run(par,seed):
         L=[p for p in ps if p.seg[0]==sname]
         if L:seg_res[sname]=dict(n=len(L),hq_end=st.median(p.lv['hq'] for p in L),power_end=st.median(p.power() for p in L),hq8_day=st.median([p.hq8 for p in L if p.hq8 is not None] or [-1]),hq8_pct=round(100*sum(1 for p in L if p.hq8 is not None)/len(L),1))
     return dict(by_age=res,by_segment=seg_res)
-SC={'baseline_gc1.19':make_params(),'gc1.30':make_params(gc=1.30),'gc1.50':make_params(gc=1.5),'terrain5pct':make_params(terrain=.05,tr_res='match'),'terrain10pct':make_params(terrain=.10,tr_res='match')}
+SC0={'baseline_gc1.19':make_params(),'gc1.30':make_params(gc=1.30),'gc1.50':make_params(gc=1.5),'terrain5pct':make_params(terrain=.05,tr_res='match'),'terrain10pct':make_params(terrain=.10,tr_res='match')}
+SC={'v2_content_gc1.45':make_params(gc=1.45,terrain=.05,tr_res='match'),'v2_content_gc1.60':make_params(gc=1.60,terrain=.05,tr_res='match')}
 if __name__=='__main__':
     os.makedirs(OUT,exist_ok=True);allr={}
     for name,par in SC.items():
@@ -115,3 +119,4 @@ if __name__=='__main__':
         for sc,d in allr.items():
             for sd,r in d.items():
                 for age,m in r['by_age'].items():w.writerow([sc,sd,age,m['n'],m['hq_med'],m['power_med'],m['power_p10'],m['power_p90'],m['gini'],m['gold_med'],m['stall_pct'],m['ratio_top_bottom']])
+
