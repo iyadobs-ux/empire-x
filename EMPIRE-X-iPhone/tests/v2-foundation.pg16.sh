@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -261,4 +261,24 @@ P -c "update empire_state set protection_state='active', hq_level=1, power=0, pr
 ok "$(V "select protection_state in ('active','expiring') and protection_ends_at > now() + interval '5 days' from empire_state where empire_id='$E2'")" t "تمديد الحماية لغير الجاهز"
 P -c "update empire_state set protection_started_at=now()-interval '61 days', protection_ends_at=now()-interval '1 hour', protection_state='active', last_settled_at=now()-interval '2 hours' where empire_id='$E2'; select v2_settle_at('$E2', now())" >/dev/null
 ok "$(V "select protection_state||':'||protection_ended_reason from empire_state where empire_id='$E2'")" ended:time "انتهاء الحماية عند السقف 60"
+# ===== 0106: تحالفات/تجارة =====
+P -c "update empire_state set protection_state='ended' where empire_id in ('$E1','$E2'); delete from v2_battles; update empire_resources set amount=300000 where empire_id in ('$E1','$E2')" >/dev/null
+AID=$(as $U1 "select v2_ally_create('Lions','LN')" | grep -o '[0-9a-f-]\{36\}' | head -1)
+ok "$(echo $AID | wc -c)" 37 "إنشاء تحالف"
+ok "$(as $U1 "select v2_ally_create('Other','OT')" | grep -c ALREADY_IN_ALLIANCE)" 1 "تحالف واحد فقط"
+ok "$(as $U2 "select v2_ally_join('$AID')" | grep -c true)" 1 "انضمام"
+ok "$(as $U1 "select v2_ally_say('hello')" | grep -c true)" 1 "شات التحالف"
+ok "$(as $U2 "select jsonb_array_length((v2_ally_info())->'chat')")" 1 "قراءة الشات"
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":1}','att-aly00001')" | grep -c ALLIED_TARGET)" 1 "منع مهاجمة الحليف"
+ok "$(as $U1 "select v2_aid_send('$E2','wood',1000)" | grep -c true)" 1 "مساعدة حليف"
+ok "$(as $U1 "select v2_aid_send('$E2','wood',999999)" | grep -c AID_LIMIT)" 1 "سقف المساعدة اليومي"
+ok "$(as $U3 "select v2_aid_send('$E2','wood',10)" | grep -c 'NOT_ALLIES\|NO_EMPIRE')" 1 "المساعدة لغير الحلفاء ممنوعة"
+OF=$(as $U1 "select (v2_trade_post('iron',1000,2000))->>'id'")
+ok "$(as $U1 "select v2_trade_post('iron',1000,50)" | grep -c PRICE_OUT_OF_RANGE)" 1 "سعر خارج النطاق (منع غسل الموارد)"
+ok "$(as $U1 "select v2_trade_buy($OF)" | grep -c TARGET_INVALID)" 1 "لا شراء من النفس"
+ok "$(as $U2 "select v2_trade_buy($OF)" | grep -c true)" 1 "شراء"
+ok "$(as $U2 "select v2_trade_buy($OF)" | grep -c OFFER_GONE)" 1 "لا شراء مزدوج"
+ok "$(as $U2 "insert into v2_alliances(server_id,name,tag,owner_empire) values (gen_random_uuid(),'x','xx','$E2')" | grep -c 'permission denied')" 1 "لا كتابة مباشرة"
+ok "$(as $U1 "select v2_ally_leave()" | grep -c true)" 1 "مغادرة"
+ok "$(as $U2 "select (v2_ally_info())->'mine'->>'owner_empire'")" "$E2" "انتقال القيادة"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
