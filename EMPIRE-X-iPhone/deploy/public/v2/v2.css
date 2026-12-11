@@ -127,3 +127,49 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 #adv .bub .cur::after{color:#ffd878}
 #adv .ax{position:absolute;top:3px;inset-inline-end:5px;width:20px;height:20px;border-radius:50%;background:#000a;color:#f2d98a;border:1px solid #d7a84099;font-size:13px;line-height:1;padding:0}
 #adv.min .bub{display:none}#adv.min .av{width:44px;height:52px;opacity:.9}
+
+/* ===== v3 هوية: ذهبي/كحلي/زمردي — شاشة الدولة والـHUD والتنقل والنوافذ ===== */
+:root{--em:#1f8f5a;--navy:#0b1226;--navy2:#141d38}
+.frame{background:linear-gradient(180deg,#141d38f2,#0a1022f6);border-radius:16px;box-shadow:0 0 0 1.5px #c9a24a99,0 10px 26px #000b,inset 0 0 30px #0007}
+.frame::before,.frame::after{display:none}
+.h{font-family:Lalezar,Cairo,sans-serif;color:#ffe08a;text-shadow:0 2px 6px #000}
+.st3{padding-top:calc(128px + env(safe-area-inset-top))!important;gap:10px!important;background:radial-gradient(ellipse at 50% 0,#243055 0,#0a1022 55%,#060a16 100%)!important}
+.st3 .hero{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:16px;background:linear-gradient(90deg,#0a1022e8,#0a102288),url(art/city_plate.webp) 50% 22%/cover;box-shadow:0 0 0 1.5px #c9a24a99,0 8px 22px #000b;min-height:84px}
+.st3 .hero .pw{display:flex;flex-direction:column;align-items:center;font-size:11px;color:#cfc29a;line-height:1.2;background:#0009;border-radius:12px;padding:6px 10px;box-shadow:0 0 0 1px #c9a24a66}.st3 .hero .pw b{font-size:17px;color:#fff}
+.evc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:92px;padding:12px 16px;border-radius:16px;text-align:start;color:#fff;background:linear-gradient(90deg,#1a0508d0 20%,#0000),url(art/event_banner.jpg) 70% 40%/cover;box-shadow:0 0 0 1.5px #d7a840,0 8px 20px #000b}
+.evc .evk{font-size:12px;color:#ffd9a0;font-weight:700}.evc b{font-family:Lalezar,Cairo;font-size:24px;line-height:1.1;text-shadow:0 2px 8px #000}.evc .evs{font-size:12px;color:#ffe3b0;background:#0008;border-radius:10px;padding:1px 9px;margin-top:3px}
+.indr{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px;border-radius:16px;background:linear-gradient(#101a30f0,#0a1022f2);box-shadow:0 0 0 1.5px #c9a24a77}
+.indr .ix{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center}.ix .il{font-size:10.5px;color:#cfc8ae;font-weight:700}.ix b{font-size:17px;font-weight:900}.ix.ok b{color:#6fe08a}.ix.mid b{color:#f0c23a}.ix.bad b{color:#ff7a68}
+.ix .bar{width:86%;height:5px;margin:2px 0}
+.decbar{display:flex;align-items:center;gap:10px;min-height:54px;padding:8px 14px;border-radius:14px;text-align:start;font-family:Lalezar,Cairo;font-size:19px;color:#ffe08a;background:linear-gradient(90deg,#2b2410,#141a2c 60%,#2b2410);box-shadow:0 0 0 1.5px #d7a840,0 6px 16px #000a}
+.decbar .chev{font-size:18px;color:#d7a840}
+.cnt{display:grid;place-items:center;min-width:24px;height:24px;border-radius:12px;padding:0 6px;background:#e8362e;color:#fff;font:900 13px Cairo,sans-serif;text-decoration:none;box-shadow:0 0 0 2px #0b1226}
+.qcard{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;color:#f4ecd2;text-align:start;background:linear-gradient(#141d38f2,#0a1022f6);box-shadow:0 0 0 1.5px #c9a24a88}
+.qcard .qi{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:radial-gradient(#3b3115,#0c1226);box-shadow:0 0 0 1.5px #e2b957}.qcard b{font-family:Lalezar,Cairo;font-size:17px;color:#ffe08a;display:block}.qcard i{font-style:normal;font-size:12px;color:#a9b3a6}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:104px;padding:10px 4px;border-radius:16px;color:#fff3cf;font:800 13px/1.25 Cairo,sans-serif;text-align:center;box-shadow:0 0 0 1.5px #c9a24a,0 8px 18px #000b,inset 0 0 22px #0008;background:radial-gradient(ellipse at 50% 0,var(--tc,#2a3f66)66,#0000 70%),linear-gradient(#162040,#0a1022)}
+.tile .ti{display:grid;place-items:center;width:54px;height:54px;filter:drop-shadow(0 3px 6px #000)}
+.tile b{font-weight:800;text-shadow:0 2px 4px #000}.tile .cnt{position:absolute;top:6px;inset-inline-end:8px}.tile:active{transform:scale(.97)}
+.t-def{--tc:#7a2a2a}.t-eco{--tc:#1f6f8f}.t-gov{--tc:#8a6a1a}.t-dip{--tc:#6a2a3a}.t-dev{--tc:#8a5a1a}.t-prog{--tc:#3a3f8a}
+/* HUD */
+#hud{background:linear-gradient(#050a16f2,#050a16b0 72%,transparent)!important}
+.pcard{border-radius:16px!important;background:linear-gradient(#141d38f0,#0a1022f2)!important;box-shadow:0 0 0 1.5px #d7a840,0 4px 12px #000a!important}
+.rbar{border-radius:20px!important;background:linear-gradient(#141d38f0,#0a1022f2)!important;box-shadow:0 0 0 1.5px #d7a840,0 4px 12px #000a!important}
+.hbtn{border-radius:14px!important;background:linear-gradient(#141d38f0,#0a1022f2)!important;box-shadow:0 0 0 1.5px #d7a84099!important}
+/* التنقل */
+#nav::before{background:linear-gradient(#171f3af4,#080d1cf8)!important;box-shadow:0 0 0 1.5px #d7a840,0 -6px 18px #000a!important;border-radius:22px!important}
+#nav button{font-family:Cairo,sans-serif;font-weight:800;color:#d9cfa8}
+#nav button.mid{height:60px!important;margin-top:0!important}
+#nav button.mid .orb{width:auto!important;height:auto!important;background:none!important;box-shadow:none!important;animation:none!important}
+#nav button.on{color:#ffe08a;background:radial-gradient(ellipse at 50% 100%,#e2b95733,transparent 70%);border-radius:18px;box-shadow:inset 0 0 0 1.5px #e2b957,0 0 14px #e2b95744}
+#nav button.on::after{display:none}
+/* النوافذ الداخلية */
+.ov>.frame,.ov .frame.glass{background:linear-gradient(#141d38f8,#0a1022fa)}
+.sheet,#sheet .frame{border-radius:20px 20px 0 0}
+@media (orientation:landscape) and (max-height:520px){
+ .st3{padding-top:calc(84px + env(safe-area-inset-top))!important;display:grid!important;grid-template-columns:1fr 1fr;gap:8px!important;align-content:start}
+ .st3 .hero,.st3 .evc,.st3 .indr,.st3 .decbar,.st3 #decl,.st3 .qcard{grid-column:1}.st3 .tiles{grid-column:2;grid-row:1/span 4;grid-template-columns:repeat(3,1fr)}
+ .tile{min-height:84px}.tile .ti{width:40px;height:40px}
+ #adv .bub{display:none}
+}
+[hidden]{display:none!important}
