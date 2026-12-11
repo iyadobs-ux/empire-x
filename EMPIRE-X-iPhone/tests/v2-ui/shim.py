@@ -38,12 +38,13 @@ class H(BaseHTTPRequestHandler):
     def auth(self,path,b):
         if path.startswith('/auth/v1/signup'):
             uid=str(uuid.uuid4());rc,o,e=psql("insert into auth.users(id,email) values (%s,%s)"%(lit(uid),lit(b['email'])))
-            if rc:return self.send(422,{'msg':'User already registered'})
+            if rc:return self.send(200,{'id':str(uuid.uuid4()),'email':b['email'],'identities':[]})
             psql("insert into profiles(id,display_name) values (%s,%s) on conflict do nothing"%(lit(uid),lit(b['email'].split('@')[0])))
             return self.send(200,self.sess(uid,b['email']))
+        if path.startswith('/auth/v1/recover'):return self.send(200,{})
         if 'grant_type=password' in path:
             rc,o,e=psql("select id from auth.users where email=%s"%lit(b['email']))
-            if not o:return self.send(400,{'error_description':'Invalid login credentials'})
+            if not o:return self.send(400,{'error_code':'invalid_credentials','msg':'Invalid login credentials'})
             return self.send(200,self.sess(o,b['email']))
         if 'grant_type=refresh_token' in path:
             uid=b['refresh_token'][2:];rc,o,e=psql("select email from auth.users where id=%s"%lit(uid))

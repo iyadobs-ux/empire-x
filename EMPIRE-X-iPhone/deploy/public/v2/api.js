@@ -16,13 +16,16 @@ async function refresh(){if(!A.session||!A.session.refresh_token)throw new Error
  var j=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:A.session.refresh_token})});var s=norm(j);if(!s)throw new Error('NO_SESSION');save(s);return s}
 async function token(){if(!A.session)throw new Error('NO_SESSION');if(Date.now()>A.session.exp){try{await refresh()}catch(e){if(e.net)throw e;save(null);A.onAuthLost&&A.onAuthLost();throw e}}return A.session.access_token}
 async function authed(path,opt){var tk=await token();try{return await raw(path,opt,tk)}catch(e){if(e.status===401){try{tk=(await refresh()).access_token}catch(x){if(x.net)throw x;save(null);A.onAuthLost&&A.onAuthLost();throw e}return raw(path,opt,tk)}throw e}}
-A.init=load;
-A.signup=async function(email,password){var j=await raw('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:email,password:password})});var s=norm(j);if(s){save(s);return{ok:true}}return{ok:false,confirm:true}};
+A.init=load;A.uid=function(){var s=A.session;if(!s)return null;if(s.user&&s.user.id)return s.user.id;try{return JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).sub}catch(e){return null}};
+A.signup=async function(email,password){var j=await raw('/auth/v1/signup',{method:'POST',body:JSON.stringify({email:email,password:password})});var s=norm(j);if(s){save(s);return{ok:true}}var u=j&&(j.user||j);if(u&&Array.isArray(u.identities)&&!u.identities.length)return{ok:false,exists:true};return{ok:false,confirm:true}};
+A.recover=function(email){return raw('/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',body:JSON.stringify({email:email})})};
+A.fromHash=function(){var h=location.hash.replace(/^#/,''),p=new URLSearchParams(h);if(p.get('access_token')){var s={access_token:p.get('access_token'),refresh_token:p.get('refresh_token'),exp:Date.now()+(+p.get('expires_in')||3600)*1000-30000,user:null};save(s);history.replaceState(null,'',location.pathname);return p.get('type')||'login'}var e=p.get('error_description');if(e){history.replaceState(null,'',location.pathname);return'error:'+e.replace(/\+/g,' ')}return null};
+A.setPassword=function(pw){return authed('/auth/v1/user',{method:'PUT',body:JSON.stringify({password:pw})})};
 A.login=async function(email,password){var j=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email:email,password:password})});var s=norm(j);if(!s)throw new Error('LOGIN_FAILED');save(s);return s};
 A.logout=function(){save(null)};
 A.rpc=function(fn,args){return authed('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(args||{})})};
 A.select=function(q){return authed('/rest/v1/'+q,{method:'GET'})};
-A.uid=function(){return A.session&&A.session.user&&A.session.user.id};
+
 A.idem=function(){var a=new Uint8Array(12);(crypto.getRandomValues?crypto.getRandomValues(a):a.forEach(function(_,i){a[i]=Math.random()*256}));return Array.prototype.map.call(a,function(x){return('0'+x.toString(16)).slice(-2)}).join('')};
 window.API=A;
 })();

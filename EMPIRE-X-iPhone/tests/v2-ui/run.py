@@ -32,6 +32,10 @@ def main():
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)));pg.on('response',lambda r:print('R',r.status,r.url[-70:]) if r.status>=400 else None)
         pg.goto(url);pg.wait_for_selector('#em');pg.screenshot(path=SHOTS+'/v2-01-login.png')
+        pg.click('[data-m=signup]');pg.fill('#em','dup@example.test');pg.fill('#pw','pass12345');pg.click('#go');pg.wait_for_selector('[data-s]');pg.evaluate("API.logout();location.reload()");pg.wait_for_selector('#em')
+        pg.click('[data-m=signup]');pg.fill('#em','dup@example.test');pg.fill('#pw','otherpass1');pg.click('#go');pg.wait_for_function("document.querySelector('#er').textContent.includes('مسجّل مسبقًا')");ck(True,'repeated signup -> Arabic message')
+        pg.click('[data-m=login]');pg.fill('#em','nobody@example.test');pg.fill('#pw','whatever123');pg.click('#go');pg.wait_for_function("document.querySelector('#er').textContent.includes('غير صحيحة')");ck(True,'invalid login Arabic message')
+        pg.click('#eye');ck(pg.get_attribute('#pw','type')=='text','show password');pg.click('#fp');pg.wait_for_function("document.querySelector('#er').textContent.includes('رابط الاستعادة')");ck(True,'forgot password flow')
         pg.click('[data-m=signup]');pg.fill('#em','player1@example.test');pg.fill('#pw','pass12345');pg.click('#go')
         pg.wait_for_selector('[data-s]');ck(True,'servers');pg.screenshot(path=SHOTS+'/v2-02-servers.png');pg.click('[data-s]')
         pg.fill('#n1','دولة الصقر');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.click('#nx');pg.click('#p1 button:nth-child(3)');pg.screenshot(path=SHOTS+'/v2-03-flag.png');pg.click('#nx')
