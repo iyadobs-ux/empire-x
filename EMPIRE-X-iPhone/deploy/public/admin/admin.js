@@ -719,8 +719,8 @@ A.section({id:'game',icon:'⚙️',group:'g_sys',perm:'game.view',render:functio
 })();
 /* EMPIRE X Admin — v2: تحليلات، موسم/اقتصاد، أحداث، متجر Sandbox، لاعبون، خوادم (RPC خادمية بصلاحيات وتدقيق) */
 (function(){'use strict';var A=window.EXA,el=A.el,fmt=A.fmt;var AR=function(a,e){return A.lang()==='en'?e:a};
-Object.assign(A.T.ar,{v2_an:'v2 · التحليلات',v2_set:'v2 · الموسم والاقتصاد',v2_ev:'v2 · الأحداث',v2_shop:'v2 · المتجر (Sandbox)',v2_pl:'v2 · اللاعبون',v2_sv:'v2 · الخوادم'});
-Object.assign(A.T.en,{v2_an:'v2 · Analytics',v2_set:'v2 · Season & economy',v2_ev:'v2 · Events',v2_shop:'v2 · Shop (sandbox)',v2_pl:'v2 · Players',v2_sv:'v2 · Servers'});
+Object.assign(A.T.ar,{v2_an:'v2 · التحليلات',v2_set:'v2 · الموسم والاقتصاد',v2_ev:'v2 · الأحداث',v2_shop:'v2 · المتجر (Sandbox)',v2_pl:'v2 · اللاعبون',v2_sv:'v2 · الخوادم',v2_fl:'v2 · مراجعة الحسابات المتعددة'});
+Object.assign(A.T.en,{v2_an:'v2 · Analytics',v2_set:'v2 · Season & economy',v2_ev:'v2 · Events',v2_shop:'v2 · Shop (sandbox)',v2_pl:'v2 · Players',v2_sv:'v2 · Servers',v2_fl:'v2 · Multi-account review'});
 function ret(n,b){return b?Math.round(n/b*100)+'% ('+n+'/'+b+')':'—'}
 A.section({id:'v2_an',icon:'📈',group:'g_ops',perm:'analytics.view',render:async function(box){A.loading(box);var d=await A.rpc('v2_admin_analytics');A.clear(box);
  box.appendChild(el('div',{class:'small muted',text:AR('الإيراد وARPU تجريبيان (Sandbox) · الاحتفاظ تقريبي: ','Revenue/ARPU are sandbox · retention is approximate: ')+d.retention_note}));
@@ -753,4 +753,9 @@ A.section({id:'v2_pl',icon:'🛡️',group:'g_ops',perm:'players.view',render:as
  q.addEventListener('keydown',function(e){if(e.key==='Enter')go()});A.clear(box);box.appendChild(q);box.appendChild(out);await go()}});
 A.section({id:'v2_sv',icon:'🌍',group:'g_ops',perm:'servers.view',render:async function(box){A.loading(box);var d=await A.rpc('v2_admin_servers');A.clear(box);
  box.appendChild(A.table([{l:AR('السيرفر','Server'),k:'name'},{l:AR('اليوم','Day'),k:'day'},{l:AR('اللاعبون','Empires'),k:'empires'},{l:AR('السعة','Max'),k:'max'},{l:AR('الحالة','Status'),k:'status'}],d))}});
+A.section({id:'v2_fl',icon:'🚩',group:'g_ops',perm:'players.view',render:async function(box){A.loading(box);var d=await A.rpc('v2_admin_flags');A.clear(box);
+ box.appendChild(el('div',{class:'small muted',text:AR('إشارات سلوكية فقط (جهاز مشترك، مساعدات أحادية، تجارة متكررة، مزرعة هجمات…). لا حظر تلقائي، ولا يُعتمد على IP؛ القرار بمراجعة بشرية.','Behavioral signals only. No auto-ban, never IP alone; humans decide.')}));
+ if(A.can('players.review')){var b=el('button',{class:'btn',text:AR('تشغيل المسح الآن','Run scan'),onclick:async function(){await A.run(b,function(){return A.rpc('v2_scan_abuse')});location.reload()}});box.appendChild(b)}
+ box.appendChild(A.table([{l:AR('الدولة','Empire'),k:'empire'},{l:AR('النقاط','Score'),k:'score'},{l:AR('الإشارات','Signals'),f:function(f){return Object.keys(f.detail||{}).join(', ')}},{l:AR('الحالة','Status'),k:'status'},
+  {l:'',act:true,f:function(f){if(f.status!=='open'||!A.can('players.review'))return null;var w=el('span');['cleared','confirmed'].forEach(function(st){w.appendChild(el('button',{class:'btn'+(st==='confirmed'?' d':''),text:st==='cleared'?AR('سليم','Clear'):AR('تأكيد','Confirm'),onclick:async function(){var c=await A.confirm({title:f.empire});if(c){await A.run(null,function(){return A.rpc('v2_admin_flag_resolve',{p_id:f.id,p_status:st,p_reason:c.reason})});location.reload()}}}))});return w}}],d))}});
 })();

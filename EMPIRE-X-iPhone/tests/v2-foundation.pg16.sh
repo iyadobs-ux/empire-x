@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -373,4 +373,27 @@ ok "$(V "select amount - $G0 from empire_resources where empire_id='$E1' and res
 ok "$(as $U3 "select v2_admin_refund($PID,'مرة ثانية')" | grep -c PURCHASE_NOT_REFUNDABLE)" 1 "لا استرداد مزدوج"
 ok "$(as $U3 "select jsonb_array_length(v2_admin_servers())" | grep -c '[0-9]')" 1 "قائمة الخوادم"
 ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null))" | grep -c '[0-9]')" 1 "قائمة اللاعبين"
+# ===== 0109: اصطناعي + إشارات سلوكية =====
+P -c "insert into v2_synthetic(user_id,note) values ('$U5','test synthetic') on conflict do nothing" >/dev/null
+ok "$(as $U3 "select (v2_admin_analytics())->>'excluded_synthetic'")" 2 "تحليلات تُبلغ عن عدد المستبعدين"
+EMP_ALL=$(V "select count(*) from empires"); EMP_REAL=$(V "select count(*) from empires where user_id not in (select user_id from v2_synthetic)")
+ok "$(as $U3 "select (v2_admin_analytics())->>'empires'")" "$EMP_REAL" "التحليلات تستبعد الحسابات الاصطناعية"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null))")" "$EMP_REAL" "قائمة اللاعبين تستبعد الاصطناعي"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null,true))")" "$EMP_ALL" "خيار إظهار الاصطناعي متاح"
+ok "$(V "select count(*) from empires")" "$EMP_ALL" "الاصطناعي لم يُحذف"
+ok "$(as $U2 "select v2_device_ping('abcdefgh-fp-1')" | grep -c ERR)" 0 "ping جهاز"
+as $U2 "select v2_device_ping('device-shared-001')" >/dev/null; as $U1 "select v2_device_ping('device-shared-001')" >/dev/null
+ok "$(V "select count(*) from v2_devices where fp_hash=md5('v2dev:device-shared-001')")" 2 "بصمة مشتركة تُسجَّل (جهازان)"
+ok "$(as $U1 "select v2_scan_abuse()" | grep -c ADMIN_ONLY)" 1 "المسح لغير الأدمن مرفوض"
+ok "$(P -qtA -c "select count(*) from v2_flags where status='open'")" 0 "لا علم بجهاز مشترك وحده (لا عقوبة بمؤشر واحد)"
+# سلوك مركّب: مساعدات أحادية + جهاز مشترك + مزرعة
+P -c "insert into v2_aid_log(from_empire,to_empire,res,n) select '$E1','$E2','wood',10 from generate_series(1,6)" >/dev/null
+P -c "insert into v2_battles(server_id,attacker,defender,win,att_power,def_power,loot,att_loss,def_loss) select '$SV','$E1','$E2',true,100,10,'{}'::jsonb,'{}'::jsonb,'{}'::jsonb from generate_series(1,6)" >/dev/null
+as $U3 "select v2_scan_abuse()" >/dev/null
+ok "$(V "select count(*) from v2_flags where empire_id='$E1' and status='open'")" 1 "مؤشرات متعددة مستقلة تُنتج علمًا للمراجعة"
+ok "$(V "select count(*) from empire_state where empire_id='$E1' and protection_state='banned'")" 0 "لا حظر تلقائي"
+FID=$(V "select id from v2_flags where empire_id='$E1' limit 1")
+ok "$(as $U3 "select v2_admin_flag_resolve($FID,'cleared','x')" | grep -c REASON_REQUIRED)" 1 "حسم العلم يتطلب سببًا"
+ok "$(as $U3 "select v2_admin_flag_resolve($FID,'cleared','مراجعة بشرية: لاعبان من نفس العائلة')" | grep -c true)" 1 "حسم العلم بمراجعة بشرية"
+ok "$(V "select count(*) from admin_audit where action='v2.flag.resolve'")" 1 "تدقيق حسم العلم"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
