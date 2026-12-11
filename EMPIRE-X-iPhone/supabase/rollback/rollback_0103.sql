@@ -1,6 +1,6 @@
 -- rollback 0103
 begin;
-update public.building_defs set g_cost = 1.19;
+update public.building_defs set g_cost = 1.19 where g_cost = 1.45;
 delete from buildings where code in ('energy_plant','water_well','pharmacy','market','barracks') and level = 0;
 delete from building_defs where code in ('energy_plant','water_well','pharmacy','market','barracks') and not exists (select 1 from buildings b where b.code=building_defs.code);
 delete from game_settings where key in ('v2.terrain_bonus','v2.terrain_match_bonus','v2.style_econ_tax','v2.style_ind_prod','v2.style_mil_iron','v2.style_dev_pop','v2.style_dev_tax');

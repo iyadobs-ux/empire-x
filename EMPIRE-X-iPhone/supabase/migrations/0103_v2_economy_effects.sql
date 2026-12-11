@@ -15,7 +15,7 @@ insert into public.building_defs (code, kind, name_ar, name_en, produces, base_o
 on conflict (code) do nothing;
 insert into public.buildings (empire_id, code, level) select e.id, d.code, 0 from empires e cross join building_defs d
   where d.code in ('energy_plant','water_well','pharmacy','market','barracks') on conflict do nothing;
-update public.building_defs set g_cost = 1.45;
+update public.building_defs set g_cost = 1.45 where g_cost = 1.19;
 
 create or replace function public.v2_res_mult(p_empire uuid, p_res text) returns numeric
 language plpgsql stable security definer set search_path = public as $$
