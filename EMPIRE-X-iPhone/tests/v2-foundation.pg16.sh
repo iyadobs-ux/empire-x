@@ -281,4 +281,27 @@ ok "$(as $U2 "select v2_trade_buy($OF)" | grep -c OFFER_GONE)" 1 "لا شراء 
 ok "$(as $U2 "insert into v2_alliances(server_id,name,tag,owner_empire) values (gen_random_uuid(),'x','xx','$E2')" | grep -c 'permission denied')" 1 "لا كتابة مباشرة"
 ok "$(as $U1 "select v2_ally_leave()" | grep -c true)" 1 "مغادرة"
 ok "$(as $U2 "select (v2_ally_info())->'mine'->>'owner_empire'")" "$E2" "انتقال القيادة"
+# ===== معاهدات + تزامن =====
+P -c "update empire_state set protection_state='ended' where empire_id in ('$E1','$E2'); delete from v2_alliance_members where empire_id in ('$E1','$E2'); delete from v2_treaties; update empire_resources set amount=300000 where empire_id in ('$E1','$E2'); delete from v2_battles" >/dev/null
+ok "$(as $U1 "select v2_treaty_propose('$E2')" | grep -c true)" 1 "اقتراح معاهدة"
+ok "$(as $U1 "select v2_treaty_propose('$E2')" | grep -c TREATY_EXISTS)" 1 "معاهدة مكررة مرفوضة"
+TID=$(V "select id from v2_treaties limit 1")
+ok "$(as $U1 "select v2_treaty_respond($TID,true)" | grep -c TREATY_NOT_FOUND)" 1 "المقترِح لا يقبل بنفسه"
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":1}','att-nap00001')" | grep -c ALLIED_TARGET)" 0 "معاهدة معلّقة لا تمنع الهجوم"
+ok "$(as $U2 "select v2_treaty_respond($TID,true)" | grep -c true)" 1 "قبول المعاهدة"
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":1}','att-nap00002')" | grep -c ALLIED_TARGET)" 1 "المعاهدة النشطة تمنع الهجوم"
+P -c "update v2_treaties set ends_at=now()-interval '1 minute'" >/dev/null
+ok "$(as $U1 "select v2_attack('$E2','{\"infantry\":1}','att-nap00003')" | grep -c ALLIED_TARGET)" 0 "انتهاء المعاهدة يرفع المنع"
+P -c "update empire_resources set amount=100000 where empire_id in ('$E1','$E2'); delete from v2_trade_offers; update empire_state set last_settled_at=now()+interval '1 hour' where empire_id in ('$E1','$E2')" >/dev/null
+G0=$(V "select sum(amount) from empire_resources where empire_id in ('$E1','$E2') and res_code in ('gold','stone')")
+OF2=$(as $U1 "select (v2_trade_post('stone',1000,1500))->>'id'")
+( as $U2 "select v2_trade_buy($OF2)" > /tmp/b1.txt & as $U2 "select v2_trade_buy($OF2)" > /tmp/b2.txt & wait )
+ok "$(cat /tmp/b1.txt /tmp/b2.txt | grep -c true)" 1 "شراء متزامن: نجاح واحد فقط"
+ok "$(V "select count(*) from v2_trade_offers where id=$OF2 and status='sold'")" 1 "العرض بِيع مرة"
+G1=$(V "select sum(amount) from empire_resources where empire_id in ('$E1','$E2') and res_code in ('gold','stone')")
+ok "$(V "select $G0 = $G1")" t "حفظ مجموع (ذهب+حجر) في الصفقة"
+AL=$(as $U1 "select (v2_ally_create('Conc','CC'))->>'id'"); as $U2 "select v2_ally_join('$AL')" >/dev/null
+P -c "delete from v2_aid_log; update empire_resources set amount=100000 where empire_id='$E1' and res_code='food'" >/dev/null
+( as $U1 "select v2_aid_send('$E2','food',15000)" > /tmp/a1.txt & as $U1 "select v2_aid_send('$E2','food',15000)" > /tmp/a2.txt & wait )
+ok "$(cat /tmp/a1.txt /tmp/a2.txt | grep -c true)" 1 "مساعدات متزامنة: لا تجاوز للسقف اليومي"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
