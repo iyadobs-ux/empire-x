@@ -111,3 +111,10 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .layer.top{padding-top:calc(58px + env(safe-area-inset-top))}
 .fly{position:fixed;z-index:95;pointer-events:none;transition:transform .8s cubic-bezier(.4,.1,.2,1),opacity .8s;filter:drop-shadow(0 0 6px #ffd45a)}
 #nav button.lk{opacity:.5}
+.mark{width:84px;height:84px;display:block;margin:0 auto 4px;filter:drop-shadow(0 4px 10px #000a) drop-shadow(0 0 14px #e8b92f66)}
+.pport{width:34px;height:34px;border-radius:50%;overflow:hidden;box-shadow:0 0 0 2px #e8b92f;flex:none;margin-inline-start:-14px;align-self:flex-end}.pport svg{display:block}
+.layer.top .mark+.logo{margin-top:0}
+.hbtn{width:34px;height:34px}.hbtn .ic{width:20px;height:20px}.hrow{gap:5px}
+.pm{white-space:nowrap;font-size:11px;gap:6px}.pcard{padding:4px 8px 4px 5px;gap:6px}.pflag{width:40px;height:40px}.pport{width:28px;height:28px;margin-inline-start:-12px}.pport svg{width:28px;height:28px}
+.pn{font-size:16px}
+#side{top:calc(160px + env(safe-area-inset-top))}

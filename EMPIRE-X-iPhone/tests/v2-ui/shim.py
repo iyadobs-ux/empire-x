@@ -92,7 +92,7 @@ class H(BaseHTTPRequestHandler):
         if p.endswith('/'):p+='index.html'
         f=os.path.normpath(os.path.join(PUB,p.lstrip('/')))
         if not f.startswith(PUB) or not os.path.isfile(f):return self.send(404,b'nf','text/plain')
-        ct={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.png':'image/png'}.get(os.path.splitext(f)[1],'application/octet-stream')
+        ct={'.js':'application/javascript','.css':'text/css','.html':'text/html; charset=utf-8','.png':'image/png','.svg':'image/svg+xml','.woff2':'font/woff2'}.get(os.path.splitext(f)[1],'application/octet-stream')
         self.send(200,open(f,'rb').read(),ct)
 def start(port=0):
     s=ThreadingHTTPServer(('127.0.0.1',port),H);threading.Thread(target=s.serve_forever,daemon=True).start();return s
