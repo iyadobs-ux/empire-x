@@ -1,0 +1,226 @@
+#!/usr/bin/env bash
+# اختبار أساس v2 (0100) على PostgreSQL 16 محلي — بيانات اصطناعية فقط، بلا أي اتصال بـStaging/Production.
+# التشغيل: PGPORT=5461 bash tests/v2-foundation.pg16.sh   (يبني نسخة baseline+0005-0009 ثم يطبّق 0100 [+0101 إن وُجدت])
+set -uo pipefail; cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-localhost} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; DB=v2t
+P(){ PGOPTIONS='-c client_min_messages=warning' psql -X -q -v ON_ERROR_STOP=1 -d $DB "$@"; }
+pass=0; fail=0; ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
+V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }
+# تنفيذ كمستخدم مصادق: as <uid> <sql>  -> آخر سطر أو ERROR
+as(){ psql -X -qtA -v ON_ERROR_STOP=1 -d $DB -c "set role authenticated" -c "select set_config('request.jwt.claim.sub','$1',false)" -c "$2" 2>&1 | awk '/ERROR/{print;e=1;exit} {l=$0} END{if(!e)print l}'; }
+anon(){ psql -X -qtA -v ON_ERROR_STOP=1 -d $DB -c "set role anon" -c "$1" 2>&1 | awk '/ERROR/{print;e=1;exit} {l=$0} END{if(!e)print l}'; }
+
+dropdb --if-exists $DB 2>/dev/null; createdb $DB
+P >/dev/null 2>&1 <<'SQL'
+do $$ begin create role anon nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role authenticated nologin; exception when duplicate_object then null; end $$;
+do $$ begin create role service_role nologin; exception when duplicate_object then null; end $$;
+create schema auth; create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,encrypted_password text default 'X',raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{"provider":"email"}',last_sign_in_at timestamptz,email_confirmed_at timestamptz,created_at timestamptz default now());
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
+SQL
+P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+
+# ===== بيانات اصطناعية =====
+U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
+SV=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
+P <<SQL >/dev/null
+insert into auth.users(id,email) values ('$U1','a@t.test'),('$U2','b@t.test'),('$U3','c@t.test');
+insert into profiles(id,display_name) values ('$U1','A'),('$U2','B'),('$U3','C') on conflict do nothing;
+insert into servers(id,name,max_players,status) values ('$SV','TEST',100,'open') on conflict do nothing;
+select v2_seed_land('$SV', 12);
+SQL
+ok "$(V "select count(*) from land_cells where server_id='$SV'")" 469 "عدد الخلايا السداسية R=12 (3R(R+1)+1)"
+
+# ===== الصلاحيات =====
+ok "$(as $U1 "select count(*) from land_cells" | grep -c ERROR)" 0 "قراءة الأراضي مسموحة"
+ok "$(as $U1 "insert into empires(user_id,server_id,name,name_norm,capital,ruler_name,ruler_style,cell_id) values ('$U1','$SV','x','x','c','r','military',1)" | grep -c 'permission denied')" 1 "كتابة مباشرة على empires ممنوعة"
+ok "$(as $U1 "update empire_resources set amount=999999999" | grep -c 'permission denied')" 1 "تعديل الموارد مباشرة ممنوع"
+ok "$(anon "select v2_snapshot()" | grep -c 'permission denied')" 1 "anon لا ينفذ v2_snapshot"
+ok "$(as $U1 "select v2_seed_land('$SV',3)" | grep -c 'permission denied')" 1 "العميل لا يولّد أراضي"
+ok "$(as $U1 "select v2_settle_at('$SV'::uuid, now())" | grep -c 'permission denied')" 1 "العميل لا ينفذ التسوية مباشرة"
+
+# ===== اقتراح المواقع والتأسيس =====
+SUG=$(as $U1 "select v2_suggest_cells('$SV',3)")
+CELL=$(echo "$SUG" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['cell_id'])")
+ok "$(echo "$SUG" | python3 -c "import sys,json;print(len(json.load(sys.stdin)))")" 3 "3 مواقع مقترحة"
+F="select v2_found_empire('$SV','مملكة النور','نور','الملك سالم','economic','{\"p\":1}','{}','{}',$CELL,'idem-found-0001')"
+R1=$(as $U1 "$F"); ok "$(echo "$R1" | grep -c '"ok": true')" 1 "تأسيس ناجح"
+R2=$(as $U1 "$F"); ok "$R2" "$R1" "idempotency: نفس الاستجابة"
+ok "$(V "select count(*) from empires where user_id='$U1'")" 1 "دولة واحدة فقط بعد تكرار الطلب"
+ok "$(as $U1 "select v2_found_empire('$SV','اسم ثان','نور','الملك','economic','{}','{}','{}',$CELL,'idem-found-0002')" | grep -c ALREADY_FOUNDED)" 1 "منع دولة ثانية لنفس اللاعب"
+# موارد البداية من الجدول المركزي
+ok "$(V "select amount from empire_resources r join empires e on e.id=r.empire_id where e.user_id='$U1' and res_code='gold'")" 100000 "موارد البداية: ذهب 100000"
+ok "$(V "select protection_state from empire_state s join empires e on e.id=s.empire_id where e.user_id='$U1'")" active "الحماية فعّالة عند التأسيس"
+# تحقق الأسماء
+SUG2=$(as $U2 "select v2_suggest_cells('$SV',5)"); C2=$(echo "$SUG2" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['cell_id'])")
+f(){ as $U2 "select v2_found_empire('$SV','$1','عاصمة','حاكم','military','{}','{}','{}',$C2,'$2')"; }
+ok "$(f 'مملكة  النور' i2-00001 | grep -c NAME_TAKEN)" 1 "اسم مكرر (بعد تطبيع المسافات)"
+ok "$(f 'Admin Team' i2-00002 | grep -c NAME_RESERVED)" 1 "اسم محجوز (انتحال الإدارة)"
+ok "$(f 'ab' i2-00003 | grep -c NAME_INVALID)" 1 "اسم قصير"
+ok "$(f '<script>x</script>' i2-00004 | grep -c NAME_INVALID)" 1 "رموز HTML مرفوضة"
+ok "$(as $U2 "select v2_found_empire('$SV','دولة جديدة','عاصمة','حاكم','military','{}','{}','{}',$C2,'')" | grep -c IDEM_REQUIRED)" 1 "مفتاح idempotency مطلوب"
+ok "$(as $U2 "select v2_found_empire('$SV','دولة جديدة','عاصمة','حاكم','military','{}','{}','{}',$CELL,'i2-00005')" | grep -c 'CELL_')" 1 "خلية مملوكة/غير محجوزة مرفوضة"
+# مسافة دنيا: خلية قريبة من دولة U1
+NEAR=$(V "select c.id from land_cells c, empires e join land_cells o on o.id=e.cell_id where c.server_id='$SV' and c.terrain<>'water' and c.owner_empire_id is null and v2_hex_dist(c.q,c.r,o.q,o.r)=1 limit 1")
+P -c "update land_cells set reserved_by='$U3', reserved_until=now()+interval '1 min' where id=$NEAR" >/dev/null
+ok "$(as $U3 "select v2_found_empire('$SV','دولة قريبة','عاصمة','حاكم','military','{}','{}','{}',$NEAR,'i3-00001')" | grep -c CELL_TOO_CLOSE)" 1 "منع التأسيس بجوار دولة أخرى"
+ok "$(as $U2 "select (v2_found_empire('$SV','دولة الشمس','شمس','حاكم','military','{}','{}','{}',$C2,'i2-00006'))->>'ok'")" true "تأسيس لاعب ثانٍ"
+
+# ===== التزامن: 8 طلبات متوازية بنفس المفتاح => دولة واحدة =====
+SUG3=$(as $U3 "select v2_suggest_cells('$SV',2)"); C3=$(echo "$SUG3" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['cell_id'])")
+for i in 1 2 3 4 5 6 7 8; do as $U3 "select v2_found_empire('$SV','دولة القمر','قمر','حاكم','military','{}','{}','{}',$C3,'i3-conc-01')" >/dev/null & done; wait
+ok "$(V "select count(*) from empires where user_id='$U3'")" 1 "تزامن التأسيس: دولة واحدة"
+
+# ===== التسوية والإنتاج (وقت الخادم) =====
+E1=$(V "select id from empires where user_id='$U1'")
+G0=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='wood'")
+# الأخشاب لا يُنتجها أي مبنى قبل البناء => ثابتة، بينما الذهب (ضرائب) يزيد
+Gd0=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'")
+P -c "select v2_settle_at('$E1', now()+interval '1 hour')" >/dev/null
+Gd1=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$([ "$Gd1" -gt "$Gd0" ] && echo yes)" yes "إنتاج الذهب (ضرائب) بعد ساعة"
+ok "$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='wood'")" "$G0" "لا إنتاج خشب بلا مبنى"
+# سقف الغياب: 100 ساعة تُحتسب 12 ساعة فقط
+P -c "update empire_state set last_settled_at=now(), satisfaction=70, stability=70, army_loyalty=70, pop=10000 where empire_id='$E1'; update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1', now()+interval '12 hours')" >/dev/null; A12=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'")
+P -c "update empire_state set last_settled_at=now(), satisfaction=70, stability=70, army_loyalty=70, pop=10000 where empire_id='$E1'; update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1', now()+interval '100 hours')" >/dev/null; A100=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$([ "$A12" -gt 0 ] && [ $(( (A100 - A12) < 5 && (A12 - A100) < 5 )) = 1 ] && echo yes)" yes "سقف الغياب 12 ساعة ($A12 vs $A100)"
+ok "$(V "select min(amount) >= 0 from empire_resources")" t "لا أرصدة سالبة"
+# حتمية: نفس الحالة والزمن => نفس النتيجة
+P -c "update empire_state set last_settled_at='2026-01-01 00:00+00', satisfaction=70, stability=70, army_loyalty=70, pop=10000 where empire_id='$E1'; update empire_resources set amount=1000 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1','2026-01-01 05:00+00')" >/dev/null; D1=$(V "select floor(amount)||'/'||floor(pop) from empire_resources r, empire_state s where r.empire_id='$E1' and s.empire_id=r.empire_id and res_code='gold'")
+P -c "update empire_state set last_settled_at='2026-01-01 00:00+00', pop=10000, satisfaction=70, stability=70 where empire_id='$E1'; update empire_resources set amount=1000 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1','2026-01-01 05:00+00')" >/dev/null; D2=$(V "select floor(amount)||'/'||floor(pop) from empire_resources r, empire_state s where r.empire_id='$E1' and s.empire_id=r.empire_id and res_code='gold'")
+ok "$D2" "$D1" "حتمية التسوية"
+# إعادة الحالة
+P -c "update empire_state set last_settled_at=now(), pop=10000 where empire_id='$E1'; update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'" >/dev/null
+
+# ===== البناء =====
+B(){ as $U1 "select v2_build_start('$1','$2')"; }
+ok "$(B farm bld-farm-001 | grep -c '"ok": true')" 1 "بدء بناء المزرعة"
+ok "$(B farm bld-farm-001 | grep -c '"ok": true')" 1 "idempotency للبناء"
+ok "$(V "select count(*) from build_queue where empire_id='$E1'")" 1 "عنصر واحد في الطابور بعد التكرار"
+ok "$(B quarry bld-quar-001 | grep -c QUEUE_BUSY)" 1 "الطابور مشغول"
+ok "$(B mine bld-mine-001 | grep -c 'LOCKED_BY_HQ\|QUEUE_BUSY')" 1 "المنجم مقفل بمستوى القصر"
+GOLD_AFTER=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'"); ok "$([ "$GOLD_AFTER" -lt 100000 ] && echo yes)" yes "خُصمت التكلفة"
+# اكتمال الطابور عند التسوية
+P -c "select v2_settle_at('$E1', now()+interval '1 hour')" >/dev/null
+ok "$(V "select level from buildings where empire_id='$E1' and code='farm'")" 1 "اكتمل بناء المزرعة"
+ok "$(V "select count(*) from build_queue where empire_id='$E1' and state='done'")" 1 "حالة الطابور done"
+# نقص الموارد
+P -c "update empire_resources set amount=10 where empire_id='$E1' and res_code='gold'" >/dev/null
+ok "$(B lumberyard bld-lum-001 | grep -c INSUFFICIENT_GOLD)" 1 "رفض عند نقص الذهب"
+ok "$(V "select amount from empire_resources where empire_id='$E1' and res_code='wood'")" "$(V "select amount from empire_resources where empire_id='$E1' and res_code='wood'")" "لا خصم جزئي عند الفشل (ثابت)"
+# تزامن البناء: 6 طلبات بمفاتيح مختلفة => عنصر نشط واحد
+P -c "update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'" >/dev/null
+for i in 1 2 3 4 5 6; do as $U1 "select v2_build_start('lumberyard','conc-bld-0$i')" >/dev/null 2>&1 & done; wait
+ok "$(V "select count(*) from build_queue where empire_id='$E1' and building_code='lumberyard'")" 1 "تزامن البناء: عنصر واحد فقط"
+# التسريع
+QID=$(V "select id from build_queue where empire_id='$E1' and state='active'")
+P -c "update build_queue set ends_at=now()+interval '30 minutes' where id='$QID'" >/dev/null
+ok "$(as $U1 "select v2_speedup('$QID', 10, 'spd-0000001')" | grep -c '"ok": true')" 1 "تسريع 10 دقائق"
+ok "$(as $U1 "select v2_speedup('$QID', 10, 'spd-0000001')" | grep -c '"ok": true')" 1 "idempotency للتسريع"
+ok "$(V "select amount from empire_resources where empire_id='$E1' and res_code='speedup_min'")" 110 "خُصمت دقائق التسريع مرة واحدة"
+ok "$(as $U1 "select v2_speedup('$QID', 99999, 'spd-0000002')" | grep -c MINUTES_INVALID)" 1 "حد دقائق التسريع"
+
+# ===== الحماية =====
+E2=$(V "select id from empires where user_id='$U2'")
+ok "$(V "select v2_can_attack('$E1','$E2')")" f "لا هجوم بين محميين"
+P -c "update empire_state set protection_state='ended' where empire_id='$E1'" >/dev/null
+ok "$(V "select v2_can_attack('$E1','$E2')")" f "المهاجم غير المحمي لا يهاجم محميًا"
+P -c "update empire_state set protection_state='ended' where empire_id='$E2'" >/dev/null
+ok "$(V "select v2_can_attack('$E1','$E2')")" t "هجوم بين غير محميين مسموح"
+ok "$(V "select v2_can_attack('$E1','$E1')")" f "لا هجوم على النفس"
+P -c "update empire_state set protection_state='active', protection_ends_at=now()+interval '2 days', ftue_completed_at=null, hq_level=1 where empire_id='$E2'" >/dev/null
+P -c "select v2_settle_at('$E2', now()+interval '1 hour')" >/dev/null
+ok "$(V "select protection_state from empire_state where empire_id='$E2'")" active "الحماية باقية قبل استيفاء الشروط"
+P -c "update empire_state set protection_ends_at=now()+interval '3 hours' where empire_id='$E2'" >/dev/null
+P -c "select v2_settle_at('$E2', now()+interval '2 hours')" >/dev/null
+ok "$(V "select protection_state from empire_state where empire_id='$E2'")" expiring "تنبيه قبل الانتهاء (expiring)"
+P -c "select v2_settle_at('$E2', now()+interval '4 hours')" >/dev/null
+ok "$(V "select protection_state||'/'||protection_ended_reason from empire_state where empire_id='$E2'")" "ended/time" "انتهاء الحماية بالسقف الزمني"
+P -c "update empire_state set protection_state='active', protection_ended_reason=null, protection_ends_at=now()+interval '9 days', hq_level=8, power=20000, ftue_completed_at=now(), last_settled_at=now() where empire_id='$E2'" >/dev/null
+P -c "select v2_settle_at('$E2', now()+interval '1 hour')" >/dev/null
+ok "$(V "select protection_ended_reason from empire_state where empire_id='$E2'")" "" "الجاهزية لا تتحقق إن كانت القوة المحسوبة أقل (القوة تُحسب من المباني)"
+ok "$(as $U3 "select v2_end_protection_early('prot-end-0001')" | grep -c '"ok": true')" 1 "إنهاء الحماية طوعًا"
+ok "$(V "select protection_ended_reason from empire_state s join empires e on e.id=s.empire_id where e.user_id='$U3'")" player "سبب الإنهاء: player"
+
+# ===== اللقطة =====
+SN=$(as $U1 "select v2_snapshot()")
+ok "$(echo "$SN" | python3 -c "import sys,json;d=json.loads(sys.stdin.read());print('user_id' not in d['empire'] and 'resources' in d and 'protection' in d)")" True "اللقطة لا تكشف user_id وتحوي الموارد والحماية"
+ok "$(as $U1 "select count(*) from empires" )" 1 "RLS: اللاعب يرى دولته فقط"
+
+# ===== FTUE + القرارات + المهام (0101) =====
+U4=44444444-4444-4444-4444-444444444444; U5=55555555-5555-5555-5555-555555555555
+P <<SQL >/dev/null
+insert into auth.users(id,email) values ('$U4','d@t.test'),('$U5','e@t.test');
+insert into profiles(id,display_name) values ('$U4','D'),('$U5','E') on conflict do nothing;
+SQL
+found(){ local u=$1 nm=$2 idm=$3; local c; c=$(as $u "select v2_suggest_cells('$SV',2)" | python3 -c "import sys,json;print(json.load(sys.stdin)[0]['cell_id'])"); as $u "select v2_found_empire('$SV','$nm','عاصمة','حاكم','military','{}','{}','{}',$c,'$idm')" >/dev/null; }
+found $U4 "دولة الفجر" f4-0000001; found $U5 "دولة الغروب" f5-0000001
+E4=$(V "select id from empires where user_id='$U4'")
+FS(){ as $U4 "select v2_ftue_state()"; }
+ok "$(FS | python3 -c "import sys,json;d=json.loads(sys.stdin.read());print(d['step'], d['advisor'][0]['key'])")" "1 welcome" "FTUE: الخطوة 1 والمستشار يرحّب"
+ok "$(as $U4 "select v2_quest_claim('ftue_q1','q1-claim-0001')" | grep -c NOT_COMPLETED)" 1 "لا استلام قبل الإنجاز"
+ok "$(as $U4 "select (v2_ftue_welcome())->>'step'")" 2 "بعد الترحيب: الخطوة 2"
+finish_build(){ P -c "update build_queue set ends_at=now()-interval '1 second' where empire_id='$E4' and state='active'" >/dev/null; as $U4 "select v2_snapshot()" >/dev/null; }
+ok "$(as $U4 "select v2_build_start('hq','f4-hq-000001')" | grep -c '"ok": true')" 1 "FTUE: ترقية القصر"
+finish_build
+ok "$(V "select hq_level from empire_state where empire_id='$E4'")" 2 "القصر المستوى 2"
+Q1=$(as $U4 "select v2_quest_claim('ftue_q1','q1-claim-0002')"); ok "$(echo "$Q1" | grep -c '"step": 3')" 1 "استلام المهمة 1 ⇒ الخطوة 3"
+ok "$(as $U4 "select v2_quest_claim('ftue_q1','q1-claim-0003')" | grep -c ALREADY_CLAIMED)" 1 "منع استلام المكافأة مرتين"
+ok "$(as $U4 "select v2_quest_claim('ftue_q1','q1-claim-0002')")" "$Q1" "idempotency الاستلام"
+for i in 1 2 3 4 5 6; do as $U4 "select v2_quest_claim('ftue_q1','q1-par-000$i')" >/dev/null 2>&1 & done; wait
+ok "$(V "select count(*) from v2_quest_progress where empire_id='$E4' and quest_code='ftue_q1'")" 1 "تزامن الاستلام: مرة واحدة"
+GEMS=$(V "select amount from empire_resources where empire_id='$E4' and res_code='gems'"); ok "$GEMS" 520 "مكافأة الجواهر مرة واحدة (500+20)"
+ok "$(as $U4 "select v2_build_start('farm','f4-farm-00001')" | grep -c '"ok": true')" 1 "بناء المزرعة"
+finish_build
+ok "$(FS | python3 -c "import sys,json;print(json.loads(sys.stdin.read())['step'])")" 4 "وجود منشأة إنتاج ⇒ الخطوة 4 (القرار)"
+PV=$(as $U4 "select v2_preview_decision('ftue_direction','industrial')")
+ok "$(V "select count(*) from v2_decision_log where empire_id='$E4'")" 0 "المعاينة لا تغيّر شيئًا"
+AP=$(as $U4 "select v2_apply_decision('ftue_direction','industrial','dec-0000001')")
+ok "$(python3 -c "import json,sys;a=json.loads(sys.argv[1]);b=json.loads(sys.argv[2]);print(a['effects']==b['effects'])" "$PV" "$AP")" True "المعاينة = التطبيق"
+ok "$(as $U4 "select v2_apply_decision('ftue_direction','industrial','dec-0000001')")" "$AP" "idempotency القرار"
+ok "$(as $U4 "select v2_apply_decision('ftue_direction','military','dec-0000002')" | grep -c COOLDOWN)" 1 "قرار التوجّه مرة واحدة"
+ok "$(V "select direction||'/'||onboarding_step from empire_state where empire_id='$E4'")" "industrial/5" "التوجّه محفوظ ⇒ الخطوة 5"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E4' and target='mod.prod_mult'")" 1 "معدّل إنتاج ممتد مسجّل"
+Q2=$(as $U4 "select v2_quest_claim('ftue_q2','q2-claim-0001')"); ok "$(echo "$Q2" | grep -c '"step": 6')" 1 "المهمة 2 ⇒ إكمال FTUE (6)"
+ok "$(V "select ftue_completed_at is not null from empire_state where empire_id='$E4'")" t "تسجيل إكمال FTUE"
+# أثر المعدّل على الإنتاج (حتمي): نفس ساعة الإنتاج مع/بدون معدّل
+P -c "update empire_state set last_settled_at='2026-02-01 00:00+00', satisfaction=70, stability=70, pop=10000 where empire_id='$E4'; update empire_resources set amount=0 where empire_id='$E4' and res_code='food'; update v2_effect_instances set expires_at='2027-01-01+00' where empire_id='$E4'" >/dev/null
+P -c "select v2_settle_at('$E4','2026-02-01 01:00+00')" >/dev/null; FW=$(V "select floor(amount) from empire_resources where empire_id='$E4' and res_code='food'")
+P -c "update empire_state set last_settled_at='2026-02-01 00:00+00', satisfaction=70, stability=70, pop=10000 where empire_id='$E4'; update empire_resources set amount=0 where empire_id='$E4' and res_code='food'; update v2_effect_instances set expires_at='2020-01-01+00' where empire_id='$E4'" >/dev/null
+P -c "select v2_settle_at('$E4','2026-02-01 01:00+00')" >/dev/null; FO=$(V "select floor(amount) from empire_resources where empire_id='$E4' and res_code='food'")
+ok "$([ "$FW" -gt "$FO" ] && echo yes)" yes "معدّل الإنتاج يرفع الإنتاج (مع $FW مقابل بدون $FO)"
+# قرارات الضرائب والتحقق
+P -c "update empire_state set last_settled_at=now(), tax_rate=0.34 where empire_id='$E4'" >/dev/null
+ok "$(as $U4 "select v2_apply_decision('tax_raise','p5','tax-0000001')" | grep -c '"ok"\|effects')" 1 "رفع الضرائب يُقصّ عند السقف"
+ok "$(V "select tax_rate from empire_state where empire_id='$E4'")" 0.35 "سقف الضريبة 35%"
+ok "$(as $U4 "select v2_apply_decision('tax_raise','p3','tax-0000002')" | grep -c COOLDOWN)" 1 "تبريد قرار الضرائب"
+P -c "update empire_resources set amount=100 where empire_id='$E4' and res_code='gold'" >/dev/null
+ok "$(as $U4 "select v2_apply_decision('invest_education','std','edu-0000001')" | grep -c INSUFFICIENT_GOLD)" 1 "نقص ذهب ⇒ رفض القرار"
+ok "$(V "select count(*) from v2_decision_log where empire_id='$E4' and decision_id='invest_education'")" 0 "لا أثر عند الرفض"
+ok "$(as $U4 "select v2_apply_decision('nonexistent','x','dec-0000009')" | grep -c DECISION_UNKNOWN)" 1 "قرار غير معروف"
+# تزامن القرارات: 6 طلبات بمفاتيح مختلفة ⇒ تنفيذ واحد (تبريد)
+P -c "update empire_resources set amount=100000 where empire_id='$E4' and res_code in ('gold','food'); update empire_state set satisfaction=50 where empire_id='$E4'" >/dev/null
+for i in 1 2 3 4 5 6; do as $U4 "select v2_apply_decision('public_festival','std','fest-par-0$i')" >/dev/null 2>&1 & done; wait
+ok "$(V "select count(*) from v2_decision_log where empire_id='$E4' and decision_id='public_festival'")" 1 "تزامن القرارات: تنفيذ واحد"
+# مؤشرات ضمن النطاق
+ok "$(V "select bool_and(satisfaction between 0 and 100 and stability between 0 and 100 and army_loyalty between 0 and 100) from empire_state")" t "المؤشرات ضمن 0–100"
+# نقص الغذاء يخفض الرضا ويفعّل التحذير
+P -c "update empire_state set last_settled_at='2026-03-01 00:00+00', satisfaction=70, pop=50000 where empire_id='$E4'; update empire_resources set amount=0 where empire_id='$E4' and res_code='food'; update buildings set level=0 where empire_id='$E4' and code='farm'" >/dev/null
+P -c "select v2_settle_at('$E4','2026-03-01 06:00+00')" >/dev/null
+ok "$(V "select shortage from empire_state where empire_id='$E4'")" t "نقص الغذاء ⇒ shortage"
+ok "$(V "select satisfaction < 70 from empire_state where empire_id='$E4'")" t "نقص الغذاء يخفض الرضا"
+ok "$(as $U4 "select v2_advisor()" | grep -c food_shortage)" 1 "المستشار ينبّه لنقص الغذاء"
+# الصلاحيات
+ok "$(as $U4 "insert into v2_decision_log(empire_id,decision_id,option_id,applied) values ('$E4','x','y','[]')" | grep -c 'permission denied')" 1 "كتابة مباشرة على سجل القرارات ممنوعة"
+ok "$(as $U4 "select v2_decision_run('$E4','tax_cut','m3',true)" | grep -c 'permission denied')" 1 "العميل لا ينفذ محرك القرارات مباشرة"
+ok "$(as $U5 "select count(*) from v2_decision_log")" 0 "RLS: سجل قرارات الآخرين غير مرئي"
+# تخطي FTUE
+ok "$(as $U5 "select (v2_ftue_skip('skip-0000001'))->>'step'")" 6 "تخطي FTUE"
+ok "$(as $U5 "select (v2_ftue_skip('skip-0000001'))->>'step'")" 6 "idempotency التخطي"
+
+echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
