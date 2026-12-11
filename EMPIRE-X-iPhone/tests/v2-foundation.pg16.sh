@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -326,4 +326,51 @@ ok "$(as $U1 "select (v2_checkin())->'reward'->>'gold'")" 3000 "مكافأة ا�
 P -c "update empire_state set last_seen_at=now()-interval '30 hours' where empire_id='$E1'" >/dev/null
 ok "$(as $U1 "select (v2_checkin())->>'reward'")" "" "لا مكافأة عودة متكررة خلال 7 أيام"
 ok "$(as $U1 "select v2_quest_claim('ach_first_win','ach-000001')" | grep -c NOT_COMPLETED)" 1 "إنجاز غير مكتمل"
+# ===== 0108: متجر Sandbox + إدارة =====
+ok "$(V "select value from game_settings where key='v2.season_days'")" 30 "مدة الموسم 30 يومًا"
+P -c "update empire_resources set amount=500 where empire_id='$E1' and res_code='gems'; delete from v2_purchases" >/dev/null
+ok "$(as $U1 "select jsonb_array_length((v2_shop_list())->'products')")" 6 "قائمة المتجر"
+PU=$(as $U1 "select v2_purchase_start('gems_s','buy-000001')"); PID=$(echo "$PU"|grep -o '"id": *[0-9]*'|grep -o '[0-9]*'); RC=$(echo "$PU"|grep -o '[0-9a-f]\{32\}')
+ok "$(as $U1 "select (v2_purchase_start('gems_s','buy-000001'))::text" | grep -c "$RC")" 1 "idempotency بدء الشراء"
+ok "$(as $U1 "select v2_purchase_confirm($PID,'badreceipt')" | grep -c RECEIPT_INVALID)" 1 "إيصال خاطئ مرفوض"
+ok "$(as $U2 "select v2_purchase_confirm($PID,'$RC')" | grep -c PURCHASE_NOT_FOUND)" 1 "لا تأكيد لشراء الغير"
+G0=$(V "select amount from empire_resources where empire_id='$E1' and res_code='gems'")
+ok "$(as $U1 "select v2_purchase_confirm($PID,'$RC')" | grep -c true)" 1 "تأكيد Sandbox"
+ok "$(as $U1 "select (v2_purchase_confirm($PID,'$RC'))->>'already'" )" true "تأكيد مكرر لا يضاعف"
+ok "$(V "select amount - $G0 from empire_resources where empire_id='$E1' and res_code='gems'")" 100 "منح 100 جوهرة مرة واحدة"
+P -c "update v2_shop_defs set daily_limit=1 where code='speed_s'" >/dev/null
+as $U1 "select v2_purchase_start('speed_s','buy-000002')" >/dev/null
+ok "$(as $U1 "select v2_purchase_start('speed_s','buy-000003')" | grep -c DAILY_LIMIT)" 1 "حد الشراء اليومي"
+P -c "update game_settings set value='1'::jsonb where key='v2.real_payments'" >/dev/null
+ok "$(as $U1 "select v2_purchase_start('gems_s','buy-000004')" | grep -c PAYMENTS_DISABLED)" 1 "الدفع الحقيقي ممنوع حتى لو فُعّل العلم"
+P -c "update game_settings set value='0'::jsonb where key='v2.real_payments'" >/dev/null
+ok "$(as $U1 "insert into v2_purchases(empire_id,user_id,product,amount_sar,receipt,idem) values ('$E1','$U1','gems_s',0,'x','y')" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للمشتريات"
+# VIP
+as $U1 "select v2_purchase_confirm((select id from v2_purchases where idem='vip-000001'),'x')" >/dev/null 2>&1
+VP=$(as $U1 "select v2_purchase_start('vip_30','vip-000001')"); VID=$(echo "$VP"|grep -o '"id": *[0-9]*'|grep -o '[0-9]*'); VRC=$(echo "$VP"|grep -o '[0-9a-f]\{32\}')
+as $U1 "select v2_purchase_confirm($VID,'$VRC')" >/dev/null
+ok "$(V "select count(*) from v2_subs where empire_id='$E1' and kind='vip' and ends_at > now()+interval '29 days'")" 1 "اشتراك VIP"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and target='mod.prod_mult' and value=0.05")" 1 "VIP يؤثر على الإنتاج فعليًا"
+# إدارة: غير الأدمن مرفوض
+ok "$(as $U2 "select v2_admin_analytics()" | grep -c 'ADMIN_ONLY')" 1 "لاعب عادي لا يصل للتحليلات"
+ok "$(as $U2 "select v2_admin_setting_set('v2.season_days',20,'test reason')" | grep -c 'ADMIN_ONLY')" 1 "لاعب عادي لا يغيّر الإعدادات"
+P -c "insert into admin_members(user_id,role,mfa_required) values ('$U3','super_admin',false) on conflict do nothing; update profiles set banned=false where id='$U3'" >/dev/null
+ok "$(as $U3 "select (v2_admin_analytics())->>'empires'" | grep -c '[0-9]')" 1 "الأدمن يصل للتحليلات"
+ok "$(as $U3 "select v2_admin_setting_set('v2.season_days',3,'test reason')" | grep -c VALUE_OUT_OF_RANGE)" 1 "حد أدنى للموسم 7 أيام"
+ok "$(as $U3 "select v2_admin_setting_set('v2.season_days',20,'x')" | grep -c REASON_REQUIRED)" 1 "السبب مطلوب"
+ok "$(as $U3 "select v2_admin_setting_set('v2.econ_enforce_shares',1,'test reason')" | grep -c KEY_NOT_ALLOWED)" 1 "مفاتيح خارج القائمة مرفوضة"
+as $U3 "select v2_admin_setting_set('v2.season_days',45,'ضبط الموسم')" >/dev/null
+ok "$(as $U1 "select (v2_season_info())->>'season_days'")" 45 "مدة الموسم تتحكم بها الإدارة"
+ok "$(V "select count(*) from admin_audit where action='v2.setting.set'")" 1 "سجل تدقيق للتغيير"
+as $U3 "select v2_admin_setting_set('v2.season_days',30,'إعادة 30')" >/dev/null
+EVID=$(as $U3 "select (v2_admin_event_save(null,'حدث','Ev','وصف','d',now(),now()+interval '1 day','mod.prod_mult',0.1,null,'إنشاء حدث'))->>'id'")
+ok "$(as $U1 "select jsonb_array_length((v2_world_hub())->'events')")" 1 "المسودة غير ظاهرة للاعبين (يبقى الحدث السابق فقط)"
+as $U3 "select v2_admin_event_state($EVID,'published','نشر الحدث')" >/dev/null
+ok "$(as $U1 "select jsonb_array_length((v2_world_hub())->'events')")" 2 "الحدث المنشور يظهر"
+ok "$(as $U3 "select v2_admin_refund($PID,'استرداد تجريبي')" | grep -c true)" 1 "استرداد مشتريات"
+ok "$(V "select status from v2_purchases where id=$PID")" refunded "حالة المشتريات refunded"
+ok "$(V "select amount - $G0 from empire_resources where empire_id='$E1' and res_code='gems'")" 0 "الاسترداد يعكس الجواهر"
+ok "$(as $U3 "select v2_admin_refund($PID,'مرة ثانية')" | grep -c PURCHASE_NOT_REFUNDABLE)" 1 "لا استرداد مزدوج"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_servers())" | grep -c '[0-9]')" 1 "قائمة الخوادم"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_players(null))" | grep -c '[0-9]')" 1 "قائمة اللاعبين"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
