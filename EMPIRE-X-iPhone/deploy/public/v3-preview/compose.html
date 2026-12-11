@@ -1,0 +1,15 @@
+<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>EMPIRE X — Layered city (pipeline test)</title>
+<style>html,body{margin:0;height:100%;background:#0b1024;overflow:hidden;font-family:system-ui;color:#fff}canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}#i{position:fixed;top:8px;left:8px;right:8px;background:#000a;border:1px solid #d7a840;border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.5}</style>
+<canvas id="c"></canvas><div id="i">مشهد طبقي تجريبي: كل مبنى عنصر مستقل. اضغط مبنى = ترقية (إنشاء ثم نمط أعلى). الأشكال مؤقتة حتى تُسلَّم الأصول. <span id="s"></span></div>
+<script type="module">
+import{CityScene}from'./scene.js';
+const cv=document.getElementById('c'),man=await (await fetch('manifest.public.json')).json(),S=new CityScene(cv,man);await S.load();
+const dpr=Math.min(devicePixelRatio,2);let sc=.3,tx=0,ty=0;const fitc=()=>{cv.width=innerWidth*dpr;cv.height=innerHeight*dpr};fitc();
+tx=-(1536*sc-innerWidth/2);ty=-(1100*sc-innerHeight/2);
+const P=new Map();let pd=0,mv=0;
+const w2s=(x,y)=>[(x-tx)/sc,(y-ty)/sc];
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);mv=0};
+cv.onpointermove=e=>{if(!P.has(e.pointerId))return;const o=P.get(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);if(P.size==2){const v=[...P.values()],d=Math.hypot(v[0][0]-v[1][0],v[0][1]-v[1][1]);if(pd)sc=Math.max(.2,Math.min(1.2,sc*d/pd));pd=d}else{tx+=e.clientX-o[0];ty+=e.clientY-o[1];mv+=Math.abs(e.clientX-o[0])+Math.abs(e.clientY-o[1])}};
+cv.onpointerup=e=>{P.delete(e.pointerId);pd=0;if(mv<8){const[wx,wy]=w2s(e.clientX,e.clientY),h=S.hit(wx,wy);if(h&&!h.s.building){S.upgrade(h.c);s.textContent=' · '+h.c}}};
+(function loop(t){S.t=t/1000;S.g.setTransform(dpr*sc,0,0,dpr*sc,tx*dpr,ty*dpr);S.draw();requestAnimationFrame(loop)})(0);window.ready=true;
+</script></html>
