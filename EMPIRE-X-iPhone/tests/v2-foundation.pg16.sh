@@ -396,4 +396,8 @@ FID=$(V "select id from v2_flags where empire_id='$E1' limit 1")
 ok "$(as $U3 "select v2_admin_flag_resolve($FID,'cleared','x')" | grep -c REASON_REQUIRED)" 1 "حسم العلم يتطلب سببًا"
 ok "$(as $U3 "select v2_admin_flag_resolve($FID,'cleared','مراجعة بشرية: لاعبان من نفس العائلة')" | grep -c true)" 1 "حسم العلم بمراجعة بشرية"
 ok "$(V "select count(*) from admin_audit where action='v2.flag.resolve'")" 1 "تدقيق حسم العلم"
+ok "$(as $U3 "select (v2_admin_settings())->>'v2.season_days'")" 30 "إعدادات v2 عبر RPC إداري"
+ok "$(as $U3 "select jsonb_array_length((v2_admin_shop())->'defs')")" 6 "متجر إداري: المنتجات"
+ok "$(as $U3 "select (v2_admin_shop())::text" | grep -c receipt)" 0 "الإيصال لا يظهر في قائمة الإدارة"
+ok "$(as $U2 "select v2_admin_events()" | grep -c ADMIN_ONLY)" 1 "قراءة الأحداث الإدارية لغير الأدمن مرفوضة"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]

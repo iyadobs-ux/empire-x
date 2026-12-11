@@ -78,4 +78,15 @@ declare m admin_members; begin m := _admin_require('players.view');
 drop function if exists public.v2_admin_players(text);
 revoke all on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players(text,boolean) from public, anon;
 grant execute on function public.v2_device_ping(text), public.v2_scan_abuse(), public.v2_admin_flags(), public.v2_admin_flag_resolve(bigint,text,text), public.v2_admin_players(text,boolean) to authenticated;
+
+-- قراءة إدارية عبر RPC (RLS يمنع الإدارة من قراءة بيانات الغير مباشرة)
+create or replace function public.v2_admin_settings() returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+begin perform _admin_require('economy.view'); return coalesce((select jsonb_object_agg(key, value) from game_settings where key like 'v2.%'), '{}'); end $$;
+create or replace function public.v2_admin_events() returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+begin perform _admin_require('events.view'); return coalesce((select jsonb_agg(to_jsonb(e) order by e.id desc) from (select * from v2_events order by id desc limit 50) e), '[]'); end $$;
+create or replace function public.v2_admin_shop() returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+begin perform _admin_require('store.view'); return jsonb_build_object('defs', coalesce((select jsonb_agg(to_jsonb(d) order by d.sort) from v2_shop_defs d), '[]'),
+  'purchases', coalesce((select jsonb_agg(to_jsonb(p) - 'receipt' order by p.id desc) from (select * from v2_purchases order by id desc limit 50) p), '[]')); end $$;
+revoke all on function public.v2_admin_settings(), public.v2_admin_events(), public.v2_admin_shop() from public, anon;
+grant execute on function public.v2_admin_settings(), public.v2_admin_events(), public.v2_admin_shop() to authenticated;
 commit;

@@ -36,6 +36,7 @@ class H(BaseHTTPRequestHandler):
     def sess(self,uid,email):
         return {'access_token':jwt(uid),'refresh_token':'r.'+uid,'expires_in':3600,'user':{'id':uid,'email':email}}
     def auth(self,path,b):
+        if path.startswith('/auth/v1/logout'):return self.send(204,b'')
         if path.startswith('/auth/v1/signup'):
             uid=str(uuid.uuid4());rc,o,e=psql("insert into auth.users(id,email) values (%s,%s)"%(lit(uid),lit(b['email'])))
             if rc:return self.send(200,{'id':str(uuid.uuid4()),'email':b['email'],'identities':[]})
@@ -86,6 +87,9 @@ class H(BaseHTTPRequestHandler):
         return self.rest('POST',p,b)
     def do_PATCH(self):return self.rest('PATCH',self.path,self.body())
     def do_GET(self):
+        if self.path.startswith('/auth/v1/user'):
+            u=uid_of(self);rc,o,e=psql("select email from auth.users where id=%s"%lit(u)) if u else (1,'','')
+            return self.send(200,{'id':u,'email':o,'aud':'authenticated','role':'authenticated','app_metadata':{'provider':'email'},'user_metadata':{}}) if o else self.send(401,{'msg':'bad jwt'})
         if self.path.startswith('/rest/v1/'):return self.rest('GET',self.path,{})
         p=urllib.parse.urlparse(self.path).path
         if p=='/config.js':return self.send(200,('window.GAME_CONFIG={SUPABASE_URL:"http://localhost:%d",SUPABASE_ANON_KEY:"local-test-key"};'%self.server.server_port).encode(),'application/javascript')
