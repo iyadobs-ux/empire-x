@@ -236,3 +236,5 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .more-panel .row>.sp{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.65}
 .more-panel .row>.btn{flex-shrink:0;min-width:62px;min-height:44px;display:grid;place-items:center;text-decoration:none}
 .more-panel .tabs2 button{min-width:0;padding:8px 2px;font-size:12px}
+
+#gt{overflow-x:auto;scrollbar-width:none}#gt button{flex:1 0 auto;padding:10px 12px;font-size:13px;white-space:nowrap}

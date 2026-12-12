@@ -13,7 +13,7 @@ def setup():
 create schema auth;create table auth.users(id uuid primary key default gen_random_uuid(),email text unique,encrypted_password text default 'X',raw_user_meta_data jsonb default '{}',raw_app_meta_data jsonb default '{"provider":"email"}',last_sign_in_at timestamptz,email_confirmed_at timestamptz,created_at timestamptz default now());
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;"""
     open('/tmp/_pre.sql','w').write(pre)
-    for f in ['/tmp/_pre.sql',R+'/supabase/prod/_baseline_production_0001_0004.sql',R+'/supabase/prod/02_upgrade_0005_0009.sql',R+'/supabase/migrations/0100_v2_foundation.sql',R+'/supabase/migrations/0101_v2_decisions_quests.sql',R+'/supabase/migrations/0102_v2_protection_ready_gate.sql',R+'/supabase/migrations/0103_v2_economy_effects.sql',R+'/supabase/migrations/0105_v2_military.sql',R+'/supabase/migrations/0106_v2_alliances_trade.sql',R+'/supabase/migrations/0107_v2_events_quests_season.sql',R+'/supabase/migrations/0010_admin_rbac.sql',R+'/supabase/migrations/0108_v2_shop_admin.sql',R+'/supabase/migrations/0109_v2_synthetic_abuse.sql']:
+    for f in ['/tmp/_pre.sql',R+'/supabase/prod/_baseline_production_0001_0004.sql',R+'/supabase/prod/02_upgrade_0005_0009.sql',R+'/supabase/migrations/0100_v2_foundation.sql',R+'/supabase/migrations/0101_v2_decisions_quests.sql',R+'/supabase/migrations/0102_v2_protection_ready_gate.sql',R+'/supabase/migrations/0103_v2_economy_effects.sql',R+'/supabase/migrations/0105_v2_military.sql',R+'/supabase/migrations/0106_v2_alliances_trade.sql',R+'/supabase/migrations/0107_v2_events_quests_season.sql',R+'/supabase/migrations/0010_admin_rbac.sql',R+'/supabase/migrations/0108_v2_shop_admin.sql',R+'/supabase/migrations/0109_v2_synthetic_abuse.sql',R+'/supabase/migrations/0110_v2_loot_cap_suggest.sql',R+'/supabase/migrations/0111_v2_governance.sql']:
         p=sh('psql -X -q -v ON_ERROR_STOP=1 -d v2ui -f '+f)
         if p.returncode and 'baseline' not in f and '02_upgrade' not in f:print(p.stderr);sys.exit(2)
     sh("""psql -X -q -d v2ui -c "insert into servers(id,name,max_players,status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','سيرفر الاختبار',100,'open'); update servers set status='open'; select v2_seed_land(id,10) from servers;" """)
@@ -27,6 +27,31 @@ def tap(pg,code):
     r=pg.evaluate("(c)=>{var p=City.pos(c),b=City.cv.getBoundingClientRect();return[b.left+p[0],b.top+p[1]]}",code)
     pg.mouse.click(r[0],r[1])
 def snap(pg):return pg.evaluate("window.__exv2.S.snap")
+def govtest(pg):
+
+    sh("psql -X -q -d v2ui -c \"update empire_resources set amount=900000 where res_code='gold'\"")
+    pg.set_viewport_size({'width':390,'height':844});pg.click('#nav [data-t=more]');pg.wait_for_selector('#mg');pg.click('#mg');pg.wait_for_selector('#gt');pg.wait_for_timeout(500)
+    ck(pg.locator('#gt button').count()==5,'gov: 5 tabs');ck(pg.locator('.bar').count()>=9,'gov: indicator bars');pg.screenshot(path=SHOTS+'/v4-gov-indicators.png')
+    pg.click('#gt [data-g=cab]');pg.wait_for_selector('[data-hire]',state='attached');ck(pg.locator('details').count()==8,'gov: 8 ministries')
+    pg.locator('details summary').nth(1).click();pg.wait_for_timeout(200);pg.screenshot(path=SHOTS+'/v4-gov-cabinet.png')
+    pg.locator('[data-hire=fin]').first.click();pg.wait_for_function("document.querySelectorAll('[data-hire]').length==24");pg.wait_for_timeout(500)
+    ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_cabinet where ministry='fin' and sal>0\"").stdout.strip()=='1','gov: hire persisted server-side')
+    ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_effect_instances where source='cab:fin'\"").stdout.strip()=='1','gov: minister effect applied')
+    pg.click('#gt [data-g=par]');pg.wait_for_selector('[data-law]');ck(pg.locator('[data-law]').count()==8,'gov: 8 laws')
+    sh("psql -X -q -d v2ui -c \"update v2_gov set par_sup=100; update empire_state set stability=100\"")
+    for i in range(25):
+        sh("psql -X -q -d v2ui -c \"update v2_gov set par_last=null\"");pg.locator('[data-law=inv]').click();pg.wait_for_timeout(400)
+        if sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_laws\"").stdout.strip()=='1':break
+        pg.click('#gt [data-g=par]')
+    ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_laws where law_id='inv'\"").stdout.strip()=='1','gov: law passed & persisted');pg.screenshot(path=SHOTS+'/v4-gov-parliament.png')
+    pg.click('#gt [data-g=pol]');pg.wait_for_selector('[data-pol]');pg.click('[data-pol=ind]');pg.wait_for_timeout(700)
+    ck(sh("psql -X -qtA -d v2ui -c \"select pol from v2_gov\"").stdout.strip()=='ind','gov: orientation persisted');pg.screenshot(path=SHOTS+'/v4-gov-politics.png')
+    pg.click('#gt [data-g=med]');pg.wait_for_selector('[data-camp]');pg.click('[data-camp=speech]');pg.wait_for_timeout(700)
+    ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_camp_log\"").stdout.strip()=='1','gov: campaign persisted');pg.screenshot(path=SHOTS+'/v4-gov-media.png')
+    for w,h,n in [(360,640,'s'),(1280,800,'d')]:
+        pg.set_viewport_size({'width':w,'height':h});pg.wait_for_timeout(300);ov=pg.evaluate("document.documentElement.scrollWidth-window.innerWidth");ck(ov<=1,'gov: no overflow %dx%d'%(w,h));pg.screenshot(path=SHOTS+'/v4-gov-%s.png'%n)
+    pg.keyboard.press('Escape');pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.set_viewport_size({'width':390,'height':844})
+
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
     with sync_playwright() as pw:
@@ -46,9 +71,14 @@ def main():
         pt=pg.evaluate("(()=>{var id=window.__exv2.S.fnd.sug[0].cell_id;return[id]})()")
         xy=pg.evaluate("(id)=>{var m=window.__exv2.S.map;return m&&m.pt?m.pt(id):null}",pt[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(500);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.screenshot(path=SHOTS+'/v2-03e-land.png');pg.click('#go')
         pg.wait_for_selector('#ent');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-04-founded.png');pg.click('#ent');pg.wait_for_timeout(1700);pg.screenshot(path=SHOTS+'/v2-04b-transition.png')
-        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(4500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png');ck('lk' in pg.get_attribute('#nav [data-t=world]','class'),'world locked during onboarding');pg.click('#nav [data-t=world]');ck(pg.evaluate('window.__exv2.S.tab')=='city','locked tab does not open');pg.click('#bn');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05b-notifications.png');pg.click('#px');pg.click('.rs >> nth=0');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05c-resource.png');pg.click('#rx')
+        pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(4500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png');ck('lk' in pg.get_attribute('#nav [data-t=state]','class'),'state locked during onboarding');pg.click('#nav [data-t=state]');ck(pg.evaluate('window.__exv2.S.tab')=='city','locked tab does not open');pg.click('#bn');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05b-notifications.png');pg.click('#px');pg.click('.rs >> nth=0');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05c-resource.png');pg.click('#rx')
         s=snap(pg);ck(s['empire']['name']=='دولة الصقر','empire name from server');ck(s['protection']['state']=='active','protection active')
         ck(float(s['resources']['gold']['amount'])>=100000,'start gold from server')
+        if os.environ.get('GOV_ONLY'):
+            try:govtest(pg)
+            except Exception as ex:
+                import traceback;print('DBG',[l for l in traceback.format_exc().splitlines() if 'run.py' in l][-2:]);print('DBG nav',pg.evaluate("document.querySelector('#nav').outerHTML.slice(0,500)"));print('DBG tab',pg.evaluate('window.__exv2.S.tab'));print('DBG ov',pg.evaluate("document.querySelectorAll('.ov').length"));print('DBG errs',errs[:3]);print('DBG rpc',pg.evaluate("(async()=>{try{var r=await API.rpc('v2_gov_state');return 'ok '+Object.keys(r).join()}catch(e){return 'ERR '+(e.code||'')+' '+(e.message||JSON.stringify(e))}})()"));print('DBG toast',pg.evaluate("document.querySelector('#toast').textContent"));pg.screenshot(path='/tmp/dbg.png')
+            ck(not errs,'no page errors: %s'%errs[:2]);b.close();print('v2-ui(gov): pass=%d fail=%d'%(P,F));sys.exit(1 if F else 0)
         # أول بناء: القصر
         tap(pg,'hq');pg.wait_for_timeout(500);pg.wait_for_selector('#bu');pg.click('#bu');pg.wait_for_function("window.__exv2.S.snap.queue.length===1");ck(True,'hq upgrade queued')
         pg.wait_for_timeout(3500);pg.wait_for_function("window.__exv2.sync().then(()=>window.__exv2.S.snap.buildings.find(b=>b.code==='hq').level>=2)",timeout=15000);ck(True,'hq lv2 after time')
@@ -92,6 +122,7 @@ def main():
         print(json.dumps(r,ensure_ascii=False))
         ck('IDEM_REQUIRED' in r['noidem'],'build without idem rejected');ck(r['sp']!='ok','speedup invalid rejected');ck(r['patch'].startswith('403') or 'permission' in r['patch'],'direct table write denied: '+r['patch'][:60]);ck(r['found2']!='ok','second empire rejected')
         ck(float(r['goldAfter'])<1e8,'client-side tamper reverted by server sync')
+        govtest(pg)
         # تجاوب
         for w,h,n in [(360,640,'s'),(390,844,'m'),(768,1024,'t'),(1280,800,'d')]:
             pg.set_viewport_size({'width':w,'height':h});pg.click('#nav [data-t=city]');pg.wait_for_timeout(500)
