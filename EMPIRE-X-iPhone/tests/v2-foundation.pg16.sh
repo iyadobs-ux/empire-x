@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -496,4 +496,85 @@ ok "$(as $U1 "select v2_gov_state()->'indicators'->>'unrest'" | grep -cE '^[0-9]
 # عزل بين اللاعبين
 ok "$(as $U2 "select count(*) from v2_cabinet where empire_id='$E1'")" 0 "RLS: لا رؤية لوزراء لاعب آخر"
 ok "$(as $U1 "select v2_gov_pay('$E1',1)" | grep -c 'permission denied')" 1 "الدوال الداخلية غير متاحة للعميل"
+
+# ===== 0112: الاقتصاد والمالية =====
+G(){ V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'"; }
+P -c "update empire_resources set amount=500000 where empire_id='$E1' and res_code='gold'; update empire_state set protection_state='active', satisfaction=70, stability=70, hq_level=4, tax_rate=0.15 where empire_id='$E1'; delete from v2_fin where empire_id='$E1'" >/dev/null
+ok "$(anon "select v2_fin_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الحالة المالية"
+FS="$(as $U1 "select v2_fin_state()")"
+ok "$(echo "$FS" | grep -c '"rate": 5')" 1 "فائدة ابتدائية 5%"
+ok "$(echo "$FS" | grep -c '"health": 20')" 1 "ميزانية افتراضية رسمية"
+ok "$(as $U1 "select v2_bank_rate(0.5,'x')" | grep -c IDEM_REQUIRED)" 1 "رفع الفائدة يتطلب idem"
+ok "$(as $U1 "select v2_bank_rate(2,'rate-bad-0001')" | grep -c RATE_STEP_INVALID)" 1 "خطوة فائدة غير صالحة"
+ok "$(as $U1 "select v2_bank_rate(-0.5,'rate-dn-0001')" | grep -c '"rate": 4.5')" 1 "خفض الفائدة 0.5"
+ok "$(as $U1 "select v2_bank_rate(-0.5,'rate-dn-0002')" | grep -c COOLDOWN)" 1 "تبريد تغيير الفائدة"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='fin:rate' and value>0")" 1 "فائدة منخفضة ⇒ دفعة إنتاج موجبة"
+P -c "update v2_fin set rate_at=null where empire_id='$E1'" >/dev/null
+for i in 1 2 3 4 5 6 7 8 9 10; do P -c "update v2_fin set rate_at=null where empire_id='$E1'" >/dev/null; as $U1 "select v2_bank_rate(-0.5,'rate-dn-1$i-ab')" >/dev/null; done
+ok "$(V "select rate from v2_fin where empire_id='$E1'")" 0.0 "الفائدة لا تقل عن 0"
+ok "$(as $U1 "select v2_bank_rate(-0.5,'rate-dn-9999')" | grep -c 'RATE_OUT_OF_RANGE\|COOLDOWN')" 1 "منع تجاوز الحد الأدنى"
+P -c "update v2_fin set rate=5, rate_at=null where empire_id='$E1'" >/dev/null
+# الميزانية
+B='{"health":20,"edu":15,"def":25,"infra":10,"sec":10,"rsch":5,"soc":5}'
+ok "$(as $U1 "select v2_budget_set('$B'::jsonb,60,'bud-tax-0001')" | grep -c TAX_OUT_OF_RANGE)" 1 "ضريبة >50 مرفوضة"
+ok "$(as $U1 "select v2_budget_set('{\"health\":50,\"edu\":50,\"def\":50,\"infra\":0,\"sec\":0,\"rsch\":0,\"soc\":0}'::jsonb,15,'bud-cap-0001')" | grep -c BUDGET_OVER_CAP)" 1 "تجاوز سقف الإنفاق 90"
+ok "$(as $U1 "select v2_budget_set('{\"health\":20}'::jsonb,15,'bud-key-0001')" | grep -c BUDGET_KEY_MISSING)" 1 "مفاتيح ناقصة"
+ok "$(as $U1 "select v2_budget_set('{\"health\":20,\"edu\":15,\"def\":25,\"infra\":10,\"sec\":10,\"rsch\":5,\"soc\":5,\"x\":1}'::jsonb,15,'bud-unk-0001')" | grep -c BUDGET_KEY_UNKNOWN)" 1 "مفتاح مجهول"
+ok "$(as $U1 "select v2_budget_set('{\"health\":-1,\"edu\":15,\"def\":25,\"infra\":10,\"sec\":10,\"rsch\":5,\"soc\":5}'::jsonb,15,'bud-neg-0001')" | grep -c BUDGET_VALUE_INVALID)" 1 "قيمة سالبة"
+ok "$(as $U1 "select v2_budget_set('{\"health\":30,\"edu\":15,\"def\":15,\"infra\":20,\"sec\":10,\"rsch\":0,\"soc\":0}'::jsonb,20,'bud-set-0001')" | grep -c '"ok": true')" 1 "حفظ ميزانية صحيحة"
+ok "$(V "select (tax_rate=0.2)::int from empire_state where empire_id='$E1'")" 1 "الضريبة تُحدَّث في حالة الدولة"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='fin:infra' and value=0.02")" 1 "البنية التحتية 20% ⇒ إنتاج +2%"
+# تسوية ساعية: دخل/مصروف
+P -c "update v2_fin set bud='{\"health\":20,\"edu\":15,\"def\":25,\"infra\":10,\"sec\":10,\"rsch\":5,\"soc\":5}', settled_at=now()-interval '5 hours 5 minutes', infl=3, cur=100 where empire_id='$E1'; update empire_state set tax_rate=0.15 where empire_id='$E1'" >/dev/null
+INC=$(V "select v2_fin_income('$E1')"); P -c "update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'" >/dev/null
+as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (floor(amount)<100000 and amount>0)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 1 "مصروف الميزانية يُخصم من الذهب"
+ok "$(V "select count(*) from v2_fin_hist where empire_id='$E1'")" 1 "سجل مالي لكل تسوية"
+# عجز ⇒ متأخرات
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'; update v2_fin set settled_at=now()-interval '10 hours 1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (arrears>0)::int from v2_fin where empire_id='$E1'")" 1 "العجز يتحول إلى متأخرات (لا ذهب سالب)"
+ok "$(V "select (amount>=0)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 1 "الذهب لا ينزل تحت الصفر"
+ok "$(as $U1 "select v2_bond_issue(5000,'bond-arr-0001')" | grep -c ARREARS_OUTSTANDING)" 1 "منع السندات مع متأخرات"
+P -c "update v2_fin set arrears=0 where empire_id='$E1'; update empire_resources set amount=1000 where empire_id='$E1' and res_code='gold'" >/dev/null
+# السندات
+ok "$(as $U1 "select v2_bond_issue(500,'bond-low-0001')" | grep -c BOND_AMOUNT_INVALID)" 1 "حد أدنى للسند"
+ok "$(as $U1 "select v2_bond_issue(999999,'bond-cap-0001')" | grep -c BOND_CAP_EXCEEDED)" 1 "سقف السندات بحسب مستوى المقر"
+GB=$(G); ok "$(as $U1 "select v2_bond_issue(20000,'bond-iss-0001')" | grep -c '"ok": true')" 1 "إصدار سند"
+ok "$(( $(G) - GB ))" 20000 "استلام قيمة السند ذهبًا"
+as $U1 "select v2_bond_issue(20000,'bond-iss-0001')" >/dev/null; ok "$(V "select count(*) from v2_bonds where empire_id='$E1'")" 1 "idem لا يكرر السند"
+ok "$(V "select v2_inv_pen('$E1')")" 4 "عقوبة ثقة المستثمرين تتبع الدين مباشرة"
+P -c "update empire_resources set amount=1000000 where empire_id='$E1' and res_code='gold'; update v2_bonds set until=now()-interval '1 minute' where empire_id='$E1'; update v2_fin set settled_at=now()-interval '2 hours 1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select state from v2_bonds where empire_id='$E1'")" repaid "سداد السند عند الاستحقاق"
+P -c "update v2_bonds set state='active', until=now()-interval '1 minute' where empire_id='$E1'; update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'; update v2_fin set settled_at=now()-interval '2 hours 1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select state from v2_bonds where empire_id='$E1'")" defaulted "تعثر السند عند العجز"
+ok "$(V "select (arrears>=20000)::int from v2_fin where empire_id='$E1'")" 1 "تسجيل الدين المتأخر"
+ok "$(V "select (v2_inv_pen('$E1')>=5)::int")" 1 "عقوبة ثقة المستثمرين"
+P -c "update v2_fin set arrears=0 where empire_id='$E1'; update v2_bonds set state='repaid'" >/dev/null
+# الصندوق السيادي
+P -c "update empire_resources set amount=50000 where empire_id='$E1' and res_code='gold'; update v2_fin set swf=0, rate_at=null, settled_at=now() where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_swf_move('in',5000,'swf-in-00001')" | grep -c '"ok": true')" 1 "إيداع صندوق سيادي"
+ok "$(V "select swf from v2_fin where empire_id='$E1'")" 5000 "رصيد الصندوق"
+ok "$(as $U1 "select v2_swf_move('out',9999,'swf-out-0001')" | grep -c INSUFFICIENT_SWF)" 1 "منع سحب أكثر من الرصيد"
+ok "$(as $U1 "select v2_swf_move('in',999999,'swf-in-00002')" | grep -c INSUFFICIENT_GOLD)" 1 "منع إيداع أكثر من الذهب"
+P -c "update v2_fin set settled_at=now()-interval '24 hours 1 minute' where empire_id='$E1'" >/dev/null; as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (swf between 4700 and 5400)::int from v2_fin where empire_id='$E1'")" 1 "عائد الصندوق خلال 24 ساعة ضمن النطاق المتوقع"
+ok "$(as $U1 "select v2_swf_move('out',1000,'swf-out-0002')" | grep -c '"ok": true')" 1 "سحب من الصندوق"
+# التضخم والعملة
+P -c "update v2_fin set rate=0, infl=3, cur=100, settled_at=now()-interval '20 hours' where empire_id='$E1'" >/dev/null; as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (infl>3 and cur<100)::int from v2_fin where empire_id='$E1'")" 1 "فائدة منخفضة ⇒ تضخم أعلى وعملة أضعف"
+P -c "update v2_fin set rate=12, infl=8, cur=100, settled_at=now()-interval '20 hours' where empire_id='$E1'" >/dev/null; as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (infl<8 and cur>100)::int from v2_fin where empire_id='$E1'")" 1 "فائدة مرتفعة ⇒ تضخم أدنى وعملة أقوى"
+# أثر التضخم/الضريبة على الرضا
+P -c "update empire_state set satisfaction=70 where empire_id='$E1'; update v2_fin set infl=12, rate=5, settled_at=now()-interval '10 hours' where empire_id='$E1'" >/dev/null; as $U1 "select v2_fin_state()" >/dev/null
+ok "$(V "select (satisfaction<70)::int from empire_state where empire_id='$E1'")" 1 "تضخم >5% يخفض رضا الشعب"
+# ترابط: الحكم يعرض المالية
+ok "$(as $U1 "select v2_gov_state()->'fin'->>'rate'")" 5 "حالة الحكم تتضمن المالية"
+# أمان
+ok "$(as $U1 "update v2_fin set swf=999999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للمالية"
+ok "$(as $U1 "insert into v2_bonds(empire_id,amt,rate,until) values ('$E1',1,1,now())" | grep -c 'permission denied')" 1 "لا إدراج مباشر للسندات"
+ok "$(as $U2 "select count(*) from v2_fin where empire_id='$E1'")" 0 "RLS: لا رؤية لمالية لاعب آخر"
+ok "$(as $U1 "select v2_fin_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية الداخلية غير متاحة للعميل"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
