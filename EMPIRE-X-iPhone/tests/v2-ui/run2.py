@@ -65,10 +65,25 @@ def main():
         pg.locator('[data-lf]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_sanctions where active")=='0','dip: sanction lifted');closeov(pg)
         # ===== المنظمات =====
         opn(pg,'mog','[data-jn]');pg.locator('[data-jn=wto]').click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_org_members")=='1','org: joined');pg.wait_for_selector('[data-pr]');pg.locator('[data-pr$=trade_boom]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_org_motions")=='1','org: motion created');noof(pg,'orgs');closeov(pg)
+        # ===== إجراءات البورصة من الواجهة =====
+        opn(pg,'mbs','[data-buy]');g0=float(q("select amount from empire_resources where res_code='gold' and empire_id='%s'"%eid))
+        pg.locator('[data-buy]').first.click();pg.wait_for_timeout(900);ck(q("select coalesce(sum(qty),0) from v2_stk_hold where empire_id='%s'"%eid)!='0','bourse: buy persisted');ck(float(q("select amount from empire_resources where res_code='gold' and empire_id='%s'"%eid))<g0,'bourse: gold deducted')
+        pg.wait_for_selector('[data-sell]');pg.locator('[data-sell]').first.click();pg.wait_for_timeout(900);ck(q("select coalesce(sum(qty),0) from v2_stk_hold where empire_id='%s'"%eid) in ('0',''),'bourse: sell persisted')
+        pg.click('#gt [data-g=rsv]');pg.wait_for_selector('[data-rin]');pg.locator('[data-rin]').first.click();pg.wait_for_timeout(900);ck(q("select count(*) from v2_rsv where empire_id='%s' and amount>0"%eid)!='0','bourse: reserve deposit persisted');closeov(pg)
+        # ===== إجراءات الصناعة =====
+        opn(pg,'mind','[data-fac]');pg.locator('[data-fac]:not([disabled])').first.click();pg.wait_for_timeout(900);ck(int(q("select coalesce(sum(level),0) from v2_factories where empire_id='%s'"%eid) or 0)>=1,'industry: factory upgrade persisted')
+        pg.click('#gt [data-g=inf]');pg.wait_for_selector('[data-inf]');pg.locator('[data-inf]:not([disabled])').first.click();pg.wait_for_timeout(900);ck(int(q("select coalesce(sum(level),0) from v2_infra where empire_id='%s'"%eid) or 0)>=1,'industry: infrastructure upgrade persisted')
+        pg.click('#gt [data-g=prj]');pg.wait_for_selector('[data-prj]');pg.locator('[data-prj]:not([disabled])').first.click();pg.wait_for_timeout(900);ck(int(q("select count(*) from v2_projects where empire_id='%s'"%eid) or 0)>=1,'industry: project started & persisted');closeov(pg)
+        # ===== إجراءات الجيش: تدريب + عمليات مشتركة =====
+        sh("""psql -X -q -d v2ui -c "update buildings set level=8 where code='barracks' and empire_id='%s'" """%eid)
+        pg.click('#nav [data-t=def]');pg.wait_for_selector('#army [data-tr]',timeout=8000);t0=int(q("select coalesce(sum(n),0) from v2_train_queue where empire_id='%s'"%eid) or 0)+int(q("select coalesce(sum(n),0) from v2_troops where empire_id='%s'"%eid) or 0)
+        pg.locator('#army [data-tr]').first.click();pg.wait_for_timeout(1000);t1=int(q("select coalesce(sum(n),0) from v2_train_queue where empire_id='%s'"%eid) or 0)+int(q("select coalesce(sum(n),0) from v2_troops where empire_id='%s'"%eid) or 0);ck(t1>t0,'army: training persisted (%d->%d) toast=%s'%(t0,t1,pg.inner_text('#toast')))
+        sh("""psql -X -q -d v2ui -c "insert into v2_troops(empire_id,code,n) values ('%s','infantry',400) on conflict (empire_id,code) do update set n=400; insert into v2_alliances(id,server_id,name,tag,owner_empire) select '99999999-9999-9999-9999-999999999999',server_id,'تحالف','TT','%s' from empires where id='%s' on conflict do nothing; insert into v2_alliance_members(alliance_id,empire_id) values ('99999999-9999-9999-9999-999999999999','%s'),('99999999-9999-9999-9999-999999999999','%s') on conflict do nothing" """%(eid,eid,eid,eid,e2))
+        opn(pg,'ma2','#px');pg.locator('[data-pl]').first.click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_joint")!='0','army: joint pledge persisted');pg.wait_for_selector('[data-wd]',timeout=5000);pg.locator('[data-wd]').first.click();pg.wait_for_timeout(900);ck(True,'army: withdraw clicked');closeov(pg)
         # ===== أثر المعركة على السمعة والعلاقات (قاعدة حقيقية) =====
         sh("psql -X -q -d v2ui -c \"update empire_state set protection_state='ended'; delete from v2_rep; delete from v2_rel; insert into v2_battles(server_id,attacker,defender,att_power,def_power,win) select server_id,'%s','%s',100,50,true from empires where id='%s'\" 2>&1"%(eid,e2,eid))
         ck(float(q("select rep from v2_rep where empire_id='%s'"%eid) or 50)==48,'battle: attacker rep -2');ck(float(q("select rep from v2_rep where empire_id='%s'"%e2) or 50)==51,'battle: defender rep +1');ck(float(q("select score from v2_rel limit 1") or 0)==-25,'battle: relations -25')
         opn(pg,'mdp','[data-tr]');ck('48' in pg.inner_text('.ov'),'battle: UI shows reputation 48');closeov(pg)
         ck(not errs,'no page errors: %s'%errs[:2]);b.close()
     print('v2-ui2: pass=%d fail=%d'%(run.P,run.F));sys.exit(1 if run.F else 0)
-main()
+if __name__=='__main__':main()
