@@ -110,6 +110,8 @@ def main():
         gold_before=snap(pg)['resources']['gold']['amount'];hq=[x for x in snap(pg)['buildings'] if x['code']=='hq'][0]['level']
         pg.reload();pg.wait_for_selector('#cv');pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");s2=snap(pg)
         ck([x for x in s2['buildings'] if x['code']=='hq'][0]['level']==hq,'reload keeps hq level');ck(s2['empire']['name']=='دولة الصقر','reload keeps empire');ck(float(s2['resources']['gold']['amount'])>=float(gold_before)-1,'gold persists')
+        pg.evaluate("window.API.logout()");pg.reload();pg.wait_for_selector('#em');ck(pg.evaluate("!localStorage.getItem('exv2.session')"),'logout clears session');pg.fill('#em','player1@example.test');pg.fill('#pw','pass12345');pg.click('#go');pg.wait_for_selector('#cv',timeout=15000);pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");s3=snap(pg)
+        ck(s3['empire']['name']=='دولة الصقر' and [x for x in s3['buildings'] if x['code']=='hq'][0]['level']==hq,'progress kept after logout and login')
         # انقطاع
         ctx.set_offline(True);pg.evaluate("window.__exv2.sync()");pg.wait_for_function("!document.querySelector('#off').hidden",timeout=8000);ck(True,'offline banner');pg.screenshot(path=SHOTS+'/v2-11-offline.png')
         ctx.set_offline(False);pg.evaluate("window.__exv2.sync()");pg.wait_for_function("document.querySelector('#off').hidden",timeout=8000);ck(True,'reconnected banner hidden')
