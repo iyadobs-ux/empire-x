@@ -14,6 +14,10 @@ def main():
     q="insert into profiles(id) values ('%s'),('%s'),('%s') on conflict do nothing; insert into admin_members(user_id,role,mfa_required) values ('%s','super_admin',false),('%s','analyst',false);"%(ua,un,up,ua,un)
     p=sh('psql -X -q -d v2ui -c "%s"'%q);print(p.stderr.strip()[:300])
     sh("""psql -X -q -d v2ui -c "insert into servers(id,name,max_players,status) values ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb','سيرفر إدارة',100,'open') on conflict do nothing" """)
+    # 0014 admin_name_maps يعتمد على كتالوجات v1؛ تُنشأ هنا بهيكلها فقط ليعمل الاستدعاء كما في Staging (كان 400 بسبب غيابها محليًا)
+    sh("""psql -X -q -d v2ui -c "create table if not exists game_countries(code text primary key,name_ar text,name_en text,flag text); create table if not exists stock_catalog(sym text primary key,kind text,base numeric)" """)
+    _m=open(os.path.join(R,'supabase','migrations','0014_admin_fixes.sql')).read();_i=_m.index('create or replace function public.admin_name_maps');_j=_m.index('grant execute on function public.admin_name_maps')
+    open('/tmp/_nm.sql','w').write(_m[_i:_j]+"grant execute on function public.admin_name_maps() to authenticated;");sh('psql -X -q -d v2ui -f /tmp/_nm.sql')
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);errs=[]
         def login(em,w=1280,h=800):
