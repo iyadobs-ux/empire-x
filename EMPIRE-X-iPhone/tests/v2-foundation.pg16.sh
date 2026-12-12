@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -850,4 +850,168 @@ ok "$(as $U1 "select v2_mil_upkeep('$E1')" | grep -c 'permission denied')" 1 "ا
 ok "$(as $U3 "select count(*) from v2_joint")" 0 "RLS التعهدات"
 # توازن الوحدات: هجوم/تكلفة موارد ضمن ±35% بين الوحدات
 ok "$(V "with u as (select code, (atk+def)/(select sum(value::numeric*case key when 'gold' then 1 when 'fuel' then 2 else 1 end) from jsonb_each_text(cost)) r from v2_troop_defs) select (max(r)/min(r) < 1.6)::int from u")" 1 "توازن الوحدات: (هجوم+دفاع) لكل تكلفة ضمن 1.6×"
+
+# ===== 0118: الأمن والمخابرات والدبلوماسية والمنظمات =====
+D0(){ P -c "update empire_state set protection_state='ended', hq_level=10, stability=50, army_loyalty=50, satisfaction=60 where empire_id in ('$E1','$E2','$E3'); update empire_resources set amount=900000 where empire_id in ('$E1','$E2','$E3') and res_code in ('gold','fuel'); delete from v2_rel; delete from v2_rep; delete from v2_agreements; delete from v2_sanctions; delete from v2_ops; delete from v2_threats; delete from v2_intel_reports; delete from v2_org_votes; delete from v2_org_motions; delete from v2_org_members; delete from v2_secx; delete from v2_effect_instances where source like 'dip:%' or source like 'secx:%' or source like 'sab:%' or source like 'org%'; delete from v2_alliance_members where empire_id in ('$E1','$E2','$E3'); update v2_fin set bud=jsonb_set(bud,'{sec}','0') where empire_id in ('$E1','$E2','$E3')" >/dev/null; }
+G(){ V "select floor(amount) from empire_resources where empire_id='$1' and res_code='gold'"; }
+FX(){ V "select coalesce(sum(value),0)::float8 from v2_effect_instances where empire_id='$1' and source='$2' and expires_at>now()"; }
+D0
+ok "$(V "select v2_rep_of('$E1')")" 50 "السمعة الافتراضية 50"
+P -c "insert into v2_battles (server_id, attacker, defender, att_power, def_power, win) values ((select server_id from empires where id='$E1'),'$E1','$E3',100,50,true)" >/dev/null
+ok "$(V "select v2_rel_of('$E1','$E3')")" -25 "معركة ⇒ علاقات −25 (تلقائيًا)"
+ok "$(V "select v2_rep_of('$E1')")" 48 "المعتدي المنتصر: سمعة −2"
+ok "$(V "select v2_rep_of('$E3')")" 51 "المعتدى عليه: سمعة +1"
+ok "$(FX $E1 dip:rep)" -0.002 "السمعة تؤثر في الضرائب (−0.2%)"
+P -c "insert into v2_aid_log (from_empire,to_empire,res,n) values ('$E1','$E3','food',10)" >/dev/null
+ok "$(V "select v2_rel_of('$E1','$E3')")" -20 "المساعدة ⇒ علاقات +5"
+D0
+ok "$(as $U1 "select v2_agree_propose('$E3','zzz','ag-bad-00001')" | grep -c KIND_INVALID)" 1 "نوع اتفاقية خاطئ"
+P -c "select v2_rel_add('$E1','$E3',-50)" >/dev/null
+ok "$(as $U1 "select v2_agree_propose('$E3','trade','ag-low-00001')" | grep -c RELATIONS_TOO_LOW)" 1 "علاقات متدهورة تمنع الاتفاقيات"
+D0
+AG=$(as $U1 "select v2_agree_propose('$E3','trade','ag-tr-000001')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*')
+ok "$(as $U1 "select v2_agree_propose('$E3','trade','ag-tr-000002')" | grep -c ALREADY_EXISTS)" 1 "اتفاقية مكررة"
+ok "$(as $U1 "select v2_agree_respond($AG,true,'ag-rs-000001')" | grep -c NOT_FOUND)" 1 "المقترِح لا يقبل بدل الطرف الآخر"
+as $U3 "select v2_agree_respond($AG,true,'ag-rs-000002')" >/dev/null
+ok "$(V "select status from v2_agreements where id=$AG")" active "قبول الاتفاقية التجارية"
+ok "$(FX $E1 dip:trade)" 0.03 "اتفاقية تجارية ⇒ ضرائب +3%"
+ok "$(FX $E3 dip:trade)" 0.03 "الطرف الآخر أيضًا +3%"
+ok "$(V "select v2_rel_of('$E1','$E3')")" 15 "قبول الاتفاقية ⇒ علاقات +15"
+ok "$(as $U1 "select v2_agree_cancel($AG,'ag-cn-000001')" | grep -c '"ok": true')" 1 "إلغاء الاتفاقية"
+ok "$(FX $E1 dip:trade)" 0 "الإلغاء يزيل الأثر"
+ok "$(V "select v2_rep_of('$E1')")" 49 "الإلغاء: سمعة (+1 قبول −2 إلغاء)"
+DF=$(as $U1 "select v2_agree_propose('$E3','defense','ag-df-000001')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*'); as $U3 "select v2_agree_respond($DF,true,'ag-df-000002')" >/dev/null
+ok "$(V "select v2_allied('$E1','$E3')")" t "حلف دفاعي ⇒ حلفاء"
+P -c "insert into v2_troops values ('$E1','infantry',500) on conflict (empire_id,code) do update set n=500; update v2_battles set at=at-interval '5 hours'" >/dev/null
+ok "$(as $U1 "select v2_attack('$E3','{\"infantry\":10}','dp-atk-00001')" | grep -c ALLIED_TARGET)" 1 "الحلف الدفاعي يمنع الهجوم المتبادل"
+P -c "update v2_agreements set ends_at=now()-interval '1 minute' where id=$DF" >/dev/null; as $U1 "select v2_dip_state()" >/dev/null
+ok "$(V "select status from v2_agreements where id=$DF")" expired "انتهاء الاتفاقية تلقائيًا"
+ok "$(V "select v2_allied('$E1','$E3')")" f "بعد الانتهاء لم يعودوا حلفاء"
+# عقوبات
+D0
+P -c "update empire_state set protection_state='active' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_sanction('$E3','sc-00000001')" | grep -c ATTACKER_PROTECTED)" 1 "المبتدئ المحمي لا يفرض عقوبات"
+P -c "update empire_state set protection_state='ended' where empire_id='$E1'; update empire_state set protection_state='active' where empire_id='$E3'" >/dev/null
+ok "$(as $U1 "select v2_sanction('$E3','sc-00000002')" | grep -c TARGET_PROTECTED)" 1 "المبتدئ المحمي لا يُعاقَب"
+P -c "update empire_state set protection_state='ended' where empire_id='$E3'" >/dev/null; G0=$(G $E1)
+ok "$(as $U1 "select v2_sanction('$E3','sc-00000003')" | grep -c '"ok": true')" 1 "فرض عقوبة"
+ok "$(V "select $G0 - $(G $E1)")" 5000 "تكلفة العقوبة 5000 ذهب"
+ok "$(FX $E3 dip:sanctioned)" -0.03 "العقوبة تخفض ضرائب الهدف 3%"
+ok "$(V "select count(*) from v2_threats where empire_id='$E3' and kind='sanction' and src_known")" 1 "الهدف يرى مصدر العقوبة"
+ok "$(V "select v2_rel_of('$E1','$E3')")" -30 "العقوبة ⇒ علاقات −30"
+ok "$(as $U1 "select v2_sanction('$E3','sc-00000004')" | grep -c ALREADY_EXISTS)" 1 "عقوبة مكررة"
+ok "$(as $U1 "select v2_agree_propose('$E3','trade','sc-ag-000001')" | grep -c SANCTIONED)" 1 "لا اتفاقيات تحت العقوبات"
+ok "$(as $U1 "select v2_sanction_lift('$E3','sc-lf-000001')" | grep -c '"ok": true')" 1 "رفع العقوبة"
+ok "$(FX $E3 dip:sanctioned)" 0 "رفع العقوبة يزيل الأثر"
+# أمن داخلي
+D0
+ok "$(as $U1 "select (v2_sec_state()->>'unrest')::numeric")" 10 "الاضطراب الابتدائي 10"
+P -c "update v2_secx set unrest=50, settled_at=now()-interval '1 hour 5 minutes' where empire_id='$E1'" >/dev/null; as $U1 "select v2_sec_state()" >/dev/null
+ok "$(V "select round(unrest) from v2_secx where empire_id='$E1'")" 50 "استقرار 50 وولاء 50 ⇒ لا تغيّر"
+P -c "update v2_secx set unrest=50, settled_at=now()-interval '1 hour 5 minutes' where empire_id='$E1'; update v2_fin set bud=jsonb_set(bud,'{sec}','30') where empire_id='$E1'" >/dev/null; as $U1 "select v2_sec_state()" >/dev/null
+ok "$(V "select round(unrest) from v2_secx where empire_id='$E1'")" 47 "ميزانية الأمن 30% ⇒ −3/س"
+P -c "update v2_secx set unrest=50, settled_at=now()-interval '1 hour 5 minutes' where empire_id='$E1'; insert into v2_rsch values ('$E1','security',4) on conflict (empire_id,track) do update set level=4" >/dev/null; as $U1 "select v2_sec_state()" >/dev/null
+ok "$(V "select round(unrest) from v2_secx where empire_id='$E1'")" 45 "بحث الأمن 4 ⇒ −2 إضافية"
+P -c "delete from v2_rsch where empire_id='$E1' and track='security'; update v2_fin set bud=jsonb_set(bud,'{sec}','0') where empire_id='$E1'; update empire_state set stability=20 where empire_id='$E1'; update v2_secx set unrest=58, settled_at=now()-interval '3 hours 5 minutes' where empire_id='$E1'" >/dev/null; as $U1 "select v2_sec_state()" >/dev/null
+ok "$(V "select (unrest>60)::int from v2_secx where empire_id='$E1'")" 1 "استقرار منخفض ⇒ اضطراب يتصاعد"
+ok "$(V "select (stability<20)::int from empire_state where empire_id='$E1'")" 1 "الشغب يخفض الاستقرار"
+ok "$(FX $E1 secx:riot)" -0.03 "الشغب يخفض الإنتاج 3%"
+ok "$(V "select count(*) from v2_threats where empire_id='$E1' and kind='riot'")" 1 "تهديد داخلي مسجّل"
+U0=$(V "select round(unrest) from v2_secx where empire_id='$E1'"); G0=$(G $E1)
+ok "$(as $U1 "select v2_crackdown('cr-00000001')" | grep -c '"ok": true')" 1 "حملة أمنية"
+ok "$(V "select $U0 - round(unrest) from v2_secx where empire_id='$E1'")" 25 "الحملة تخفض الاضطراب 25"
+ok "$(as $U1 "select v2_crackdown('cr-00000002')" | grep -c COOLDOWN)" 1 "تبريد الحملة"
+ok "$(V "select $G0 - $(G $E1)")" 4000 "تكلفة الحملة"
+D0
+ok "$(as $U1 "select v2_secx_up('police','su-00000001')" | grep -c '"level": 1')" 1 "ترقية الشرطة"
+ok "$(V "select $(G $E1)")" 897000 "تكلفة الترقية 3000"
+ok "$(as $U1 "select v2_secx_up('police','su-00000001')" | grep -c '"level": 1')" 1 "idem الترقية لا يكرر"
+ok "$(as $U1 "select v2_secx_up('zzz','su-00000002')" | grep -c KIND_INVALID)" 1 "نوع ترقية خاطئ"
+# مخابرات
+D0
+ok "$(as $U1 "select v2_spy('$E3','recon','sp-00000001')" | grep -c SPY_LEVEL)" 1 "التجسس يحتاج شبكة"
+P -c "insert into v2_secx (empire_id,spy,counter) values ('$E1',10,0),('$E3',0,10) on conflict (empire_id) do update set spy=excluded.spy, counter=excluded.counter" >/dev/null
+ok "$(as $U1 "select (v2_spy('$E3','recon','sp-00000002')->>'chance')::float8")" 0.55 "تجسس 10 ضد مكافحة 10 ⇒ نجاح 55%"
+P -c "delete from v2_ops" >/dev/null
+ok "$(as $U1 "select (v2_spy('$E3','sabotage','sp-00000003')->>'chance')::float8")" 0.4 "تخريب 10 ضد مكافحة 10 ⇒ 40%"
+P -c "delete from v2_ops; update v2_secx set counter=0 where empire_id='$E3'" >/dev/null
+ok "$(as $U1 "select (v2_spy('$E3','recon','sp-00000004')->>'chance')::float8")" 0.9 "بلا مكافحة ⇒ نجاح 90% (سقف)"
+P -c "delete from v2_ops; update v2_secx set counter=10, spy=2 where empire_id in ('$E3') ; update v2_secx set spy=2 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_spy('$E3','recon','sp-00000005')->>'chance')::float8")" 0.1 "مكافحة قوية ⇒ حد أدنى 10%"
+P -c "delete from v2_ops; delete from v2_threats; delete from v2_intel_reports; delete from v2_effect_instances where source like 'sab:%'; update v2_secx set spy=10 where empire_id='$E1'; update v2_secx set counter=0, unrest=10 where empire_id='$E3'" >/dev/null
+S=f; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do P -c "delete from v2_ops" >/dev/null; R=$(as $U1 "select v2_spy('$E3','recon','sp-rc-0000$i')"); echo "$R" | grep -q '"success": true' && { S=t; break; }; done
+ok "$S" t "استطلاع ناجح (احتمال 90%)"
+ok "$(V "select (data->>'accuracy')::int from v2_intel_reports where empire_id='$E1' order by id desc limit 1")" 100 "تقرير استخبارات بدقة 100% عند مستوى 10"
+ok "$(V "select count(*) from v2_intel_reports where empire_id='$E1' and data ? 'troops' and data ? 'forts' limit 1")" "$(V "select count(*) from v2_intel_reports where empire_id='$E1'")" "التقرير يحوي قوات وتحصينات"
+S=f; for i in 1 2 3 4 5 6 7 8 9 10 11 12; do P -c "delete from v2_ops" >/dev/null; R=$(as $U1 "select v2_spy('$E3','sabotage','sp-sb-0000$i')"); echo "$R" | grep -q '"success": true' && { S=t; break; }; done
+ok "$S" t "تخريب ناجح (احتمال 80%)"
+ok "$(FX $E3 sab:$E1)" -0.05 "التخريب يخفض إنتاج الهدف 5%"
+ok "$(as $U1 "select v2_spy('$E3','sabotage','sp-sb-cool001')" | grep -c COOLDOWN)" 1 "تبريد التخريب"
+TID=$(V "select id from v2_threats where empire_id='$E3' and kind='sabotage' order by id desc limit 1"); G0=$(G $E3)
+ok "$(V "select src_known::int from v2_threats where id=$TID")" 0 "هجوم التخريب مجهول المصدر للضحية"
+ok "$(as $U3 "select v2_threat_trace($TID,'tr-00000001')" | grep -c '"ok": true')" 1 "تتبع التهديد"
+ok "$(V "select $G0 - $(G $E3)")" 1000 "تكلفة التتبع 1000"
+ok "$(V "select traced::int from v2_threats where id=$TID")" 1 "التتبع يُسجَّل"
+ok "$(as $U3 "select v2_threat_trace($TID,'tr-00000002')" | grep -c ALREADY_EXISTS)" 1 "لا إعادة تتبع"
+P -c "update v2_secx set spy=2 where empire_id='$E1'; update v2_secx set counter=10 where empire_id='$E3'; delete from v2_threats; update v2_rep set rep=50" >/dev/null
+S=f; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do P -c "delete from v2_ops" >/dev/null; R=$(as $U1 "select v2_spy('$E3','sabotage','sp-fl-0000$i')"); echo "$R" | grep -q '"success": false' && { S=t; break; }; done
+ok "$S" t "تخريب فاشل (احتمال 90%)"
+ok "$(V "select count(*) from v2_threats where empire_id='$E3' and kind='spy_caught' and src_known and src='$E1'")" 1 "الجاسوس المكشوف: الضحية تعرف المصدر"
+ok "$(V "select (v2_rep_of('$E1') < 50)::int")" 1 "كشف التجسس يضر بسمعة الدولة"
+P -c "delete from v2_ops; insert into v2_alliance_members (empire_id, alliance_id) values ('$E1','99999999-9999-9999-9999-999999999999'),('$E3','99999999-9999-9999-9999-999999999999') on conflict do nothing" >/dev/null
+ok "$(as $U1 "select v2_spy('$E3','recon','sp-al-00000001')" | grep -c ALLIED_TARGET)" 1 "لا تجسس على الحلفاء"
+P -c "delete from v2_alliance_members where empire_id in ('$E1','$E3'); update empire_state set protection_state='active' where empire_id='$E3'" >/dev/null
+ok "$(as $U1 "select v2_spy('$E3','recon','sp-pt-00000001')" | grep -c TARGET_PROTECTED)" 1 "المبتدئ المحمي محصّن من التجسس والتخريب"
+P -c "update empire_state set protection_state='ended' where empire_id='$E3'; update empire_state set protection_state='active' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_spy('$E3','recon','sp-pa-00000001')" | grep -c ATTACKER_PROTECTED)" 1 "المبتدئ المحمي لا يتجسس"
+# منظمات
+D0
+P -c "update empire_state set hq_level=1 where empire_id='$E3'" >/dev/null
+ok "$(as $U3 "select v2_org_join('council','oj-00000001')" | grep -c HQ_TOO_LOW)" 1 "عضوية المنظمة تحتاج مقرًا مستوى 3"
+P -c "update empire_state set hq_level=10 where empire_id='$E3'; insert into v2_rep values ('$E3',20)" >/dev/null
+ok "$(as $U3 "select v2_org_join('council','oj-00000002')" | grep -c REPUTATION_TOO_LOW)" 1 "سمعة سيئة تمنع العضوية"
+P -c "delete from v2_rep" >/dev/null; G0=$(G $E1)
+ok "$(as $U1 "select v2_org_join('council','oj-00000003')" | grep -c '"ok": true')" 1 "الانضمام لمجلس الأمن"
+ok "$(V "select $G0 - $(G $E1)")" 3000 "رسوم العضوية 3000"
+ok "$(FX $E1 org:member)" 0.01 "العضوية ⇒ ضرائب +1%"
+as $U2 "select v2_org_join('council','oj-00000004')" >/dev/null; as $U3 "select v2_org_join('council','oj-00000005')" >/dev/null
+ok "$(V "select count(*) from v2_org_members where org='council'")" 3 "3 أعضاء"
+ok "$(as $U1 "select v2_org_propose('council','trade_boom',null,'op-00000001')" | grep -c KIND_INVALID)" 1 "المجلس لا يملك قرار انتعاش تجاري"
+P -c "update empire_state set protection_state='active' where empire_id='$E3'" >/dev/null
+ok "$(as $U1 "select v2_org_propose('council','embargo','$E3','op-00000002')" | grep -c TARGET_PROTECTED)" 1 "لا حظر على محمي"
+P -c "update empire_state set protection_state='ended' where empire_id='$E3'" >/dev/null
+MO=$(as $U1 "select v2_org_propose('council','embargo','$E3','op-00000003')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*')
+ok "$(as $U1 "select v2_org_propose('council','unity',null,'op-00000004')" | grep -c ALREADY_EXISTS)" 1 "مقترح مفتوح واحد لكل عضو"
+ok "$(as $U1 "select v2_org_vote($MO,true,'ov-00000001')" | grep -c ALREADY_EXISTS)" 1 "المقترِح صوّت تلقائيًا"
+as $U2 "select v2_org_vote($MO,true,'ov-00000002')" >/dev/null
+ok "$(V "select status from v2_org_motions where id=$MO")" open "لم يكتمل التصويت بعد"
+as $U3 "select v2_org_vote($MO,false,'ov-00000003')" >/dev/null
+ok "$(V "select status from v2_org_motions where id=$MO")" passed "حظر بأغلبية الثلثين"
+ok "$(FX $E3 orgm:$MO)" -0.05 "الحظر الدولي يخفض ضرائب الهدف 5%"
+ok "$(V "select v2_rep_of('$E3')")" 47 "انضمام +1 ثم الحظر −4"
+ok "$(as $U1 "select v2_org_vote($MO,true,'ov-00000004')" | grep -c NOT_FOUND)" 1 "لا تصويت على مقترح منتهٍ"
+P -c "delete from v2_org_motions" >/dev/null
+M2=$(as $U1 "select v2_org_propose('council','embargo','$E3','op-00000005')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*')
+as $U2 "select v2_org_vote($M2,false,'ov-00000005')" >/dev/null; as $U3 "select v2_org_vote($M2,false,'ov-00000006')" >/dev/null
+ok "$(V "select status from v2_org_motions where id=$M2")" failed "حظر لا يمر بدون ثلثين"
+M3=$(as $U2 "select v2_org_propose('council','unity',null,'op-00000006')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*')
+P -c "update v2_org_motions set ends_at=now()-interval '1 minute' where id=$M3" >/dev/null; as $U1 "select v2_org_state()" >/dev/null
+ok "$(V "select status from v2_org_motions where id=$M3")" failed "نصاب غير مكتمل ⇒ يسقط"
+as $U1 "select v2_org_join('union','oj-00000006')" >/dev/null; as $U2 "select v2_org_join('union','oj-00000007')" >/dev/null
+M4=$(as $U1 "select v2_org_propose('union','trade_boom',null,'op-00000007')" | grep -o '"id": [0-9]*' | grep -o '[0-9]*'); as $U2 "select v2_org_vote($M4,true,'ov-00000007')" >/dev/null
+ok "$(V "select status from v2_org_motions where id=$M4")" passed "انتعاش تجاري يمر (كل الأعضاء صوّتوا)"
+ok "$(FX $E1 orgm:$M4)" 0.02 "الانتعاش +2% ضرائب للأعضاء"
+ok "$(FX $E3 orgm:$M4)" 0 "غير الأعضاء لا يستفيدون"
+ok "$(FX $E1 org:member)" 0.02 "عضويتان ⇒ +2%"
+ok "$(as $U3 "select v2_org_vote($M4,true,'ov-00000008')" | grep -c -E 'NOT_MEMBER|NOT_FOUND')" 1 "غير العضو لا يصوّت"
+ok "$(as $U1 "select v2_org_leave('union','ol-00000001')" | grep -c '"ok": true')" 1 "الانسحاب"
+ok "$(FX $E1 org:member)" 0.01 "الانسحاب يعدّل الأثر"
+ok "$(as $U1 "update v2_rep set rep=100" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للسمعة"
+ok "$(as $U1 "select v2_rep_add('$E1',50)" | grep -c 'permission denied')" 1 "دالة السمعة داخلية"
+ok "$(as $U1 "select v2_fx_put('$E1','mod.prod_mult',0.3,'x',now()+interval '1 day')" | grep -c 'permission denied')" 1 "دالة التأثيرات داخلية"
+ok "$(as $U1 "select count(*) from v2_threat_src" | grep -c 'permission denied')" 1 "مصادر التهديدات محجوبة تمامًا"
+ok "$(anon "select v2_dip_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الدبلوماسية"
+ok "$(as $U2 "select count(*) from v2_secx where empire_id='$E1'")" 0 "RLS: أمن لاعب آخر مخفي"
+ok "$(as $U2 "select count(*) from v2_intel_reports where empire_id='$E1'")" 0 "RLS: تقارير استخبارات لاعب آخر مخفية"
+ok "$(as $U2 "select count(*) from v2_ops where attacker='$E1'")" 0 "RLS: عمليات لاعب آخر مخفية"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
