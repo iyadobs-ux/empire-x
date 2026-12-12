@@ -1280,18 +1280,23 @@ ok "$(V "select v2_rating_letter(95)")" "$(V "select v2_rating_letter(95)")" "01
 P -f supabase/rollback/rollback_0123.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname in ('v2_period_key','v2_period_start','v2_fin_spend_pct','v2_slot','v2_rating_letter') and proconfig is not null")" 0 "0123 rollback"
 P -f supabase/migrations/0123_v2_search_path_hardening.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname in ('v2_period_key','v2_period_start','v2_fin_spend_pct','v2_slot','v2_rating_letter') and proconfig is not null")" 5 "0123 reapply"
 # ===== 0124: حماية جوائز الموسم من تعدد الحسابات =====
-RS(){ P -c "delete from v2_season_awards; delete from v2_season_closed; delete from v2_devices; delete from v2_flags; update empire_state set last_seen_at=now(); update empires set created_at=now()-interval '120 days'; update servers set created_at=now()-interval '100 days' where id='$SV'; update game_settings set value='1' where key='v2.season_min_empires'" >/dev/null; }
-MIL(){ V "select string_agg(id::text,',' order by v2_rank_score(id,'mil') desc, created_at, id) from (select id,created_at from empires where server_id='$SV') q"; }
+RS(){ P -c "delete from v2_season_awards; delete from v2_season_closed; delete from v2_devices; delete from v2_flags; update empire_state set last_seen_at=now(); update empires set created_at=now()-interval '120 days'; update servers set created_at=now()-interval '100 days' where id='$SV'; update game_settings set value='1' where key='v2.season_min_empires'; with x as (select id, row_number() over (order by id) n from empires where server_id='$SV') update empire_state s set power=100000-x.n*1000 from x where s.empire_id=x.id" >/dev/null; }
+CL(){ P -c "select v2_season_close('$SV')" >/dev/null; }
+MIL(){ V "select string_agg(id::text,',' order by v2_rank_score(id,'mil') desc, created_at, id) from (select id,created_at from empires where server_id='$SV' and user_id not in (select user_id from v2_synthetic)) q"; }
 UOF(){ V "select user_id from empires where id='$1'"; }
 RS; L=$(MIL); M1=${L%%,*}; R=${L#*,}; M2=${R%%,*}; R=${R#*,}; M3=${R%%,*}
-as $U1 "select v2_season_state()" >/dev/null
+P -c "update empire_state set power=1000000 where empire_id in (select id from empires where server_id='$SV' and user_id in (select user_id from v2_synthetic))" >/dev/null
+CL
+ok "$(V "select count(*) from v2_season_awards a join empires e on e.id=a.empire_id where a.server_id='$SV' and e.user_id in (select user_id from v2_synthetic)")" 0 "0124: الحساب الاصطناعي (الأعلى قوة) لا ينال جائزة"
+ok "$(as $U1 "select v2_season_state()->'info' is not null")" t "0124: مسار RPC اللاعب يعمل"
 ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" paid "0124: الأول يُصرف له بلا مشاكل"
 ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and status='paid' and cat='mil'")" 3 "0124: ثلاثة فائزين مدفوعين دون إشارات"
 # جهاز مشترك: الأدنى يُعلَّق ولا يُحرَم
 RS; P -c "insert into v2_devices(user_id,fp_hash) values ('$(UOF $M1)','fpX'),('$(UOF $M2)','fpX')" >/dev/null
 G1=$(V "select amount::float8 from empire_resources where empire_id='$M2' and res_code='gold'")
-as $U1 "select v2_season_state()" >/dev/null
+CL
 ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" paid "0124: صاحب الجهاز الأعلى رتبة يُصرف"
+[ "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2")" = held ] || { echo "DIAG M1=$M1 M2=$M2 L=$L"; V "select string_agg(rank||':'||empire_id||':'||status,' | ' order by rank) from v2_season_awards where server_id='$SV' and season=1 and cat='mil'"; V "select string_agg(user_id||'/'||fp_hash,' | ') from v2_devices"; V "select string_agg(id||' u='||user_id||' p='||(select power from empire_state where empire_id=e.id),' | ') from empires e where server_id='$SV'"; }
 ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2")" held "0124: الجهاز المشترك الأدنى يُعلَّق"
 P -c "update empire_resources set amount=1000 where empire_id='$M2' and res_code='gold'" >/dev/null
 G2=$(V "select amount::float8 from empire_resources where empire_id='$M2' and res_code='gold'")
@@ -1304,7 +1309,7 @@ ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',2,true,'تكرار ا
 ok "$(as $U1 "select v2_admin_season_resolve('$SV',1,'mil',1,true,'لاعب عادي بسبب كافٍ')" | grep -c ERROR)" 1 "0124: اللاعب العادي لا يملك صلاحية"
 # علم مفتوح => تعليق؛ علم مؤكَّد => استبعاد ويصعد التالي
 RS; L=$(MIL); M1=${L%%,*}; R=${L#*,}; M2=${R%%,*}; R=${R#*,}; M3=${R%%,*}; P -c "insert into v2_flags(empire_id,kind,score,detail,status) values ('$M1','multi_account',80,'{}','open'),('$M2','multi_account',90,'{}','confirmed')" >/dev/null
-as $U1 "select v2_season_state()" >/dev/null
+CL
 ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" held "0124: علم مفتوح => تعليق للمراجعة"
 ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$M2'")" 0 "0124: المؤكَّد مستبعد"
 ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2 and status='paid' and empire_id<>'$M2'")" 1 "0124: التالي يصعد مكان المستبعد"
@@ -1312,7 +1317,7 @@ ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',1,false,'رفض اخ�
 ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" denied "0124: الحالة denied"
 # دولة حديثة جدًا أو خاملة لا تنال جائزة
 RS; P -c "update empires set created_at=now()-interval '2 days' where id='$M1'; update empire_state set last_seen_at=now()-interval '60 days' where empire_id='$M2'" >/dev/null
-as $U1 "select v2_season_state()" >/dev/null
+CL
 ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id in ('$M1','$M2')")" 0 "0124: الحديثة والخاملة لا تُمنَح"
 ok "$(anon "select v2_admin_season_held('$SV')" | grep -c "permission denied")" 1 "0124: anon لا ينفّذ دوال الجوائز الإدارية"
 RS
@@ -1325,4 +1330,24 @@ ok "$(as $U1 "select v2_budget_set('$BT'::jsonb,50,'tx-fix-000002')" | grep -c E
 ok "$(V "select round(tax_rate*100) from empire_state where empire_id='$E1'")" 50 "0125: الضريبة محفوظة 50%"
 ok "$(as $U1 "select v2_budget_set('$BT'::jsonb,51,'tx-fix-000003')" | grep -c TAX_OUT_OF_RANGE)" 1 "0125: >50% ما زالت مرفوضة بنص واضح"
 as $U1 "select v2_budget_set('$BT'::jsonb,15,'tx-fix-000004')" >/dev/null
+# ===== الاستغلال بين الحسابات: جهاز مشترك (عائلة) وحده لا يعاقب؛ مؤشرات متعددة مستقلة فقط تعلّق =====
+RS; L=$(MIL); A1=${L%%,*}; R=${L#*,}; A2=${R%%,*}
+P -c "insert into v2_devices(user_id,fp_hash) values ('$(UOF $A1)','fam'),('$(UOF $A2)','fam')" >/dev/null
+as $U3 "select v2_scan_abuse()" >/dev/null
+ok "$(V "select count(*) from v2_flags where empire_id in ('$A1','$A2')")" 0 "استغلال: جهاز/شبكة مشتركة وحدها (عائلة) لا تنشئ علمًا"
+P -c "insert into v2_aid_log(from_empire,to_empire,res,n,at) select '$A2','$A1','wood',100,now()-(g||' hours')::interval from generate_series(1,6) g" >/dev/null
+as $U3 "select v2_scan_abuse()" >/dev/null
+ok "$(V "select count(*) from v2_flags where empire_id in ('$A1','$A2')")" 0 "استغلال: جهاز مشترك + مساعدات أحادية (50) تحت الحد ⇒ لا علم"
+P -c "insert into v2_trade_offers(server_id,seller,res,n,price_gold,status,buyer,closed_at) select '$SV','$A2','wood',100,120,'sold','$A1',now()-(g||' hours')::interval from generate_series(1,5) g" >/dev/null
+as $U3 "select v2_scan_abuse()" >/dev/null
+ok "$(V "select count(*) from v2_flags where empire_id='$A2' and status='open'")" 1 "استغلال: جهاز + مساعدات أحادية + تجارة متكررة (70) ⇒ علم للمراجعة"
+CL
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$A2'")" held "استغلال: المُعلَّم تُعلَّق جائزته ولا تُلغى"
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$A1'")" paid "استغلال: الطرف غير المُعلَّم لا يُعاقب"
+FL=$(V "select id from v2_flags where empire_id='$A2' and status='open'")
+ok "$(as $U3 "select v2_admin_flag_resolve($FL,'cleared','عائلة حقيقية بسبب كافٍ')->>'ok'")" true "استغلال: المدير يبرّئ العلم"
+ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',(select rank from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$A2'),true,'تبرئة اختبار بسبب كافٍ')->>'released'")" true "استغلال: صرف الجائزة بعد التبرئة"
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$A2'")" 1 "استغلال: لا تكرار للجائزة"
+# تحويل موارد: سقف يومي 20% وبين الحلفاء فقط ولا ذهب؛ والتجارة محصورة بنطاق سعر وبحد 20 صفقة/يوم
+ok "$(as $U1 "select v2_aid_send('$A1','gold',100)" | grep -c COUNT_INVALID)" 1 "استغلال: لا تحويل ذهب عبر المساعدات"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
