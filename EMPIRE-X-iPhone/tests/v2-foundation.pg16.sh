@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -1014,4 +1014,55 @@ ok "$(anon "select v2_dip_state()" | grep -c 'permission denied')" 1 "anon لا 
 ok "$(as $U2 "select count(*) from v2_secx where empire_id='$E1'")" 0 "RLS: أمن لاعب آخر مخفي"
 ok "$(as $U2 "select count(*) from v2_intel_reports where empire_id='$E1'")" 0 "RLS: تقارير استخبارات لاعب آخر مخفية"
 ok "$(as $U2 "select count(*) from v2_ops where attacker='$E1'")" 0 "RLS: عمليات لاعب آخر مخفية"
+
+# ===== 0119: التصنيفات والسياحة والدوري الرياضي =====
+P -c "update empire_resources set amount=500000 where empire_id in ('$E1','$E2') and res_code='gold'; update empire_state set hq_level=10, protection_state='ended' where empire_id in ('$E1','$E2'); delete from v2_rep; delete from v2_rel; delete from v2_lm; delete from v2_sport; delete from v2_sport_pts; delete from v2_sport_log; delete from v2_tour" >/dev/null
+for c in mil eco pol ind tech; do ok "$(as $U1 "select (v2_rank_state('$c')->'me'->>'rank')::int between 1 and 10")" t "تصنيف $c: ترتيبي صالح"; done
+ok "$(as $U1 "select v2_rank_state('xx')" | grep -c KIND_INVALID)" 1 "فئة تصنيف خاطئة مرفوضة"
+ok "$(anon "select v2_rank_state('mil')" | grep -c 'permission denied')" 1 "anon لا يقرأ التصنيف"
+P -c "update empire_state set power=900000 where empire_id='$E1'; update empire_state set power=1 where empire_id<>'$E1'" >/dev/null
+ok "$(as $U1 "select v2_rank_state('mil')->'me'->>'rank'")" 1 "قوة عسكرية أعلى ⇒ المركز 1"
+P -c "insert into v2_factories(empire_id,code,level) select '$E2',code,5 from v2_fac_defs limit 3 on conflict (empire_id,code) do update set level=5" >/dev/null
+ok "$(V "select v2_rank_score('$E2','ind') > v2_rank_score('$E1','ind')")" t "مصانع أكثر ⇒ تصنيف صناعي أعلى"
+P -c "insert into v2_rsch(empire_id,track,level) values ('$E2','tech',4) on conflict (empire_id,track) do update set level=4" >/dev/null
+ok "$(V "select v2_rank_score('$E2','tech')")" 400 "تصنيف تقني = مستويات×100"
+# السياحة
+ok "$(as $U1 "select v2_tour_state()->>'rate_h'")" 0 "سياحة: بلا معالم دخل 0"
+G0=$(V "select amount::float8 from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$(as $U1 "select v2_lm_up('gardens','lm-up-0001')->>'level'")" 1 "ترقية معلم"
+ok "$(V "select ($G0 - amount::float8)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 5000 "تكلفة المعلم الأولى 5000"
+ok "$(V "select rep::float8 from v2_rep where empire_id='$E1'")" 50.5 "معلم يرفع السمعة +0.5"
+ok "$(as $U1 "select v2_lm_up('gardens','lm-up-0001')->>'level'")" 1 "idempotent: لا خصم مزدوج"
+ok "$(as $U1 "select v2_lm_up('zzz','lm-up-0002')" | grep -c KIND_INVALID)" 1 "معلم غير معروف"
+P -c "update empire_state set hq_level=1 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_lm_up('palace','lm-up-0003')" | grep -c HQ_TOO_LOW)" 1 "معلم يتطلب مقرًا أعلى"
+P -c "update empire_state set hq_level=10 where empire_id='$E1'; update v2_lm set level=10 where empire_id='$E1' and code='gardens'" >/dev/null
+ok "$(as $U1 "select v2_lm_up('gardens','lm-up-0004')" | grep -c MAX_LEVEL)" 1 "حد المستوى 10"
+ok "$(as $U1 "select v2_tour_claim('tc-000001')" | grep -c NOTHING_TO_CLAIM)" 1 "لا مطالبة قبل مرور الوقت"
+P -c "update v2_tour set last_claim=now()-interval '5 hours' where empire_id='$E1'" >/dev/null
+R=$(V "select v2_tour_rate('$E1')::float8"); ok "$(V "select abs($R - 10*30*(0.5+v2_rep_of('$E1')/100)*(1+coalesce((select sum(level) from v2_infra where empire_id='$E1' and sec in ('road','rail','air','port')),0)*0.02)) < 0.01")" t "معدل = مستوى×دخل×(0.5+سمعة/100)×(1+نقل×2%)"
+G1=$(V "select amount::float8 from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$(as $U1 "select (v2_tour_claim('tc-000002')->>'gold')::float8 between $R*4.9 and $R*5.1")" t "مطالبة 5 ساعات"
+ok "$(as $U1 "select v2_tour_claim('tc-000002')->>'ok'")" true "idempotent claim"
+P -c "update v2_tour set last_claim=now()-interval '100 hours' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_tour_state()->>'pending')::float8 <= $R*12")" t "سقف التراكم 12 ساعة"
+P -c "update v2_rep set rep=100 where empire_id='$E1'" >/dev/null
+ok "$(V "select v2_tour_rate('$E1')::float8 > $R")" t "سمعة أعلى ⇒ دخل سياحي أعلى"
+# الدوري الرياضي
+SA=$(V "select (v2_sport_state()->>'x') is null" ); P -c "update empire_state set satisfaction=50 where empire_id in ('$E1','$E2')" >/dev/null
+ok "$(as $U1 "select v2_sport_up('stadium','sp-up-0001')->>'level'")" 1 "ترقية الاستاد"
+ok "$(V "select round(satisfaction::numeric,1)::float8 from empire_state where empire_id='$E1'")" 52 "استاد ⇒ رضا +2"
+ok "$(as $U1 "select (v2_sport_state()->>'strength')::int - 2*coalesce((select sum(level) from v2_rsch where empire_id='$E1' and track='education'),0)")" 14 "قوة الفريق = 10 + 4×استاد + 2×تعليم"
+ok "$(as $U1 "select v2_sport_play('$E1','sp-pl-0001')" | grep -c SELF_ATTACK)" 1 "لا مباراة ضد النفس"
+ok "$(as $U1 "select v2_sport_play('$E2','sp-pl-0002')->>'ok'")" true "مباراة"
+ok "$(V "select count(*) from v2_sport_log")" 1 "سجل المباراة"
+ok "$(V "select sum(pts) from v2_sport_pts")" 3 "نقاط الدوري: 3 للفائز فقط"
+ok "$(as $U1 "select v2_sport_play('$E2','sp-pl-0003')" | grep -c COOLDOWN)" 1 "فترة انتظار بين المباريات"
+ok "$(as $U1 "select v2_sport_play('$E2','sp-pl-0002')->>'ok'")" true "idempotent: لا مباراة مكررة"
+ok "$(V "select count(*) from v2_sport_log")" 1 "idempotent: سجل واحد"
+P -c "update v2_sport set last_play=now()-interval '5 hours'; insert into v2_sport_log(a,b,win,sa,sb) select '$E1','$E2',true,1,0 from generate_series(1,3)" >/dev/null
+ok "$(as $U1 "select v2_sport_play('$E2','sp-pl-0004')" | grep -c DAILY_LIMIT)" 1 "حد المباريات اليومي"
+ok "$(as $U1 "select jsonb_array_length(v2_sport_state()->'table') >= 1")" t "جدول الدوري الأسبوعي"
+ok "$(as $U2 "select count(*) from v2_sport where empire_id='$E1'")" 0 "RLS: فريق لاعب آخر مخفي"
+ok "$(anon "select v2_tour_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ السياحة"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
