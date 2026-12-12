@@ -282,3 +282,5 @@ window.addEventListener('online',function(){if(S.snap)sync(true)});
 window.__exv2={S:S,sync:sync,API:API};
 boot();
 })();
+
+;(function(){var root=document.getElementById('app');if(!root||!window.ResizeObserver)return;var h,n;function measure(){if(!h||!n)return;var r=root.getBoundingClientRect();root.style.setProperty('--chrome-top',Math.ceil(h.getBoundingClientRect().bottom-r.top+6)+'px');root.style.setProperty('--chrome-bottom',Math.ceil(r.bottom-n.getBoundingClientRect().top+6)+'px')}var ro=new ResizeObserver(measure);function bind(){var hh=document.getElementById('hud'),nn=document.getElementById('nav');if(hh===h&&nn===n)return;ro.disconnect();h=hh;n=nn;if(h&&n){ro.observe(h);ro.observe(n);ro.observe(root);measure()}}new MutationObserver(bind).observe(root,{childList:true});bind()})();
