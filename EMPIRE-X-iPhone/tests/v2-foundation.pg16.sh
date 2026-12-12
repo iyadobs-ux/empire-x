@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -411,4 +411,89 @@ P -c "update game_settings set value='1'::jsonb where key='v2.loot_cap_pct'" >/d
 ok "$(as $U3 "select v2_admin_setting_set('v2.loot_cap_pct',0.02,'test reason')" | grep -c VALUE_OUT_OF_RANGE)" 1 "الحد الأدنى للسقف 5% (لا إيقاف النهب كليًا)"
 ok "$(as $U3 "select v2_admin_setting_set('v2.loot_cap_pct',0.4,'ضبط السقف')" | grep -c true)" 1 "السقف قابل للضبط من الإدارة"
 ok "$(V "select value from game_settings where key='v2.loot_cap_pct'")" 0.4 "قيمة السقف محدّثة"
+
+# ===== 0111: الحكم والسياسة =====
+G(){ V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'"; }
+P -c "update empire_resources set amount=500000 where empire_id='$E1' and res_code='gold'; update empire_state set protection_state='active', satisfaction=70, stability=70 where empire_id='$E1'" >/dev/null
+ok "$(anon "select v2_gov_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ حالة الحكم"
+ok "$(as $U1 "select v2_cab_hire('fin',0,'x')" | grep -c IDEM_REQUIRED)" 1 "التعيين يتطلب idem"
+ST="$(as $U1 "select v2_gov_state()")"
+ok "$(echo "$ST" | grep -o '"code": "[a-z]*"' | sort -u | wc -l)" 8 "8 وزارات"
+ok "$(V "select count(*) from v2_cabinet where empire_id='$E1'")" 8 "تشكيل مجلس بالإنابة لكل وزارة"
+ok "$(echo "$ST" | grep -o '"slot": [0-2]' | wc -l)" 24 "3 مرشحين لكل وزارة"
+ok "$(as $U1 "update v2_cabinet set comp=100 where empire_id='$E1'" | grep -c 'permission denied')" 1 "لا تعديل مباشر للوزراء"
+ok "$(as $U1 "update v2_gov set par_sup=100" | grep -c 'permission denied')" 1 "لا تعديل مباشر للبرلمان"
+G0=$(G); CAND=$(V "select v2_cab_cand('$E1','fin',1)->>'cost'")
+ok "$(as $U1 "select v2_cab_hire('fin',1,'hire-fin-0001')" | grep -c '"ok": true')" 1 "تعيين وزير المالية"
+ok "$(( G0 - $(G) ))" "$CAND" "خصم تكلفة التعيين بالضبط"
+as $U1 "select v2_cab_hire('fin',1,'hire-fin-0001')" >/dev/null
+ok "$(( G0 - $(G) ))" "$CAND" "تكرار idem لا يخصم مرتين"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='cab:fin' and target='mod.tax_mult'")" 1 "أثر فعلي للوزير على الإيرادات"
+ok "$(V "select (value=round((comp-50)/50*0.08,10))::int from v2_effect_instances i join v2_cabinet c on c.ministry='fin' and c.empire_id=i.empire_id where i.empire_id='$E1' and i.source='cab:fin'")" 1 "قيمة الأثر = (الكفاءة−50)/50×الحد"
+ok "$(as $U1 "select v2_cab_hire('zzz',0,'hire-zzz-0001')" | grep -c MINISTRY_UNKNOWN)" 1 "وزارة مجهولة مرفوضة"
+ok "$(as $U1 "select v2_cab_hire('def',7,'hire-def-0001')" | grep -c SLOT_INVALID)" 1 "خانة غير صالحة"
+P -c "update empire_resources set amount=0 where empire_id='$E2' and res_code='gold'" >/dev/null
+ok "$(as $U2 "select v2_cab_hire('def',0,'hire-def-0002')" | grep -c INSUFFICIENT_GOLD)" 1 "منع التعيين بلا ذهب"
+# رواتب وخبرة
+SAL=$(V "select sal from v2_cabinet where empire_id='$E1' and ministry='fin'"); GB=$(G)
+P -c "update v2_gov set settled_at=now()-interval '5 hours 10 minutes' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_gov_state()" >/dev/null
+ok "$(( GB - $(G) ))" "$(( SAL * 5 ))" "الراتب كل ساعة مكتملة (5 ساعات)"
+# استقالة عند ضعف الولاء وعدم الدفع
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'; update v2_cabinet set loy=30, sal=100000000 where empire_id='$E1' and ministry='fin'; update v2_gov set settled_at=now()-interval '3 hours' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_gov_state()" >/dev/null
+ok "$(V "select name from v2_cabinet where empire_id='$E1' and ministry='fin'")" "وزير بالإنابة" "استقالة الوزير عند الولاء <25"
+ok "$(V "select count(*) from v2_gov_log where empire_id='$E1' and kind='resign'")" 1 "تسجيل الاستقالة"
+P -c "update empire_resources set amount=500000 where empire_id='$E1' and res_code='gold'" >/dev/null
+# إقالة
+as $U1 "select v2_cab_hire('ind',0,'hire-ind-0001')" >/dev/null
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='cab:ind'")" 1 "أثر وزير الصناعة"
+ok "$(as $U1 "select v2_cab_fire('ind','fire-ind-0001')" | grep -c '"ok": true')" 1 "إقالة"
+ok "$(V "select (value)::numeric from v2_effect_instances where empire_id='$E1' and source='cab:ind'")" "-0.0120000000000000000000" "أثر الإنابة (كفاءة 40) سلبي صغير"
+# البرلمان
+P -c "update empire_state set stability=100 where empire_id='$E1'; update v2_gov set par_sup=100 where empire_id='$E1'" >/dev/null
+OKL=0; for i in $(seq 1 40); do P -c "update v2_gov set par_last=null where empire_id='$E1'" >/dev/null; R=$(as $U1 "select v2_law_propose('inv','law-inv-$i-abcd')"); if echo "$R" | grep -q '"passed": true'; then OKL=1; break; fi; done
+ok "$OKL" 1 "إقرار قانون عند دعم برلماني مرتفع"
+ok "$(V "select count(*) from v2_laws where empire_id='$E1' and law_id='inv'")" 1 "القانون نافذ"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='law:inv'")" 1 "أثر القانون الفعلي"
+ok "$(as $U1 "select v2_law_propose('lab','law-lab-0001')" | grep -c COOLDOWN)" 1 "تبريد اقتراح القوانين"
+P -c "update v2_gov set par_last=null where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_law_propose('inv','law-inv-dup-01')" | grep -c LAW_ACTIVE)" 1 "لا إعادة إقرار قانون نافذ"
+ok "$(as $U1 "select v2_law_propose('nope','law-nope-0001')" | grep -c LAW_UNKNOWN)" 1 "قانون مجهول"
+# التوجه السياسي
+ok "$(as $U1 "select v2_pol_set('capi','pol-capi-0001')" | grep -c '"ok": true')" 1 "اعتماد التوجه الرأسمالي (أول مرة بلا تبريد)"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='pol' and target='mod.tax_mult' and value=0.08")" 1 "أثر التوجه"
+ok "$(as $U1 "select v2_pol_set('soc','pol-soc-0001')" | grep -c COOLDOWN)" 1 "تبريد 72 ساعة"
+P -c "update v2_gov set pol_at=now()-interval '80 hours' where empire_id='$E1'" >/dev/null
+SA=$(V "select satisfaction from empire_state where empire_id='$E1'")
+as $U1 "select v2_pol_set('soc','pol-soc-0002')" >/dev/null
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='pol' and value=-0.04")" 1 "استبدال أثر التوجه القديم بالجديد"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='pol'")" 1 "أثر توجه واحد فقط"
+# الحملات والإعلام
+GB=$(G); as $U1 "select v2_campaign('speech','camp-sp-0001')" >/dev/null
+ok "$(( GB - $(G) ))" 125 "تكلفة الحملة"
+E_1=$(V "select eff from v2_camp_log where empire_id='$E1' order by id limit 1"); as $U1 "select v2_campaign('speech','camp-sp-0002')" >/dev/null
+ok "$(V "select (select eff from v2_camp_log where empire_id='$E1' order by id desc limit 1) < $E_1")" t "تراجع فعالية الحملة عند التكرار"
+PA=$(V "select pop_adj from v2_gov where empire_id='$E1'"); P -c "update v2_camp_log set created_at=now()-interval '2 days' where empire_id='$E1'" >/dev/null; as $U1 "select v2_campaign('speech','camp-sp-0003')" >/dev/null
+ok "$(V "select round(pop_adj-'$PA'::numeric,3)=round(2*(select eff from v2_camp_log where empire_id='$E1' order by id desc limit 1),3) from v2_gov where empire_id='$E1'")" t "الحملة ترفع الشعبية بمقدار فعاليتها"
+GB=$(G); ok "$(as $U1 "select v2_media_up('tv','med-tv-0001')" | grep -c '"level": 1')" 1 "ترقية مؤسسة إعلامية"
+ok "$(( GB - $(G) ))" 1000 "تكلفة المستوى 1"
+ok "$(as $U1 "select v2_media_up('xx','med-xx-0001')" | grep -c INST_UNKNOWN)" 1 "مؤسسة مجهولة"
+# الانتخابات
+P -c "update v2_gov set next_election=now()-interval '1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_gov_state()" >/dev/null
+ok "$(V "select count(*) from v2_gov_log where empire_id='$E1' and kind='election'")" 1 "إجراء انتخابات عند الاستحقاق"
+ok "$(V "select (next_election > now())::int from v2_gov where empire_id='$E1'")" 1 "جدولة الانتخابات التالية"
+ok "$(V "select count(*) from empires where id='$E1'")" 1 "الانتخابات لا تحذف الدولة/التقدم"
+# إضراب
+P -c "update empire_state set stability=5, satisfaction=5 where empire_id='$E1'" >/dev/null
+as $U1 "select v2_gov_state()" >/dev/null
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='strike' and expires_at>now()")" 1 "إضراب عند اضطراب مرتفع"
+as $U1 "select v2_gov_state()" >/dev/null
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='strike'")" 1 "لا تكرار للإضراب القائم"
+# مؤشرات
+ok "$(as $U1 "select v2_gov_state()->'indicators'->>'unrest'" | grep -cE '^[0-9]+$')" 1 "مؤشر الاضطراب رقمي"
+# عزل بين اللاعبين
+ok "$(as $U2 "select count(*) from v2_cabinet where empire_id='$E1'")" 0 "RLS: لا رؤية لوزراء لاعب آخر"
+ok "$(as $U1 "select v2_gov_pay('$E1',1)" | grep -c 'permission denied')" 1 "الدوال الداخلية غير متاحة للعميل"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
