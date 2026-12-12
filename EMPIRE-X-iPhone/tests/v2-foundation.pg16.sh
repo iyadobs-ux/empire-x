@@ -20,7 +20,7 @@ grant usage on schema public,auth to anon,authenticated,service_role; create pub
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
 sed -n 42,47p supabase/migrations/0011_admin_ops.sql | P -f - >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql supabase/migrations/0121_v2_social_shop_hardening.sql supabase/migrations/0122_v2_decisions_deleg_biz.sql supabase/migrations/0123_v2_search_path_hardening.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql supabase/migrations/0121_v2_social_shop_hardening.sql supabase/migrations/0122_v2_decisions_deleg_biz.sql supabase/migrations/0123_v2_search_path_hardening.sql supabase/migrations/0124_v2_season_award_guard.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -1279,4 +1279,43 @@ ok "$(V "select count(*) from pg_proc where proname in ('v2_period_key','v2_peri
 ok "$(V "select v2_rating_letter(95)")" "$(V "select v2_rating_letter(95)")" "0123 نتيجة الدالة سليمة"
 P -f supabase/rollback/rollback_0123.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname in ('v2_period_key','v2_period_start','v2_fin_spend_pct','v2_slot','v2_rating_letter') and proconfig is not null")" 0 "0123 rollback"
 P -f supabase/migrations/0123_v2_search_path_hardening.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname in ('v2_period_key','v2_period_start','v2_fin_spend_pct','v2_slot','v2_rating_letter') and proconfig is not null")" 5 "0123 reapply"
+# ===== 0124: حماية جوائز الموسم من تعدد الحسابات =====
+RS(){ P -c "delete from v2_season_awards; delete from v2_season_closed; delete from v2_devices; delete from v2_flags; update empire_state set last_seen_at=now(); update empires set created_at=now()-interval '120 days'; update servers set created_at=now()-interval '100 days' where id='$SV'; update game_settings set value='1' where key='v2.season_min_empires'" >/dev/null; }
+MIL(){ V "select string_agg(id::text,',' order by v2_rank_score(id,'mil') desc, created_at, id) from (select id,created_at from empires where server_id='$SV') q"; }
+UOF(){ V "select user_id from empires where id='$1'"; }
+RS; L=$(MIL); M1=${L%%,*}; R=${L#*,}; M2=${R%%,*}; R=${R#*,}; M3=${R%%,*}
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" paid "0124: الأول يُصرف له بلا مشاكل"
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and status='paid' and cat='mil'")" 3 "0124: ثلاثة فائزين مدفوعين دون إشارات"
+# جهاز مشترك: الأدنى يُعلَّق ولا يُحرَم
+RS; P -c "insert into v2_devices(user_id,fp_hash) values ('$(UOF $M1)','fpX'),('$(UOF $M2)','fpX')" >/dev/null
+G1=$(V "select amount::float8 from empire_resources where empire_id='$M2' and res_code='gold'")
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" paid "0124: صاحب الجهاز الأعلى رتبة يُصرف"
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2")" held "0124: الجهاز المشترك الأدنى يُعلَّق"
+P -c "update empire_resources set amount=1000 where empire_id='$M2' and res_code='gold'" >/dev/null
+G2=$(V "select amount::float8 from empire_resources where empire_id='$M2' and res_code='gold'")
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and status='held' and rank=2 and empire_id='$M2'")" 1 "0124: الجائزة المعلقة تخص الدولة الثانية"
+# المدير يحرر المعلَّق
+ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',2,true,'تحقق اختبار بسبب كافٍ')->>'released'")" true "0124: تحرير المعلَّق"
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2")" paid "0124: صار مدفوعًا"
+ok "$(V "select (amount::float8 - $G2)::int from empire_resources where empire_id='$M2' and res_code='gold'")" "$(V "select reward::int from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2")" "0124: الذهب صُرف عند التحرير بقيمة الجائزة"
+ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',2,true,'تكرار اختبار بسبب كافٍ')" | grep -c AWARD_NOT_HELD)" 1 "0124: لا تحرير مزدوج"
+ok "$(as $U1 "select v2_admin_season_resolve('$SV',1,'mil',1,true,'لاعب عادي بسبب كافٍ')" | grep -c ERROR)" 1 "0124: اللاعب العادي لا يملك صلاحية"
+# علم مفتوح => تعليق؛ علم مؤكَّد => استبعاد ويصعد التالي
+RS; L=$(MIL); M1=${L%%,*}; R=${L#*,}; M2=${R%%,*}; R=${R#*,}; M3=${R%%,*}; P -c "insert into v2_flags(empire_id,kind,score,detail,status) values ('$M1','multi_account',80,'{}','open'),('$M2','multi_account',90,'{}','confirmed')" >/dev/null
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" held "0124: علم مفتوح => تعليق للمراجعة"
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id='$M2'")" 0 "0124: المؤكَّد مستبعد"
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=2 and status='paid' and empire_id<>'$M2'")" 1 "0124: التالي يصعد مكان المستبعد"
+ok "$(as $U3 "select v2_admin_season_resolve('$SV',1,'mil',1,false,'رفض اختبار بسبب كافٍ')->>'released'")" false "0124: رفض المعلَّق"
+ok "$(V "select status from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and rank=1")" denied "0124: الحالة denied"
+# دولة حديثة جدًا أو خاملة لا تنال جائزة
+RS; P -c "update empires set created_at=now()-interval '2 days' where id='$M1'; update empire_state set last_seen_at=now()-interval '60 days' where empire_id='$M2'" >/dev/null
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) from v2_season_awards where server_id='$SV' and season=1 and cat='mil' and empire_id in ('$M1','$M2')")" 0 "0124: الحديثة والخاملة لا تُمنَح"
+ok "$(anon "select v2_admin_season_held('$SV')" | grep -c "permission denied")" 1 "0124: anon لا ينفّذ دوال الجوائز الإدارية"
+RS
+P -f supabase/rollback/rollback_0124.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname='v2_season_eligible'")" 0 "0124 rollback"
+P -f supabase/migrations/0124_v2_season_award_guard.sql >/dev/null 2>&1; ok "$(V "select count(*) from pg_proc where proname='v2_season_eligible'")" 1 "0124 reapply"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
