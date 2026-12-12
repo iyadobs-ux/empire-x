@@ -228,3 +228,11 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .achievement-title{font-size:clamp(22px,6vw,30px);font-weight:900;line-height:1.4;color:#ffe08a;flex-shrink:0}
 .achievement-card>.frame{font-size:14px;line-height:1.7;padding:12px;flex-shrink:0}
 .achievement-card>#okc{flex-shrink:0;min-height:44px}
+
+/* Settings: opaque independent viewport and separated actions. */
+#main>.more-panel{top:var(--chrome-top,132px);bottom:var(--chrome-bottom,62px);padding:12px 12px 20px!important;background:#0a1020;gap:12px}
+.more-panel .frame>.row{min-height:48px;gap:12px;padding:8px 0}
+.more-panel .frame>.row+.row{border-top:1px solid #d7a84030;margin-top:6px}
+.more-panel .row>.sp{min-width:0;overflow-wrap:anywhere;font-size:14px;line-height:1.65}
+.more-panel .row>.btn{flex-shrink:0;min-width:62px;min-height:44px;display:grid;place-items:center;text-decoration:none}
+.more-panel .tabs2 button{min-width:0;padding:8px 2px;font-size:12px}
