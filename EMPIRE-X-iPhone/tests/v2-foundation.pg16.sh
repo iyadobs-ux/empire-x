@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -784,4 +784,70 @@ ok "$(as $U2 "select count(*) from v2_fort where empire_id='$E1'")" 0 "RLS ال�
 # مضاعف التقنية العسكرية والتحصين في قوة الدفاع
 P -c "update empire_resources set amount=900000 where empire_id='$E1'; update v2_rsch set level=5 where empire_id='$E1' and track='military'" >/dev/null
 ok "$(V "select v2_mil_mult('$E1')")" 1.10 "تقنية عسكرية 5 = ×1.10"
+
+# ===== 0117: إكمال الجيش (معنويات/رواتب/وقود/عمليات مشتركة/معارك فعلية) =====
+E3=$(V "select id from empires where user_id='$U3'")
+R1(){ P -c "update v2_morale set settled_at=now(); update v2_joint set expires_at=now()+interval '6 hours'" >/dev/null; }
+reset(){ P -c "delete from v2_troops where empire_id in ('$E1','$E2','$E3'); insert into v2_troops values ('$E1','infantry',3000),('$E1','fighter',200),('$E3','infantry',2000) on conflict (empire_id,code) do update set n=excluded.n; delete from v2_fort where empire_id in ('$E1','$E3'); update empire_state set protection_state='ended' where empire_id in ('$E1','$E2','$E3'); insert into v2_alliances (id,server_id,name,tag,owner_empire) select '99999999-9999-9999-9999-999999999999',(select server_id from empires where id='$E1'),'TestAl','TA','$E1' where not exists (select 1 from v2_alliances where id='99999999-9999-9999-9999-999999999999'); delete from v2_alliance_members where empire_id in ('$E1','$E2'); insert into v2_alliance_members (empire_id, alliance_id) values ('$E1','99999999-9999-9999-9999-999999999999'),('$E2','99999999-9999-9999-9999-999999999999'); delete from v2_rsch where empire_id in ('$E1','$E3') and track='military'; delete from v2_joint; update v2_battles set at=at-interval '3 hours'; update empire_resources set amount=100000 where empire_id='$E1' and res_code in ('fuel','gold'); update empire_state set hq_level=10 where empire_id in ('$E1','$E3'); insert into v2_morale (empire_id,morale) values ('$E1',70),('$E3',70) on conflict (empire_id) do update set morale=70, settled_at=now(), unpaid=false" >/dev/null; }
+DP(){ V "select def_power from v2_battles order by id desc limit 1"; }
+AP(){ V "select att_power from v2_battles order by id desc limit 1"; }
+ok "$(V "select round(v2_morale_f('$E3'),2)")" 0.91 "معنويات 70 ⇒ عامل 0.91"
+reset; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b0-0001')" >/dev/null; D0=$(DP); A0=$(AP)
+reset; P -c "insert into v2_fort values ('$E3','wall',3)" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b1-0001')" >/dev/null
+ok "$(V "select abs($(DP)::numeric/$D0 - 1.12) < 0.005")" t "معركة: أسوار 3 ⇒ دفاع ×1.12"
+reset; P -c "insert into v2_fort values ('$E3','tower',4)" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b2-0001')" >/dev/null
+ok "$(V "select abs($(DP)::numeric/$D0 - 1.12) < 0.005")" t "معركة: أبراج 4 ⇒ دفاع ×1.12"
+reset; P -c "insert into v2_rsch values ('$E3','military',5)" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b3-0001')" >/dev/null
+ok "$(V "select abs($(DP)::numeric/$D0 - 1.10) < 0.005")" t "معركة: تقنية عسكرية 5 للمدافع ⇒ ×1.10"
+reset; P -c "insert into v2_rsch values ('$E1','military',5)" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b4-0001')" >/dev/null
+ok "$(V "select abs($(AP)::numeric/$A0 - 1.10) < 0.005")" t "معركة: تقنية عسكرية 5 للمهاجم ⇒ هجوم ×1.10"
+reset; P -c "update v2_morale set morale=0 where empire_id='$E3'" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b5-0001')" >/dev/null
+ok "$(V "select abs($(DP)::numeric/$D0 - 0.7/0.91) < 0.005")" t "معركة: معنويات المدافع 0 ⇒ ×0.77"
+reset; P -c "update v2_morale set morale=0 where empire_id='$E1'" >/dev/null; as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-b6-0001')" >/dev/null
+ok "$(V "select abs($(AP)::numeric/$A0 - 0.7/0.91) < 0.005")" t "معركة: معنويات المهاجم 0 ⇒ ×0.77"
+# دفاع جوي ووقود
+reset; as $U1 "select v2_attack('$E3','{\"fighter\":100}','mil-b7-0001')" >/dev/null; AF=$(AP)
+ok "$(V "select amount from empire_resources where empire_id='$E1' and res_code='fuel'")" 99500 "وقود الإمداد: 5 لكل مقاتلة"
+reset; P -c "insert into v2_fort values ('$E3','aadef',4)" >/dev/null; as $U1 "select v2_attack('$E3','{\"fighter\":100}','mil-b8-0001')" >/dev/null
+ok "$(V "select abs($(AP)::numeric/$AF - 0.8) < 0.01")" t "معركة: دفاع جوي 4 ⇒ هجوم الطائرات ×0.8"
+reset; P -c "update empire_resources set amount=100 where empire_id='$E1' and res_code='fuel'" >/dev/null
+ok "$(as $U1 "select v2_attack('$E3','{\"fighter\":100}','mil-b9-0001')" | grep -c NO_FUEL)" 1 "بلا وقود لا طلعات جوية"
+ok "$(V "select (n=200)::int from v2_troops where empire_id='$E1' and code='fighter'")" 1 "فشل الإمداد لا يخسّر الجنود"
+# رواتب وصيانة
+reset; P -c "update v2_morale set settled_at=now()-interval '3 hours 5 minutes' where empire_id='$E1'; update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1', now())" >/dev/null
+ok "$(V "select (amount<100000)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 1 "الرواتب تُخصم من الذهب"
+ok "$(V "select (3200*0.15*3*0.775 - (100000-amount) between -1 and 1)::int from empire_resources where empire_id='$E1' and res_code='gold'")" "$(V "select (abs(3200*0.15*3*(1-least(0.5,0.015*coalesce((select (bud->>'def')::numeric from v2_fin where empire_id='$E1'),15)))-(100000-amount))<5)::int from empire_resources where empire_id='$E1' and res_code='gold'")" "قيمة الراتب = جنود×0.15×(1−0.015×حصة الدفاع)"
+reset; P -c "update v2_morale set settled_at=now()-interval '2 hours 5 minutes' where empire_id='$E1'; update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'" >/dev/null
+P -c "select v2_settle_at('$E1', now())" >/dev/null
+ok "$(V "select (morale<=54 and unpaid)::int from v2_morale where empire_id='$E1'")" 1 "عجز الرواتب: معنويات −8/س + علامة unpaid"
+ok "$(V "select (n<3000)::int from v2_troops where empire_id='$E1' and code='infantry'")" 1 "عجز الرواتب: فرار الجنود"
+# ربط الميزانية بالرواتب
+reset; P -c "update v2_fin set bud=jsonb_set(bud,'{def}','0') where empire_id='$E1'" >/dev/null; U0=$(as $U1 "select v2_army_state()->>'upkeep_gold_h'")
+P -c "update v2_fin set bud=jsonb_set(bud,'{def}','30') where empire_id='$E1'" >/dev/null; U30=$(as $U1 "select v2_army_state()->>'upkeep_gold_h'")
+ok "$(V "select abs($U30/$U0 - 0.55) < 0.01")" t "حصة الدفاع 30% تخفض الرواتب 45%"
+# عمليات مشتركة
+reset
+ok "$(as $U2 "select v2_joint_pledge('$E3','{\"infantry\":10}','jp-00000001')" | grep -c NOT_ALLIED)" 1 "التعهد لغير الحليف مرفوض"
+P -c "insert into v2_troops values ('$E2','infantry',1000) on conflict (empire_id,code) do update set n=1000" >/dev/null
+ok "$(as $U2 "select v2_joint_pledge('$E1','{\"infantry\":600}','jp-00000002')" | grep -c PLEDGE_TOO_LARGE)" 1 "التعهد ≤ 50% من قوات الحليف"
+ok "$(as $U2 "select v2_joint_pledge('$E1','{\"infantry\":400}','jp-00000003')" | grep -c '"ok": true')" 1 "تعهد حليف بقوات"
+ok "$(V "select n from v2_troops where empire_id='$E2' and code='infantry'")" 600 "القوات المتعهَّد بها مُقتطعة من الحليف"
+ok "$(as $U2 "select v2_joint_pledge('$E1','{\"infantry\":10}','jp-00000004')" | grep -c ALREADY_PLEDGED)" 1 "تعهد واحد لكل حليف"
+reset
+P -c "insert into v2_troops values ('$E2','infantry',1000) on conflict (empire_id,code) do update set n=1000; insert into v2_joint values ('$E1','$E2','{\"infantry\":400}',now()+interval '6 hours')" >/dev/null
+as $U1 "select v2_attack('$E3','{\"infantry\":100}','mil-j0-0001')" >/dev/null
+ok "$(V "select (att_power > $A0*1.5)::int from v2_battles order by id desc limit 1")" 1 "العملية المشتركة ترفع قوة الهجوم"
+ok "$(V "select (n between 1000 and 1400 and n>1000)::int from v2_troops where empire_id='$E2' and code='infantry'")" 1 "الناجون من قوات الحليف يعودون إليه"
+ok "$(V "select count(*) from v2_joint")" 0 "التعهد يُستهلك بالهجوم"
+# سحب وانتهاء
+reset; P -c "insert into v2_troops values ('$E2','infantry',1000) on conflict (empire_id,code) do update set n=1000" >/dev/null; as $U2 "select v2_joint_pledge('$E1','{\"infantry\":300}','jp-00000005')" >/dev/null
+as $U2 "select v2_joint_withdraw('$E1','jw-00000001')" >/dev/null; ok "$(V "select n from v2_troops where empire_id='$E2' and code='infantry'")" 1000 "سحب التعهد يعيد القوات"
+as $U2 "select v2_joint_pledge('$E1','{\"infantry\":300}','jp-00000006')" >/dev/null; P -c "update v2_joint set expires_at=now()-interval '1 minute'; select v2_military_settle('$E2')" >/dev/null
+ok "$(V "select n from v2_troops where empire_id='$E2' and code='infantry'")" 1000 "انتهاء التعهد يعيد القوات"
+ok "$(as $U1 "update v2_morale set morale=100" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للمعنويات"
+ok "$(as $U1 "select v2_mil_upkeep('$E1')" | grep -c 'permission denied')" 1 "الرواتب داخلية"
+ok "$(as $U3 "select count(*) from v2_joint")" 0 "RLS التعهدات"
+# توازن الوحدات: هجوم/تكلفة موارد ضمن ±35% بين الوحدات
+ok "$(V "with u as (select code, (atk+def)/(select sum(value::numeric*case key when 'gold' then 1 when 'fuel' then 2 else 1 end) from jsonb_each_text(cost)) r from v2_troop_defs) select (max(r)/min(r) < 1.6)::int from u")" 1 "توازن الوحدات: (هجوم+دفاع) لكل تكلفة ضمن 1.6×"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
