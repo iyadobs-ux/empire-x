@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -764,4 +764,24 @@ ok "$(V "select (rp<=2000)::int from v2_rsch_pool where empire_id='$E1'")" 1 "س
 ok "$(as $U1 "update v2_rsch_pool set rp=99999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للنقاط"
 ok "$(as $U1 "select v2_rsch_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية داخلية"
 ok "$(as $U2 "select count(*) from v2_rsch where empire_id='$E1'")" 0 "RLS: أبحاث لاعب آخر مخفية"
+
+# ===== 0116: توسعة الجيش =====
+P -c "update empire_state set hq_level=10 where empire_id='$E1'; update buildings set level=5 where empire_id='$E1' and code='barracks'; delete from v2_troops where empire_id='$E1'; delete from v2_train_queue where empire_id='$E1'; delete from v2_fort where empire_id='$E1'; update v2_infra set level=0 where empire_id='$E1'; update v2_industry set mil_cap=0 where empire_id='$E1'; update empire_resources set amount=900000 where empire_id='$E1'" >/dev/null
+ok "$(V "select count(*) from v2_troop_defs")" 5 "5 وحدات (مشاة/رماة/فرسان/مقاتلات/مدمرات)"
+ok "$(as $U1 "select v2_train('fighter',1,'ar-fgt-000001')" | grep -c INFRA_REQUIRED)" 1 "المقاتلات تحتاج مطارًا"
+ok "$(as $U1 "select v2_train('destroyer',1,'ar-des-000001')" | grep -c INFRA_REQUIRED)" 1 "المدمرات تحتاج ميناء"
+P -c "insert into v2_infra (empire_id, sec, level) values ('$E1','air',1) on conflict (empire_id, sec) do update set level=1" >/dev/null 2>&1 || P -c "update v2_infra set level=1 where empire_id='$E1' and sec='air'" >/dev/null
+ok "$(as $U1 "select v2_train('fighter',2,'ar-fgt-000002')" | grep -c '"ok": true')" 1 "تدريب المقاتلات بعد المطار"
+ok "$(V "select v2_troop_cap('$E1')")" 6000 "سقف القوات = 1000×(1+5)"
+ok "$(as $U1 "select v2_train('infantry',5999,'ar-inf-000001')" | grep -c -E 'TROOP_CAP|COUNT_INVALID')" 1 "سقف القوات يمنع التجاوز"
+P -c "update v2_industry set mil_cap=100 where empire_id='$E1'" >/dev/null; ok "$(V "select v2_troop_cap('$E1')")" 8000 "mil_cap الصناعي يرفع السقف (+20/نقطة)"
+ok "$(as $U1 "select v2_fort_up('zzz','ar-ft-000001')" | grep -c FORT_UNKNOWN)" 1 "تحصين مجهول"
+as $U1 "select v2_fort_up('wall','ar-ft-000002')" >/dev/null; as $U1 "select v2_fort_up('wall','ar-ft-000002')" >/dev/null
+ok "$(V "select level from v2_fort where empire_id='$E1' and code='wall'")" 1 "idem التحصين"
+ok "$(as $U1 "update v2_fort set level=10" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للتحصينات"
+ok "$(as $U1 "select v2_troop_cap('$E1')" | grep -c 'permission denied')" 1 "دالة السقف داخلية"
+ok "$(as $U2 "select count(*) from v2_fort where empire_id='$E1'")" 0 "RLS التحصينات"
+# مضاعف التقنية العسكرية والتحصين في قوة الدفاع
+P -c "update empire_resources set amount=900000 where empire_id='$E1'; update v2_rsch set level=5 where empire_id='$E1' and track='military'" >/dev/null
+ok "$(V "select v2_mil_mult('$E1')")" 1.10 "تقنية عسكرية 5 = ×1.10"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
