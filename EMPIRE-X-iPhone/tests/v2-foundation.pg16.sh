@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -728,4 +728,40 @@ ok "$(as $U1 "insert into v2_projects(empire_id,proj,ends_at) values ('$E1','spa
 ok "$(as $U1 "select v2_ind_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية الصناعية داخلية"
 ok "$(as $U1 "select v2_settle_core('$E1',now())" | grep -c 'permission denied')" 1 "نواة التسوية داخلية"
 ok "$(as $U2 "select count(*) from v2_factories where empire_id='$E1'")" 0 "RLS: مصانع لاعب آخر مخفية"
+
+# ===== 0115: الأبحاث =====
+R 900000; P -c "delete from v2_projects where empire_id='$E1'; delete from v2_rsch where empire_id='$E1'; delete from v2_rsch_pool where empire_id='$E1'; delete from v2_effect_instances where empire_id='$E1' and source like 'rsch:%'; update v2_fin set bud='{\"health\":20,\"edu\":15,\"def\":25,\"infra\":10,\"sec\":10,\"rsch\":5,\"soc\":5}', settled_at=now(), arrears=0 where empire_id='$E1'; update empire_state set hq_level=8, prosperity=50, satisfaction=50, stability=60, army_loyalty=50 where empire_id='$E1'; update v2_infra set level=0 where empire_id='$E1'" >/dev/null
+ok "$(anon "select v2_rsch_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الأبحاث"
+ok "$(V "select count(*) from v2_rsch_defs")" 8 "8 مسارات"
+ok "$(as $U1 "select v2_rsch_state()->>'rp_h'")" 20 "معدل النقاط: 5+3×ميزانية البحث 5%"
+ok "$(as $U1 "select v2_rsch_up('agri','rs-agri-00001')" | grep -c INSUFFICIENT_RP)" 1 "بلا نقاط لا ترقية"
+P -c "update v2_rsch_pool set settled_at=now()-interval '10 hours 1 minute' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_rsch_state()->>'rp')::numeric between 195 and 205")" t "تراكم 200 نقطة في 10 ساعات"
+ok "$(as $U1 "select v2_rsch_up('zzz','rs-bad-000001')" | grep -c TRACK_UNKNOWN)" 1 "مسار مجهول"
+ok "$(as $U1 "select v2_rsch_up('agri','rs-agri-00002')" | grep -c '"level": 1')" 1 "ترقية الزراعة"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='rsch:agri' and value=0.004")" 1 "أثر الزراعة +0.4% إنتاج"
+as $U1 "select v2_rsch_up('agri','rs-agri-00002')" >/dev/null; ok "$(V "select level from v2_rsch where empire_id='$E1' and track='agri'")" 1 "idem لا يكرر"
+ok "$(V "select (rp<110)::int from v2_rsch_pool where empire_id='$E1'")" 1 "خصم نقاط البحث"
+ok "$(as $U1 "select v2_rsch_up('agri','rs-agri-00003')" | grep -c INSUFFICIENT_RP)" 1 "المستوى الثاني يحتاج 160"
+P -c "update v2_rsch_pool set rp=5000 where empire_id='$E1'; update empire_resources set amount=100 where empire_id='$E1' and res_code='gold'" >/dev/null
+ok "$(as $U1 "select v2_rsch_up('agri','rs-agri-00004')" | grep -c INSUFFICIENT_GOLD)" 1 "الذهب شرط"
+ok "$(V "select (rp=5000)::int from v2_rsch_pool where empire_id='$E1'")" 1 "فشل الدفع لا يخصم النقاط"
+R 900000; P -c "update v2_rsch_pool set rp=5000" >/dev/null
+as $U1 "select v2_rsch_up('agri','rs-agri-00005')" >/dev/null; ok "$(V "select value from v2_effect_instances where empire_id='$E1' and source='rsch:agri'")" 0.008 "أثر المستوى 2 = 0.8%"
+P -c "update empire_state set prosperity=50 where empire_id='$E1'" >/dev/null; as $U1 "select v2_rsch_up('education','rs-edu-000001')" >/dev/null
+ok "$(V "select (prosperity>=51)::int from empire_state where empire_id='$E1'")" 1 "التعليم يرفع الازدهار"
+as $U1 "select v2_rsch_up('tech','rs-tech-00001')" >/dev/null; ok "$(V "select (inv_adj>=1)::int from v2_gov where empire_id='$E1'")" 1 "التقنية ترفع ثقة المستثمرين"
+as $U1 "select v2_rsch_up('military','rs-mil-000001')" >/dev/null; ok "$(V "select v2_mil_mult('$E1')")" 1.02 "التقنية العسكرية تضاعف القوة 2%"
+# ربط الميزانية والبنية التحتية بمعدل النقاط
+as $U1 "select v2_budget_set('{\"health\":20,\"edu\":15,\"def\":15,\"infra\":10,\"sec\":10,\"rsch\":15,\"soc\":5}'::jsonb,15,'rs-bud-000001')" >/dev/null
+ok "$(V "select v2_rp_rate('$E1')")" 50 "ميزانية البحث 15% ⇒ 50 نقطة/س"
+as $U1 "select v2_infra_up('edu','rs-inf-000001')" >/dev/null; ok "$(V "select v2_rp_rate('$E1')")" 54 "التعليم يرفع معدل النقاط"
+# سقف المسار
+P -c "update v2_rsch set level=10 where empire_id='$E1' and track='agri'" >/dev/null; ok "$(as $U1 "select v2_rsch_up('agri','rs-max-000001')" | grep -c MAX_LEVEL)" 1 "حد المستوى 10"
+# سقف المخزون
+P -c "update v2_rsch_pool set rp=100, settled_at=now()-interval '48 hours' where empire_id='$E1'" >/dev/null; as $U1 "select v2_rsch_state()" >/dev/null
+ok "$(V "select (rp<=2000)::int from v2_rsch_pool where empire_id='$E1'")" 1 "سقف مخزون النقاط"
+ok "$(as $U1 "update v2_rsch_pool set rp=99999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للنقاط"
+ok "$(as $U1 "select v2_rsch_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية داخلية"
+ok "$(as $U2 "select count(*) from v2_rsch where empire_id='$E1'")" 0 "RLS: أبحاث لاعب آخر مخفية"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
