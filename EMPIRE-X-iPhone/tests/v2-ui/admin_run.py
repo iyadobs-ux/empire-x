@@ -32,6 +32,15 @@ def main():
         # حدث: مسودة ثم نشر
         pg.click('nav.side a[data-id=v2_ev]');pg.wait_for_timeout(800);pg.fill('input[placeholder="العنوان بالعربية"]','حدث اللوحة');pg.click('text=إنشاء مسودة');pg.wait_for_selector('.modal textarea');pg.fill('.modal textarea','إنشاء');pg.click('.modal .btn:not(.s)');pg.wait_for_timeout(1500)
         ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_events where title_ar='حدث اللوحة' and state='draft'\"").stdout.strip()=='1','event draft created from UI')
+        pg.click('nav.side a[data-id=v2_ctl]');pg.wait_for_selector('input[aria-label="v2_wev_defs.boom.value"]',timeout=8000);ck(True,'control center opens')
+        inp=pg.locator('input[aria-label="v2_wev_defs.boom.value"]');inp.fill('0.05');inp.locator('xpath=ancestor::div[contains(@class,"card")]').locator('button').click();pg.wait_for_selector('.modal textarea');pg.fill('.modal textarea','اختبار من مركز التحكم');pg.click('.modal .btn:not(.s)');pg.wait_for_timeout(900)
+        ck(sh("psql -X -qtA -d v2ui -c \"select value from v2_wev_defs where code='boom'\"").stdout.strip()=='0.05','event def edited from control center')
+        ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from admin_audit where action='v2.content.set'\"").stdout.strip()=='1','content edit audited')
+        inp=pg.locator('input[aria-label="v2.wev_gap_h"]');inp.fill('3');inp.locator('xpath=following-sibling::button').click();pg.wait_for_selector('.modal textarea');pg.fill('.modal textarea','اختبار حدود');pg.click('.modal .btn:not(.s)');pg.wait_for_timeout(900)
+        ck(sh("psql -X -qtA -d v2ui -c \"select value from game_settings where key='v2.wev_gap_h'\"").stdout.strip()=='3','bounded setting saved')
+        sh("psql -X -q -d v2ui -c \"delete from v2_wev\"");pg.locator('.card select').last.select_option('boom');pg.click('text=إطلاق حدث الآن');pg.wait_for_selector('.modal textarea');pg.fill('.modal textarea','اختبار إطلاق');pg.click('.modal .btn:not(.s)');pg.wait_for_timeout(900)
+        ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_wev where code='boom'\"").stdout.strip()=='1','event spawned from control center')
+        pg.screenshot(path=SHOTS+'/admin-control-center.png')
         pg.close()
         # محلل: لا يرى الإعدادات ولا ينشر
         pa=login('analyst@example.test');pa.wait_for_selector('nav.side a',timeout=10000);ids=pa.eval_on_selector_all('nav.side a','e=>e.map(x=>x.dataset.id)')

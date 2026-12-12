@@ -20,7 +20,7 @@ grant usage on schema public,auth to anon,authenticated,service_role; create pub
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
 sed -n 42,47p supabase/migrations/0011_admin_ops.sql | P -f - >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql supabase/migrations/0121_v2_social_shop_hardening.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql supabase/migrations/0121_v2_social_shop_hardening.sql supabase/migrations/0122_v2_decisions_deleg_biz.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -1190,4 +1190,88 @@ ok "$(as $U3 "select v2_admin_content_set('v2_wev_defs','boom','{\"code\":\"x\"}
 ok "$(as $U3 "select v2_admin_overview()->>'empires' is not null")" t "نظرة الإدارة"
 ok "$(anon "select v2_purchase_history()" | grep -c 'permission denied')" 1 "anon محجوب"
 P -c "update v2_wev_defs set value=0.04 where code='boom'; update game_settings set value='2' where key='v2.wev_gap_h'" >/dev/null
+
+# ===== 0122: قرارات/تفويض/توجهات/أعمال/اقتصاد =====
+G(){ V "select amount::float8 from empire_resources where empire_id='$1' and res_code='gold'"; }
+SAT="(select satisfaction::float8 from empire_state where empire_id='$E1')"
+P -c "update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'; update empire_state set satisfaction=50, stability=50, army_loyalty=50, prosperity=50 where empire_id='$E1'; delete from v2_decision_log where empire_id='$E1'; update v2_cabinet set comp=0, loy=80 where empire_id='$E1'; delete from v2_deleg where empire_id='$E1'; delete from v2_biz where empire_id='$E1'; update v2_gov set pol=null where empire_id='$E1'; delete from v2_idem where fn in ('decide','deleg_set','biz_up','biz_claim')" >/dev/null
+ok "$(V "select count(*) from v2_decision_defs where ministry is not null")" 15 "قرارات مرتبطة بوزارات"
+ok "$(as $U1 "select jsonb_array_length(v2_decisions_state()->'items')>=14")" t "قائمة القرارات"
+G0=$(G $E1)
+ok "$(as $U1 "select (v2_decide('health_campaign','std','dec-000001')->'mult'->>'minister')::float8")" 0.75 "وزير ضعيف: معامل 0.75"
+ok "$(V "select (abs($SAT - 53.75) < 0.4)")" t "الأثر مخفّض (5×0.75)"
+ok "$(V "select ($G0 - amount::float8)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 2000 "تكلفة القرار"
+S1=$(V "select $SAT")
+ok "$(as $U1 "select (v2_decide('health_campaign','std','dec-000001')->'mult'->>'minister')::float8")" 0.75 "idempotent"
+ok "$(V "select (abs($SAT - $S1) < 0.2)")" t "لا مضاعفة"
+ok "$(as $U1 "select v2_decide('health_campaign','std','dec-000002')" | grep -c COOLDOWN)" 1 "فترة التهدئة"
+P -c "delete from v2_decision_log where empire_id='$E1'; update empire_state set satisfaction=50 where empire_id='$E1'; update v2_cabinet set comp=100, loy=80 where empire_id='$E1' and ministry='hea'" >/dev/null
+as $U1 "select v2_decide('health_campaign','std','dec-000003')" >/dev/null
+ok "$(V "select (abs($SAT - 56.25) < 0.4)")" t "وزير كفؤ: ×1.25"
+P -c "delete from v2_decision_log where empire_id='$E1'; update empire_state set satisfaction=50 where empire_id='$E1'; update v2_gov set pol='soc' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_decide('health_campaign','std','dec-000004')" >/dev/null
+ok "$(V "select (abs($SAT - 57.19) < 0.4)")" t "توجه اشتراكي ×1.15 على التنمية"
+P -c "update v2_gov set pol=null where empire_id='$E1'; delete from v2_decision_log where empire_id='$E1'; update empire_state set satisfaction=70 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_decide('emergency_relief','std','dec-000005')" | grep -c NOT_AVAILABLE)" 1 "الطوارئ غير متاحة في الحالة الطبيعية"
+P -c "update empire_state set satisfaction=30 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_decide('emergency_relief','std','dec-000006')->>'decision'")" emergency_relief "الطوارئ متاحة عند الأزمة"
+ok "$(as $U1 "select v2_decide('nope','std','dec-000007')" | grep -c DECISION_UNKNOWN)" 1 "قرار مجهول"
+ok "$(as $U1 "select v2_decide('ftue_direction','economic','dec-000008')" | grep -c DECISION_UNKNOWN)" 1 "قرارات FTUE لا تمر من هنا"
+P -c "update empire_resources set amount=10 where empire_id='$E1' and res_code='gold'" >/dev/null
+ok "$(as $U1 "select v2_decide('trade_fair','std','dec-000009')" | grep -c INSUFFICIENT)" 1 "ذهب غير كافٍ"
+P -c "update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'; update empire_state set satisfaction=50 where empire_id='$E1'; delete from v2_decision_log where empire_id='$E1'" >/dev/null
+P -c "update v2_cabinet set loy=10 where empire_id='$E1' and ministry='fin'" >/dev/null
+ok "$(as $U1 "select v2_deleg_set('fin',true,'dlg-000001')" | grep -c NO_MINISTER)" 1 "التفويض يتطلب وزيرًا موالٍ"
+ok "$(as $U1 "select v2_deleg_set('hea',true,'dlg-000002')->>'on'")" true "تفويض الصحة"
+P -c "update v2_deleg set last_run=now()-interval '2 days' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_decisions_state()" >/dev/null
+ok "$(V "select runs from v2_deleg where empire_id='$E1' and ministry='hea'")" 1 "الوزير نفّذ القرار المفوَّض"
+ok "$(V "select count(*) from v2_decision_log where empire_id='$E1' and decision_id='health_campaign'")" 1 "سجل القرار المفوَّض"
+as $U1 "select v2_decisions_state()" >/dev/null
+ok "$(V "select runs from v2_deleg where empire_id='$E1' and ministry='hea'")" 1 "لا تكرار خلال 24 ساعة"
+ok "$(V "select (satisfaction)::float8 > 50 from empire_state where empire_id='$E1'")" t "أثر مفوَّض مطبّق"
+P -c "update v2_cabinet set loy=10 where empire_id='$E1'; update v2_deleg set last_run=now()-interval '2 days'; delete from v2_decision_log where empire_id='$E1'" >/dev/null
+as $U1 "select v2_decisions_state()" >/dev/null
+ok "$(V "select runs from v2_deleg where empire_id='$E1' and ministry='hea'")" 1 "وزير غير موالٍ لا ينفّذ"
+ok "$(as $U1 "select v2_deleg_set('hea',false,'dlg-000003')->>'on'")" false "إلغاء التفويض"
+ok "$(as $U2 "select count(*) from v2_deleg")" 0 "RLS: تفويض غير معروض للغير"
+P -c "delete from v2_rel; update v2_gov set pol='peace' where empire_id='$E1'" >/dev/null
+V "select v2_rel_add('$E1','$E2',10)" >/dev/null
+ok "$(V "select score::float8 from v2_rel")" 12 "التوجه السلمي: +20% مكاسب دبلوماسية"
+V "select v2_rel_add('$E1','$E2',-10)" >/dev/null
+ok "$(V "select score::float8 from v2_rel")" 2 "الخسائر غير مضاعفة"
+P -c "update v2_gov set pol=null where empire_id='$E1'" >/dev/null; R0=$(V "select v2_rp_rate('$E1')::float8")
+P -c "update v2_gov set pol='tech' where empire_id='$E1'" >/dev/null
+ok "$(V "select round((v2_rp_rate('$E1')/$R0)::numeric,2)::float8")" 1.2 "التوجه التقني: +20% أبحاث"
+P -c "update v2_gov set pol=null where empire_id='$E1'; update empire_state set hq_level=1, prosperity=50, stability=50 where empire_id='$E1'; delete from v2_effect_instances where empire_id='$E1' and target='mod.tax_mult'" >/dev/null
+G0=$(G $E1)
+ok "$(as $U1 "select v2_biz_up('retail','biz-000001')->>'level'")" 1 "استثمار تجزئة"
+ok "$(V "select ($G0 - amount::float8)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 4000 "تكلفة المستوى 1"
+ok "$(as $U1 "select v2_biz_up('retail','biz-000001')->>'level'")" 1 "idempotent"
+ok "$(as $U1 "select v2_biz_up('tech','biz-000002')" | grep -c HQ_TOO_LOW)" 1 "شرط مستوى القصر"
+ok "$(as $U1 "select v2_biz_up('zzz','biz-000003')" | grep -c BIZ_UNKNOWN)" 1 "عمل مجهول"
+ok "$(as $U1 "select v2_biz_claim('biz-000004')" | grep -c NOTHING_TO_CLAIM)" 1 "لا دخل متراكم بعد"
+P -c "update v2_biz set last_claim=now()-interval '5 hours' where empire_id='$E1'" >/dev/null
+G0=$(G $E1); RT=$(V "select v2_biz_rate('$E1')::float8")
+ok "$(as $U1 "select (v2_biz_claim('biz-000005')->>'gold')::float8 > 0")" t "جمع دخل الأعمال"
+ok "$(V "select ((amount::float8 - $G0) / ($RT*5) between 0.95 and 1.05) from empire_resources where empire_id='$E1' and res_code='gold'")" t "الدخل = المعدل × الساعات"
+P -c "update v2_biz set last_claim=now()-interval '100 hours' where empire_id='$E1'" >/dev/null
+G0=$(G $E1)
+as $U1 "select v2_biz_claim('biz-000006')" >/dev/null
+ok "$(V "select ((amount::float8 - $G0) / ($RT*12) between 0.95 and 1.05) from empire_resources where empire_id='$E1' and res_code='gold'")" t "سقف تراكم 12 ساعة"
+P -c "update v2_biz set level=10 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_biz_up('retail','biz-000007')" | grep -c MAX_LEVEL)" 1 "حد أقصى 10"
+ok "$(as $U1 "select v2_econ_state()->'market'->0->>'res'")" food "حالة الاقتصاد والسوق"
+ok "$(as $U1 "select jsonb_array_length(v2_biz_state()->'items')")" 5 "حالة الأعمال"
+ok "$(as $U2 "select count(*) from v2_biz where empire_id='$E1'")" 0 "RLS: أعمال الغير مخفية"
+ok "$(as $U3 "select v2_admin_content_set('v2_biz_defs','retail','{\"inc_h\":170}','سبب اختبار كافٍ')->>'ok'")" true "الإدارة تعدّل الأعمال"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_overview()->'biz_defs')")" 5 "نظرة الإدارة تشمل الأعمال"
+ok "$(as $U1 "select v2_admin_content_set('v2_biz_defs','retail','{\"inc_h\":1}','سبب اختبار كافٍ')" | grep -c ERROR)" 1 "اللاعب لا يعدّل الأعمال"
+ok "$(anon "select v2_decisions_state()" | grep -c 'permission denied')" 1 "anon محجوب (قرارات)"
+ok "$(as $U1 "select v2_deleg_run('$E1')" | grep -c 'permission denied')" 1 "دالة التفويض الداخلية محجوبة"
+ok "$(as $U3 "select (v2_admin_wev_spawn('$SVX','peace','سبب اختبار كافٍ')->>'id') is not null")" t "الإدارة تطلق حدثًا"
+ok "$(V "select count(*) from v2_wev where server_id='$SVX' and code='peace' and ends_at>now()")" 1 "الحدث المُطلق نشط"
+ok "$(as $U1 "select v2_admin_wev_spawn('$SVX','peace','سبب اختبار كافٍ')" | grep -c ERROR)" 1 "اللاعب لا يطلق أحداثًا"
+ok "$(as $U3 "select v2_admin_wev_spawn('$SVX','nope','سبب اختبار كافٍ')" | grep -c EVENT_NOT_FOUND)" 1 "حدث مجهول"
+P -c "update v2_biz_defs set inc_h=160 where code='retail'; delete from v2_wev; delete from v2_effect_instances where source like 'wev:%'" >/dev/null
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]

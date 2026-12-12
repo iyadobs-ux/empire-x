@@ -96,7 +96,6 @@ def main():
         # ===== 0120: أحداث/إنجازات/مواسم/تنبيهات =====
         sh("psql -X -q -d v2ui -c \"delete from v2_wev; delete from v2_effect_instances where source like 'wev%%'; update empire_resources set amount=300000 where res_code='gold'; insert into v2_sport_log(a,b,win,sa,sb) select '%s','%s',true,1,0 from generate_series(1,2)\""%(eid,e2))
         sh("psql -X -q -d v2ui -c \"select v2_wev_spawn((select server_id from empires where id='%s'),'harvest')\""%eid)
-        pg.on('pageerror',lambda e:print('PE',str(e)[:300]));pg.on('response',lambda r:print('RESP',r.url[-40:],r.text()[:200]) if r.status==400 else None);pg.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' else None);
         try:opn(pg,'mwe','#wr')
         except Exception:print('DUMP',pg.evaluate("API.rpc('v2_wev_state').then(function(r){return JSON.stringify(r).slice(0,300)},function(e){return 'ERR '+(e.message||JSON.stringify(e))})"));raise
         noof(pg,'wev');pg.click('#wr');pg.wait_for_timeout(1000);ck(q("select count(*) from v2_wev_resp")=='1','wev: respond recorded');ck('تمت الاستجابة' in pg.inner_text('.ov'),'wev: UI shows responded');closeov(pg)
@@ -117,6 +116,17 @@ def main():
         pg.click('[data-st=pub]');pg.wait_for_selector('#cs',timeout=8000);pg.fill('#cm','أهلا بالجميع');pg.click('#cs');pg.wait_for_timeout(900);ck('أهلا بالجميع' in pg.inner_text('.ov'),'social: public chat');closeov(pg)
         pg.click('#nav [data-t=more]');pg.click('#sn');pg.wait_for_timeout(1200);ck(q("select prefs->>'sound' from v2_prefs")in('false','true'),'prefs: synced to server')
         opn(pg,'mfr','#sct');closeov(pg)
+        # ===== 0122: قرارات/تفويض/أعمال/اقتصاد =====
+        sh("psql -X -q -d v2ui -c \"update empire_resources set amount=500000 where res_code='gold'; update empire_state set satisfaction=70\"")
+        opn(pg,'mdc','[data-dc]');noof(pg,'dec');ck('الفعالية' in pg.inner_text('.ov'),'dec: multiplier shown')
+        n0=int(q("select count(*) from v2_decision_log"));pg.locator('[data-dc]:not([disabled])').first.click();pg.wait_for_timeout(1200)
+        ck(int(q("select count(*) from v2_decision_log"))==n0+1,'dec: decision executed')
+        pg.click('[data-dt=dg]');pg.wait_for_selector('[data-dg]',timeout=8000);ck(pg.locator('[data-dg]').count()>=8,'dec: 8 ministries listed')
+        sh("psql -X -q -d v2ui -c \"update v2_cabinet set loy=80,comp=70\"")
+        pg.locator('[data-dg]').first.click();pg.wait_for_timeout(1000);ck(int(q("select count(*) from v2_deleg"))==1,'deleg: enabled');closeov(pg)
+        opn(pg,'mbz','[data-bz]');noof(pg,'biz');pg.locator('[data-bz]:not([disabled])').first.click();pg.wait_for_timeout(1000)
+        ck(int(q("select coalesce(sum(level),0) from v2_biz"))>=1,'biz: upgraded');closeov(pg)
+        opn(pg,'mec','.ov .frame');noof(pg,'econ');ck('سوق الخادم' in pg.inner_text('.ov'),'econ: market shown');closeov(pg)
         ck(not errs,'no page errors: %s'%errs[:2]);b.close()
     print('v2-ui2: pass=%d fail=%d'%(run.P,run.F));sys.exit(1 if run.F else 0)
 if __name__=='__main__':main()

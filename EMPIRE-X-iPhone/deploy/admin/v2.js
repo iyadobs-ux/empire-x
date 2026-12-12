@@ -39,4 +39,28 @@ A.section({id:'v2_fl',icon:'🚩',group:'g_ops',perm:'players.view',render:async
  if(A.can('players.review')){var b=el('button',{class:'btn',text:AR('تشغيل المسح الآن','Run scan'),onclick:async function(){await A.run(b,function(){return A.rpc('v2_scan_abuse')});location.reload()}});box.appendChild(b)}
  box.appendChild(A.table([{l:AR('الدولة','Empire'),k:'empire'},{l:AR('النقاط','Score'),k:'score'},{l:AR('الإشارات','Signals'),f:function(f){return Object.keys(f.detail||{}).join(', ')}},{l:AR('الحالة','Status'),k:'status'},
   {l:'',act:true,f:function(f){if(f.status!=='open'||!A.can('players.review'))return null;var w=el('span');['cleared','confirmed'].forEach(function(st){w.appendChild(el('button',{class:'btn'+(st==='confirmed'?' d':''),text:st==='cleared'?AR('سليم','Clear'):AR('تأكيد','Confirm'),onclick:async function(){var c=await A.confirm({title:f.empire});if(c){await A.run(null,function(){return A.rpc('v2_admin_flag_resolve',{p_id:f.id,p_status:st,p_reason:c.reason})});location.reload()}}}))});return w}}],d))}});
+
+/* ===== 0122: مركز التحكم بالأنظمة الجديدة (أحداث/مهام/إنجازات/أعمال/إعدادات) — بلا تعديل كود ===== */
+Object.assign(A.T.ar,{v2_ctl:'v2 · مركز التحكم'});Object.assign(A.T.en,{v2_ctl:'v2 · Control center'});
+A.section({id:'v2_ctl',icon:'🎛️',group:'g_sys',perm:'economy.settings',render:async function(box){A.loading(box);var ov=await A.rpc('v2_admin_overview'),st=await A.rpc('v2_admin_settings_list'),sv=A.can('servers.view')?await A.rpc('v2_admin_servers'):[];A.clear(box);
+ box.appendChild(el('div',{class:'small muted',text:AR('كل تعديل يتطلب سببًا ويُسجَّل في التدقيق، وضمن حدود مخزنة لا يمكن تجاوزها.','Every change needs a reason, is audited and bounded.')}));
+ var K=[['empires',AR('إمبراطوريات','Empires')],['wev_active',AR('أحداث نشطة','Active events')],['wev_resp',AR('استجابات','Responses')],['ach_claims',AR('إنجازات','Achievements')],['season_awards',AR('جوائز مواسم','Season awards')],['decisions_24h',AR('قرارات 24س','Decisions 24h')],['deleg_on',AR('تفويضات','Delegations')],['biz_levels',AR('مستويات أعمال','Business lvls')],['purchases_24h',AR('مشتريات 24س','Purchases 24h')],['reports_open',AR('بلاغات مفتوحة','Open reports')],['riots',AR('اضطرابات','Riots')],['sport_today',AR('مباريات 24س','Matches 24h')]];
+ var kg=el('div',{class:'grid g4'});K.forEach(function(k){kg.appendChild(A.kpi(k[1],ov[k[0]]))});box.appendChild(kg);
+ if(A.can('events.create')&&sv.length){var ss=el('select',null,sv.map(function(x){return el('option',{value:x.id,text:x.name})})),sc=el('select',null,ov.wev_defs.map(function(x){return el('option',{value:x.code,text:x.icon+' '+x.name_ar})})),sb=el('button',{class:'btn',text:AR('إطلاق حدث الآن','Spawn event')});
+  sb.addEventListener('click',async function(){var c=await A.confirm({title:AR('إطلاق حدث عالمي','Spawn world event'),message:sc.value+' → '+ss.selectedOptions[0].text});if(!c)return;await A.run(sb,function(){return A.rpc('v2_admin_wev_spawn',{p_server:ss.value,p_code:sc.value,p_reason:c.reason||c})});sb.disabled=false});
+  box.appendChild(el('div',{class:'card row'},el('b',{text:AR('إطلاق حدث','Force event')}),ss,sc,sb))}
+ box.appendChild(el('h3',{text:AR('الإعدادات (بحدود)','Bounded settings')}));
+ st.forEach(function(k){var inp=el('input',{type:'number',step:'any',value:k.value!=null?String(k.value).replace(/"/g,''):'','aria-label':k.key}),b=el('button',{class:'btn',text:AR('حفظ','Save')});
+  b.addEventListener('click',async function(){var c=await A.confirm({title:k.key,message:k.key+' = '+inp.value+' ['+k.lo+'..'+k.hi+']'});if(!c)return;await A.run(b,function(){return A.rpc('v2_admin_setting_put',{p_key:k.key,p_value:Number(inp.value),p_reason:c.reason||c})});b.disabled=false});
+  box.appendChild(el('div',{class:'card row'},el('b',{text:k.key}),el('small',{class:'muted',text:(k.note||'')+' ['+k.lo+'..'+k.hi+']'}),el('span',{class:'sp'}),inp,b))});
+ function defs(title,tbl,rows,fields){box.appendChild(el('h3',{text:title}));rows.forEach(function(r){var ins={},w=el('div',{class:'card row'},el('b',{text:(r.icon||'')+' '+(r.name_ar||r.code)}),el('small',{class:'muted',text:r.code}));
+  fields.forEach(function(f){var i=f[1]==='bool'?el('input',{type:'checkbox'}):el('input',{type:f[1]==='json'?'text':'number',step:'any','aria-label':tbl+'.'+r.code+'.'+f[0],style:'width:'+(f[1]==='json'?'170px':'80px')});
+   if(f[1]==='bool')i.checked=!!r[f[0]];else i.value=f[1]==='json'?JSON.stringify(r[f[0]]):r[f[0]];ins[f[0]]=[i,f[1]];w.appendChild(el('label',{class:'f'},f[0],i))});
+  var b=el('button',{class:'btn',text:AR('حفظ','Save')});b.addEventListener('click',async function(){var p={};try{Object.keys(ins).forEach(function(k){var t=ins[k];p[k]=t[1]==='bool'?t[0].checked:t[1]==='json'?JSON.parse(t[0].value):Number(t[0].value)})}catch(e){return A.toast('JSON','bad')}
+   var c=await A.confirm({title:tbl+' · '+r.code});if(!c)return;await A.run(b,function(){return A.rpc('v2_admin_content_set',{p_table:tbl,p_key:r.code,p_patch:p,p_reason:c.reason||c})});b.disabled=false});
+  w.appendChild(b);box.appendChild(w)})}
+ defs(AR('الأحداث العالمية','World events'),'v2_wev_defs',ov.wev_defs,[['value','n'],['hours','n'],['resp_gold','n'],['weight','n'],['enabled','bool']]);
+ defs(AR('الإنجازات','Achievements'),'v2_ach_defs',ov.ach_defs,[['tiers','json'],['rewards','json'],['enabled','bool']]);
+ defs(AR('المهام الدورية','Periodic quests'),'v2_periodic_defs',ov.periodic_defs,[['gte','n'],['reward','json'],['enabled','bool']]);
+ defs(AR('الأعمال والاستثمار','Businesses'),'v2_biz_defs',ov.biz_defs,[['base_cost','n'],['inc_h','n'],['hq_min','n']])}});
 })();
