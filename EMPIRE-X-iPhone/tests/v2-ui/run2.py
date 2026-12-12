@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""اختبار Playwright لشاشات 0112-0118 (مالية/بورصة/صناعة/أبحاث/تحصينات/جيش/دبلوماسية/أمن/منظمات) فوق PG16 محلي عبر الشيم."""
+import sys,os,json
+sys.path.insert(0,os.path.dirname(__file__))
+import run
+from run import sh,ck,SHOTS,shim,setup,snap,sync_playwright
+def q(sql):return sh('psql -X -qtA -d v2ui -c "%s"'%sql.replace('"','\\"')).stdout.strip()
+def opn(pg,mid,sel):
+    pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.click('#nav [data-t=more]');pg.wait_for_selector('#'+mid);pg.click('#'+mid);pg.wait_for_selector(sel,state='attached',timeout=8000);pg.wait_for_timeout(250)
+def closeov(pg):pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
+def noof(pg,tag):
+    out=[]
+    for w,h in [(360,640),(390,844),(1280,800)]:
+        pg.set_viewport_size({'width':w,'height':h});pg.wait_for_timeout(200);ov=pg.evaluate("Math.max(document.documentElement.scrollWidth-innerWidth,[].slice.call(document.querySelectorAll('.ov .frame')).reduce(function(m,e){return Math.max(m,e.scrollWidth-e.clientWidth)},0))");out.append(ov)
+    pg.set_viewport_size({'width':390,'height':844});pg.screenshot(path=SHOTS+'/v5-%s.png'%tag);ck(max(out)<=1,'%s: no horizontal overflow (%s)'%(tag,out))
+def main():
+    setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
+    with sync_playwright() as pw:
+        b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)))
+        pg.goto(url);pg.wait_for_selector('#sk');pg.click('#sk');pg.wait_for_selector('#em');pg.click('[data-m=signup]');pg.fill('#em','p1@example.test');pg.fill('#pw','pass12345');pg.click('#go');pg.wait_for_selector('[data-s]');pg.click('[data-s]');pg.wait_for_timeout(700)
+        pg.fill('#n1','دولة الاختبار');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.click('#nx');pg.wait_for_selector('#st .sc');pg.click('#st [data-v=military]');pg.click('#nx');pg.wait_for_selector('#fb');pg.click('#nx')
+        pg.wait_for_selector('#mp canvas');pg.wait_for_function("window.__exv2.S.fnd.sug&&window.__exv2.S.fnd.sug.length>1");pg.wait_for_timeout(800)
+        ids=pg.evaluate("window.__exv2.S.fnd.sug.map(function(x){return x.cell_id})");xy=pg.evaluate("(id)=>window.__exv2.S.map.pt(id)",ids[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(400);pg.click('#go');pg.wait_for_selector('#ent');pg.wait_for_timeout(2500);pg.click('#ent');pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
+        s=snap(pg);eid=s['empire']['id'];srvid=s['empire']['server_id']
+        # دولة ثانية (مستخدم اصطناعي محلي) على نفس الخادم
+        sh("""psql -X -q -d v2ui -c "insert into auth.users(id,email) values ('22222222-2222-2222-2222-222222222222','p2@example.test')" """)
+        cands=[x for x in q("select id from land_cells where server_id='%s' and owner_empire_id is null and reserved_by is null order by id desc limit 60"%srvid).split() if x]
+        for cid in cands:
+            sh("""psql -X -q -d v2ui -c "update land_cells set reserved_by='22222222-2222-2222-2222-222222222222', reserved_until=now()+interval '1 hour' where id=%s" """%cid)
+            r=sh("""psql -X -qtA -d v2ui -c "set role authenticated; select set_config('request.jwt.claim.sub','22222222-2222-2222-2222-222222222222',false); select v2_found_empire('%s','دولة الخصم','الخصم','الملك2','economic','{}'::jsonb,'{}'::jsonb,'{}'::jsonb,%s,'abcdefgh7777')" """%(srvid,cid))
+            if r.returncode==0:break
+        ck(r.returncode==0,'second empire seeded: '+r.stderr[:120])
+        e2=q("select id from empires where name='دولة الخصم'");ck(len(e2)==36,'e2 exists')
+        # تجهيز: إنهاء الحماية، موارد، مقر
+        sh("""psql -X -q -d v2ui -c "update empire_state set protection_state='ended', hq_level=10; update empire_resources set amount=900000; update v2_secx set spy=3 where empire_id='%s'" """%eid)
+        q("insert into v2_secx(empire_id,spy) values ('%s',3) on conflict (empire_id) do update set spy=3"%eid)
+        pg.reload();pg.wait_for_selector('#cv');pg.wait_for_function("window.__exv2&&window.__exv2.S.snap");pg.wait_for_timeout(800)
+        # ===== المالية =====
+        opn(pg,'mfn','#gt');ck(pg.locator('#gt button').count()==4,'fin: 4 tabs');noof(pg,'fin-bank')
+        pg.click('[data-rate="-0.5"]');pg.wait_for_timeout(700);ck(q("select count(*) from v2_fin")!='0','fin: state row persisted')
+        pg.click('#gt [data-g=bud]');pg.wait_for_selector('#tx');ck(pg.locator('.bk').count()>=5,'fin: budget sliders');noof(pg,'fin-budget')
+        pg.click('#gt [data-g=debt]');pg.wait_for_timeout(300);noof(pg,'fin-debt')
+        pg.click('#gt [data-g=swf]');pg.wait_for_selector('[data-swf=in]');pg.click('[data-swf=in]');pg.wait_for_timeout(700);ck(float(q("select coalesce(swf,0) from v2_fin limit 1") or 0)>=5000,'fin: wealth fund deposit persisted');noof(pg,'fin-swf');closeov(pg)
+        # ===== البورصة =====
+        opn(pg,'mbs','[data-tp], [data-list], .tabs2, #px');noof(pg,'bourse');closeov(pg)
+        # ===== الصناعة =====
+        opn(pg,'mind','#px');noof(pg,'industry');pg.locator('[data-fac]').first.click() if pg.locator('[data-fac]').count() else None;pg.wait_for_timeout(500);closeov(pg)
+        # ===== الأبحاث =====
+        opn(pg,'mrs','[data-rs]');ck(pg.locator('[data-rs]').count()==8,'rsch: 8 tracks');pg.evaluate("1");q("update v2_rsch_pool set rp=100000")
+        pg.click('#mrs',timeout=500) if False else None
+        closeov(pg);opn(pg,'mrs','[data-rs]');pg.locator('[data-rs]').first.click();pg.wait_for_timeout(800);ck(int(q("select coalesce(sum(level),0) from v2_rsch") or 0)>=1,'rsch: upgrade persisted');noof(pg,'research');closeov(pg)
+        # ===== التحصينات =====
+        opn(pg,'mft','[data-ft]');ck(pg.locator('[data-ft]').count()>=3,'fort: items');pg.locator('[data-ft]').first.click();pg.wait_for_timeout(800);ck(int(q("select coalesce(sum(level),0) from v2_fort") or 0)>=1,'fort: upgrade persisted');noof(pg,'fort');closeov(pg)
+        # ===== المعنويات والعمليات المشتركة =====
+        opn(pg,'ma2','#px');noof(pg,'army2');closeov(pg)
+        # ===== الأمن والمخابرات =====
+        opn(pg,'msc','#crk');pg.click('[data-up=police]');pg.wait_for_timeout(700);ck(q("select police from v2_secx where empire_id='%s'"%eid)=='1','sec: police upgrade persisted')
+        pg.click('#crk');pg.wait_for_timeout(700);ck(q("select count(*) from v2_secx where empire_id='%s' and last_crack is not null"%eid)=='1','sec: crackdown persisted')
+        pg.locator('[data-rc]').first.click();pg.wait_for_timeout(900);ck(q("select count(*) from v2_ops where kind='recon'")=='1','sec: recon op recorded');noof(pg,'security')
+        sh("psql -X -q -d v2ui -c \"update v2_ops set at=now()-interval '3 hours'\"");pg.locator('[data-sb]').first.click();pg.wait_for_timeout(900);ck(q("select count(*) from v2_ops where kind='sabotage'")=='1','sec: sabotage op recorded (spy lvl>=2)');closeov(pg)
+        # ===== الدبلوماسية =====
+        q("delete from v2_rel")
+        opn(pg,'mdp','[data-tr]');pg.locator('[data-tr]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_agreements where kind='trade'")=='1','dip: trade proposal persisted')
+        pg.locator('[data-sc]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_sanctions where active")=='1','dip: sanction persisted');ck(float(q("select score from v2_rel limit 1") or 0)<0,'dip: relations dropped after sanction');noof(pg,'diplomacy')
+        pg.locator('[data-lf]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_sanctions where active")=='0','dip: sanction lifted');closeov(pg)
+        # ===== المنظمات =====
+        opn(pg,'mog','[data-jn]');pg.locator('[data-jn=wto]').click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_org_members")=='1','org: joined');pg.wait_for_selector('[data-pr]');pg.locator('[data-pr$=trade_boom]').first.click();pg.wait_for_timeout(700);ck(q("select count(*) from v2_org_motions")=='1','org: motion created');noof(pg,'orgs');closeov(pg)
+        # ===== أثر المعركة على السمعة والعلاقات (قاعدة حقيقية) =====
+        sh("psql -X -q -d v2ui -c \"update empire_state set protection_state='ended'; delete from v2_rep; delete from v2_rel; insert into v2_battles(server_id,attacker,defender,att_power,def_power,win) select server_id,'%s','%s',100,50,true from empires where id='%s'\" 2>&1"%(eid,e2,eid))
+        ck(float(q("select rep from v2_rep where empire_id='%s'"%eid) or 50)==48,'battle: attacker rep -2');ck(float(q("select rep from v2_rep where empire_id='%s'"%e2) or 50)==51,'battle: defender rep +1');ck(float(q("select score from v2_rel limit 1") or 0)==-25,'battle: relations -25')
+        opn(pg,'mdp','[data-tr]');ck('48' in pg.inner_text('.ov'),'battle: UI shows reputation 48');closeov(pg)
+        ck(not errs,'no page errors: %s'%errs[:2]);b.close()
+    print('v2-ui2: pass=%d fail=%d'%(run.P,run.F));sys.exit(1 if run.F else 0)
+main()
