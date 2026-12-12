@@ -221,3 +221,10 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .defense-panel #army .row{flex-wrap:wrap;gap:8px}
 #decl>.frame>.row{padding-block:8px;border-bottom:1px solid #bda65b22}
 #decl>.frame>.row:last-child{border-bottom:0}
+
+.achievement-overlay{z-index:100;padding:12px;overflow:auto}
+.achievement-overlay>.achievement-card{position:relative;max-height:calc(100% - 8px);min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px;gap:10px}
+.achievement-medal{margin:0 auto;display:grid;place-items:center;width:64px;height:64px;flex-shrink:0;border:2px solid #e8c25a;border-radius:50%;background:radial-gradient(#76571e,#142039);color:#ffe08a}
+.achievement-title{font-size:clamp(22px,6vw,30px);font-weight:900;line-height:1.4;color:#ffe08a;flex-shrink:0}
+.achievement-card>.frame{font-size:14px;line-height:1.7;padding:12px;flex-shrink:0}
+.achievement-card>#okc{flex-shrink:0;min-height:44px}
