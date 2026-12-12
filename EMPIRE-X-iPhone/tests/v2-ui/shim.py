@@ -58,7 +58,9 @@ class H(BaseHTTPRequestHandler):
             fn=name[4:]
             if not re.fullmatch(r'[a-z0-9_]+',fn):return self.send(404,{})
             args=','.join('%s=>%s'%(k,lit(v)) for k,v in b.items()) if all(re.fullmatch(r'[a-z0-9_]+',k) for k in b) else None
-            rc,o,e=psql(asu(uid,"select to_json(public.%s(%s))"%(fn,args)))
+            _rc,_o,_e=psql("select coalesce(bool_or(proretset),false) from pg_proc where proname=%s and pronamespace='public'::regnamespace"%lit(fn))
+            if _o.strip()=='t':rc,o,e=psql(asu(uid,"select coalesce(json_agg(t),'[]') from public.%s(%s) t"%(fn,args)))
+            else:rc,o,e=psql(asu(uid,"select to_json(public.%s(%s))"%(fn,args)))
         else:
             if not re.fullmatch(r'[a-z0-9_]+',name):return self.send(404,{})
             q=urllib.parse.parse_qs(u.query)

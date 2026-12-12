@@ -20,7 +20,7 @@ grant usage on schema public,auth to anon,authenticated,service_role; create pub
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
 sed -n 42,47p supabase/migrations/0011_admin_ops.sql | P -f - >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql supabase/migrations/0121_v2_social_shop_hardening.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -1112,7 +1112,7 @@ ok "$(as $U1 "select v2_ach_claim('champion','ac-000003')" | grep -c QUEST_NOT_M
 ok "$(as $U1 "select v2_ach_claim('zzz','ac-000004')" | grep -c QUEST_NOT_FOUND)" 1 "إنجاز مجهول"
 ok "$(as $U1 "select jsonb_array_length(v2_ach_state()->'items')")" 12 "12 إنجازًا"
 # مواسم
-P -c "update servers set created_at=now()-interval '100 days' where id='$SV'" >/dev/null
+P -c "update servers set created_at=now()-interval '100 days' where id='$SV'; update empires set created_at=now()-interval '120 days' where server_id='$SV'; update game_settings set value='1' where key='v2.season_min_empires'" >/dev/null
 NA=$(as $U1 "select jsonb_array_length(v2_season_state()->'mine')")
 ok "$(V "select count(*) > 0 from v2_season_awards where server_id='$SV' and season=1")" t "جوائز الموسم 1 صُرفت"
 ok "$(V "select count(distinct cat) from v2_season_awards where server_id='$SV'")" 5 "5 فئات"
@@ -1138,4 +1138,56 @@ ok "$(as $U1 "select v2_admin_content_set('v2_wev_defs','boom','{\"value\":0.05}
 ok "$(as $U1 "select count(*) from v2_ach where empire_id='$E2'")" 0 "RLS: إنجازات لاعب آخر مخفية"
 ok "$(anon "select v2_wev_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الأحداث"
 ok "$(as $U1 "select v2_wev_spawn('$SV','boom')" | grep -c 'permission denied')" 1 "الدوال الداخلية غير مكشوفة"
+
+# ===== 0121: جسر اجتماعي + مواسم + متجر + إعدادات الإدارة =====
+ok "$(V "select count(*) from server_players where user_id='$U1' and country_id like 'v2\_%'")" 1 "جسر: لاعب v2 يظهر كلاعب خادم"
+SVX=$(V "select server_id from empires where id='$E1'")
+ok "$(as $U1 "select send_friend_request('$U2')")" pending "طلب صداقة"
+as $U2 "select respond_friend('$U1', true)" >/dev/null
+ok "$(as $U1 "select count(*) from list_friends('$SVX') where rel='friend'")" 1 "صديق مقبول"
+DM=$(V "select 'dm:'||least('$U1'::text,'$U2'::text)||':'||greatest('$U1'::text,'$U2'::text)")
+ok "$(as $U1 "select (send_message('$DM','مرحبا','c-0001'))->>'id' is not null")" t "رسالة خاصة"
+ok "$(as $U2 "select count(*) from fetch_messages('$DM')")" 1 "المستلم يقرأ الرسالة"
+ok "$(as $U3 "select count(*) from fetch_messages('$DM')" | grep -c NO_ACCESS)" 1 "غير الطرفين لا يقرأ"
+ok "$(as $U1 "select (send_message('pub:$SVX','عام','c-0002'))->>'id' is not null")" t "رسالة قناة الخادم"
+as $U2 "select block_user('$U1')" >/dev/null
+ok "$(as $U1 "select send_message('$DM','x','c-0003')" | grep -c BLOCKED)" 1 "الحظر يمنع الرسائل"
+ok "$(as $U2 "select report_user('$U1','spam') > 0")" t "إبلاغ لاعب"
+as $U2 "select unblock_user('$U1')" >/dev/null
+# مواسم: حد أدنى + لا صرف بأثر رجعي
+P -c "delete from v2_season_awards; delete from v2_season_closed; update game_settings set value='999' where key='v2.season_min_empires'; update empires set created_at=now()-interval '120 days' where server_id='$SVX'; update servers set created_at=now()-interval '100 days' where id='$SVX'" >/dev/null
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) from v2_season_awards where server_id='$SVX'")" 0 "لا جوائز دون الحد الأدنى للمشاركين"
+ok "$(V "select awarded::text from v2_season_closed where server_id='$SVX' and season=1")" false "الموسم أُغلق بلا جوائز"
+P -c "update game_settings set value='1' where key='v2.season_min_empires'" >/dev/null
+as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) from v2_season_awards where server_id='$SVX'")" 0 "لا إعادة فتح لموسم مغلق"
+P -c "delete from v2_season_closed" >/dev/null; as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) > 0 from v2_season_awards where server_id='$SVX'")" t "صرف عند استيفاء الحد"
+N1=$(V "select count(*) from v2_season_awards"); as $U2 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) from v2_season_awards")" "$N1" "لا تكرار للجوائز"
+P -c "update servers set created_at=now()-interval '10 days' where id='$SVX'; update game_settings set value='5' where key='v2.season_min_empires'" >/dev/null
+# متجر
+P -c "delete from v2_purchases; delete from v2_subs; delete from v2_effect_instances where source like 'sub:%'; update v2_shop_defs set daily_limit=5; update game_settings set value='200' where key='v2.spend_cap_sar_daily'" >/dev/null
+for i in 1 2; do PU=$(as $U1 "select v2_purchase_start('vip_30','vip-00000$i')"); PID=$(echo "$PU"|grep -o '"id": *[0-9]*'|grep -o '[0-9]*'); RC=$(echo "$PU"|grep -o '[0-9a-f]\{32\}'); as $U1 "select v2_purchase_confirm($PID,'$RC')" >/dev/null; done
+ok "$(FX $E1 sub:vip)" 0.05 "VIP مرتان لا تضاعفان المزايا"
+ok "$(V "select (ends_at > now()+interval '59 days' and ends_at < now()+interval '61 days')::text from v2_subs where empire_id='$E1' and kind='vip'")" true "المدة تتراكم (60 يومًا)"
+P -c "update game_settings set value='20' where key='v2.spend_cap_sar_monthly'" >/dev/null
+ok "$(as $U1 "select v2_purchase_start('royal_30','roy-000001')" | grep -c SPEND_CAP)" 1 "السقف الشهري"
+P -c "update game_settings set value='1000' where key='v2.spend_cap_sar_monthly'" >/dev/null
+ok "$(as $U1 "select jsonb_array_length(v2_purchase_history()->'items')")" 2 "سجل المشتريات"
+ok "$(as $U2 "select jsonb_array_length(v2_purchase_history()->'items')")" 0 "السجل خاص بصاحبه"
+# إعدادات الإدارة
+ok "$(as $U3 "select v2_admin_setting_put('v2.wev_gap_h',3,'سبب اختبار كافٍ')->>'ok'")" true "الإدارة تعدّل إعدادًا"
+ok "$(V "select value from game_settings where key='v2.wev_gap_h'")" 3 "القيمة حُفظت"
+ok "$(as $U3 "select v2_admin_setting_put('v2.wev_gap_h',999,'سبب اختبار كافٍ')" | grep -c VALUE_OUT_OF_RANGE)" 1 "خارج الحدود مرفوض"
+ok "$(as $U3 "select v2_admin_setting_put('econ_enforce_shares',1,'سبب اختبار كافٍ')" | grep -c KEY_NOT_ALLOWED)" 1 "مفاتيح غير مسموحة مرفوضة"
+ok "$(as $U1 "select v2_admin_setting_put('v2.wev_gap_h',3,'سبب اختبار كافٍ')" | grep -c ERROR)" 1 "اللاعب لا يعدّل الإعدادات"
+ok "$(as $U3 "select jsonb_array_length(v2_admin_settings_list())>10")" t "قائمة الإعدادات"
+ok "$(as $U3 "select v2_admin_content_set('v2_wev_defs','boom','{\"value\":0.05}','سبب اختبار كافٍ')->>'ok'")" true "تعديل محتوى حدث"
+ok "$(as $U3 "select v2_admin_content_set('v2_wev_defs','boom','{\"value\":5}','سبب اختبار كافٍ')" | grep -c ERROR)" 1 "قيمة خارج القيد مرفوضة"
+ok "$(as $U3 "select v2_admin_content_set('v2_wev_defs','boom','{\"code\":\"x\"}','سبب اختبار كافٍ')" | grep -c COLUMN_NOT_ALLOWED)" 1 "عمود غير مسموح"
+ok "$(as $U3 "select v2_admin_overview()->>'empires' is not null")" t "نظرة الإدارة"
+ok "$(anon "select v2_purchase_history()" | grep -c 'permission denied')" 1 "anon محجوب"
+P -c "update v2_wev_defs set value=0.04 where code='boom'; update game_settings set value='2' where key='v2.wev_gap_h'" >/dev/null
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]

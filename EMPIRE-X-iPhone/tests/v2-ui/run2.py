@@ -101,11 +101,22 @@ def main():
         except Exception:print('DUMP',pg.evaluate("API.rpc('v2_wev_state').then(function(r){return JSON.stringify(r).slice(0,300)},function(e){return 'ERR '+(e.message||JSON.stringify(e))})"));raise
         noof(pg,'wev');pg.click('#wr');pg.wait_for_timeout(1000);ck(q("select count(*) from v2_wev_resp")=='1','wev: respond recorded');ck('تمت الاستجابة' in pg.inner_text('.ov'),'wev: UI shows responded');closeov(pg)
         opn(pg,'mac','[data-ac]');noof(pg,'ach');pg.locator('[data-ac=champion]').click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_ach where code='champion'")=='1','ach: claimed');closeov(pg)
-        sh("psql -X -q -d v2ui -c \"update servers set created_at=now()-interval '100 days' where id=(select server_id from empires where id='%s')\""%eid)
+        sh("psql -X -q -d v2ui -c \"update game_settings set value=\'1\' where key=\'v2.season_min_empires\'; update empires set created_at=now()-interval '120 days'; update servers set created_at=now()-interval '100 days' where id=(select server_id from empires where id='%s')\""%eid)
         opn(pg,'msn','#px');pg.wait_for_timeout(500);ck(int(q("select count(*) from v2_season_awards"))>0,'season: awards issued');noof(pg,'season');closeov(pg)
         pg.click('#nav [data-t=more]') if False else None
         pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
         pg.click('#bn');pg.wait_for_selector('#alr',timeout=8000);ck(pg.locator('[data-go]').count()>0,'alerts: shown with actions');pg.locator('[data-go]').first.click();pg.wait_for_timeout(600);closeov(pg)
+        # ===== 0121: أصدقاء/محادثات/تفضيلات/متجر =====
+        opn(pg,'mfr','#sct');noof(pg,'social');pg.click('[data-st=search]');pg.wait_for_selector('#sg')
+        pg.fill('#sq','p2');pg.click('#sg');pg.wait_for_selector('[data-ad]',timeout=8000);pg.click('[data-ad]');pg.wait_for_timeout(800)
+        ck(q("select count(*) from friendships")=='1','social: friend request stored')
+        sh("psql -X -q -d v2ui -c \"update friendships set status='accepted'\"")
+        pg.click('[data-st=friends]');pg.wait_for_selector('[data-dm]',timeout=8000);pg.click('[data-dm]');pg.wait_for_selector('#cd',timeout=8000)
+        pg.fill('#cm','مرحبا صديقي');pg.click('#cd');pg.wait_for_timeout(1000);ck(q("select count(*) from messages where channel like 'dm:%'")=='1','social: DM sent');ck('مرحبا صديقي' in pg.inner_text('.ov'),'social: DM shown')
+        pg.click('[data-bl]');pg.wait_for_selector('[data-ub]',timeout=8000);ck(q("select count(*) from blocks")=='1','social: block stored');pg.click('[data-ub]');pg.wait_for_timeout(600);ck(q("select count(*) from blocks")=='0','social: unblock')
+        pg.click('[data-st=pub]');pg.wait_for_selector('#cs',timeout=8000);pg.fill('#cm','أهلا بالجميع');pg.click('#cs');pg.wait_for_timeout(900);ck('أهلا بالجميع' in pg.inner_text('.ov'),'social: public chat');closeov(pg)
+        pg.click('#nav [data-t=more]');pg.click('#sn');pg.wait_for_timeout(1200);ck(q("select prefs->>'sound' from v2_prefs")in('false','true'),'prefs: synced to server')
+        opn(pg,'mfr','#sct');closeov(pg)
         ck(not errs,'no page errors: %s'%errs[:2]);b.close()
     print('v2-ui2: pass=%d fail=%d'%(run.P,run.F));sys.exit(1 if run.F else 0)
 if __name__=='__main__':main()
