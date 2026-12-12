@@ -140,3 +140,6 @@
 - اختبار جديد `tests/v2-ui/auth_google.py` 9/9 (المزوّد محاكى باعتراض الطلبات؛ لا يثبت تسجيل Google الحقيقي). `run.py` 63/63 (يشمل: الخروج ثم الدخول يحفظ التقدم). `run2.py` بلا تراجع.
 - مراجعة الخادم: `handle_new_user` يعمل مع OAuth (profile واحد لكل user id، `on conflict do nothing`)؛ Supabase يربط الهويات بالبريد المؤكَّد تلقائيًا ⇒ لا حساب مكرر للاعب. بوابة التسجيل `registration_gate` تسري على Google أيضًا. إشعار التسجيل يسجّل المزوّد.
 - **لم يُفعَّل Google فعليًا**: لا أداة متصلة تغيّر إعدادات Auth. المطلوب من المالك: (1) Google Cloud → OAuth Client (Web): Authorized redirect URI = `https://mcsnjftcjagrlfnwxlqs.supabase.co/auth/v1/callback`. (2) Supabase Staging → Authentication → Providers → Google: تفعيل + Client ID/Secret. (3) Authentication → URL Configuration: Site URL وRedirect URLs تتضمن رابط Preview و`/v2/`. (4) Auth → Password security: تفعيل Leaked password protection (Pro). بعدها يظهر الزر تلقائيًا بلا تعديل كود.
+
+## QA المراحل 3–6 (2026-12-13)
+- تقرير كامل: `docs/v2/QA_REPORT_PHASES_3_6.md` (محلي ≠ حي). إصلاح نصوص عربية لـ35 رمز خطأ؛ `audit_all.py` (28 شاشة بلا فارغ/NaN/Console)؛ لا ترحيل جديد. نقطة الاستعادة: فرع `restorepoint/after-QA-P3-6`.
