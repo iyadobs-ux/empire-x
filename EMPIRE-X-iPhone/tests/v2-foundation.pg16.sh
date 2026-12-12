@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -577,4 +577,61 @@ ok "$(as $U1 "update v2_fin set swf=999999" | grep -c 'permission denied')" 1 "�
 ok "$(as $U1 "insert into v2_bonds(empire_id,amt,rate,until) values ('$E1',1,1,now())" | grep -c 'permission denied')" 1 "لا إدراج مباشر للسندات"
 ok "$(as $U2 "select count(*) from v2_fin where empire_id='$E1'")" 0 "RLS: لا رؤية لمالية لاعب آخر"
 ok "$(as $U1 "select v2_fin_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية الداخلية غير متاحة للعميل"
+
+# ===== 0113: البورصة والاحتياطيات والتصنيف =====
+P -c "update empire_resources set amount=500000 where empire_id='$E1' and res_code in ('gold','food','fuel'); update v2_fin set arrears=0, rate=5, settled_at=now() where empire_id='$E1'; update v2_bonds set state='repaid' where empire_id='$E1'; delete from v2_stk_hold where empire_id='$E1'" >/dev/null
+ok "$(anon "select v2_bourse_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ البورصة"
+BS="$(as $U1 "select v2_bourse_state()")"
+ok "$(echo "$BS" | grep -c '"id": "cars"')" 1 "قائمة الأسهم"
+ok "$(V "select count(*) from v2_stk_defs")" 14 "14 شركة"
+ok "$(as $U1 "select v2_stk_buy('nope',1,'stk-bad-0001')" | grep -c STOCK_UNKNOWN)" 1 "سهم مجهول"
+ok "$(as $U1 "select v2_stk_buy('cars',0,'stk-bad-0002')" | grep -c QTY_INVALID)" 1 "كمية غير صالحة"
+G0=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$(as $U1 "select v2_stk_buy('us',10,'stk-buy-0001')" | grep -c '"ok": true')" 1 "شراء سهم"
+ok "$(V "select qty from v2_stk_hold where empire_id='$E1' and stk='us'")" 10 "الكمية المملوكة"
+as $U1 "select v2_stk_buy('us',10,'stk-buy-0001')" >/dev/null; ok "$(V "select qty from v2_stk_hold where empire_id='$E1' and stk='us'")" 10 "idem لا يكرر الشراء"
+ok "$(V "select (floor(amount)<$G0)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 1 "خصم الذهب"
+ok "$(as $U1 "select v2_stk_sell('us',99,'stk-sel-0001')" | grep -c INSUFFICIENT_SHARES)" 1 "منع بيع ما لا تملك"
+ok "$(as $U1 "select v2_stk_sell('us',4,'stk-sel-0002')" | grep -c '"ok": true')" 1 "بيع جزئي"
+ok "$(V "select qty from v2_stk_hold where empire_id='$E1' and stk='us'")" 6 "الكمية بعد البيع"
+ok "$(as $U1 "select v2_stk_buy('us',1000000,'stk-big-0001')" | grep -c QTY_INVALID)" 1 "حد الكمية"
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'" >/dev/null
+ok "$(as $U1 "select v2_stk_buy('us',5,'stk-poor-001')" | grep -c INSUFFICIENT_GOLD)" 1 "منع الشراء بلا ذهب"
+P -c "update empire_resources set amount=100000 where empire_id='$E1' and res_code='gold'" >/dev/null
+# إدراج وتأثير الإنتاج
+ok "$(as $U1 "select v2_stk_list('us','stk-lst-0001')" | grep -c STOCK_UNKNOWN)" 1 "الإدراج للشركات الوطنية فقط"
+ok "$(as $U1 "select v2_stk_list('cars','stk-lst-0002')" | grep -c '"ok": true')" 1 "إدراج شركة"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='bourse:cars' and value=0.01")" 1 "الإدراج يرفع الإنتاج 1%"
+ok "$(as $U1 "select v2_stk_list('cars','stk-lst-0003')" | grep -c ALREADY_LISTED)" 1 "منع التكرار"
+# أرباح موزعة
+P -c "update v2_bourse set settled_at=now()-interval '10 hours 1 minute' where empire_id='$E1'; update v2_stk_hold set qty=1000 where empire_id='$E1' and stk='us'" >/dev/null
+GD=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'"); as $U1 "select v2_bourse_state()" >/dev/null
+ok "$(V "select (div_total>1000)::int from v2_bourse where empire_id='$E1'")" 1 "أرباح موزعة تُسجل"
+ok "$(V "select (floor(amount)>$GD)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 1 "الأرباح تدخل الذهب"
+# الاحتياطيات
+ok "$(as $U1 "select v2_rsv_move('wood','in',1000,'rsv-bad-0001')" | grep -c RES_INVALID)" 1 "مورد غير مسموح"
+ok "$(as $U1 "select v2_rsv_move('food','in',500,'rsv-bad-0002')" | grep -c AMOUNT_INVALID)" 1 "خطوة 1000"
+ok "$(as $U1 "select v2_rsv_move('food','out',1000,'rsv-out-0001')" | grep -c INSUFFICIENT_RESERVE)" 1 "منع السحب بلا رصيد"
+ok "$(as $U1 "select v2_rsv_move('food','in',6000,'rsv-in-00001')" | grep -c '"ok": true')" 1 "إيداع احتياطي"
+ok "$(V "select amt from v2_rsv where empire_id='$E1' and res='food'")" 6000 "رصيد الاحتياطي"
+ok "$(as $U1 "select v2_bourse_state()->>'rsv_bonus'")" 1.0 "مكافأة الاستقرار 6000/6000"
+P -c "update empire_state set stability=50 where empire_id='$E1'; update v2_bourse set settled_at=now()-interval '5 hours 1 minute' where empire_id='$E1'" >/dev/null; as $U1 "select v2_bourse_state()" >/dev/null
+ok "$(V "select (stability>50)::int from empire_state where empire_id='$E1'")" 1 "الاحتياطي يرفع الاستقرار"
+ok "$(as $U1 "select v2_rsv_move('food','out',2000,'rsv-out-0002')" | grep -c '"ok": true')" 1 "سحب من الاحتياطي"
+ok "$(as $U1 "select v2_rsv_move('food','in',9999000,'rsv-big-0001')" | grep -c AMOUNT_INVALID)" 1 "حد الدفعة"
+# التصنيف الائتماني والسندات
+ok "$(V "select v2_rating_letter(90)")" AAA "تصنيف AAA"
+ok "$(V "select v2_rating_letter(10)")" D "تصنيف D"
+P -c "update empire_state set prosperity=90, stability=90 where empire_id='$E1'; update v2_gov set inv_adj=20 where empire_id='$E1'; update empire_resources set amount=300000 where empire_id='$E1' and res_code='gold'; update v2_fin set rate=5, infl=3 where empire_id='$E1'" >/dev/null
+ok "$(V "select (v2_rating_score('$E1')>=65)::int")" 1 "دولة مستقرة ⇒ تصنيف جيد"
+P -c "update empire_state set prosperity=5, stability=10 where empire_id='$E1'; update v2_fin set arrears=100000 where empire_id='$E1'" >/dev/null
+ok "$(V "select (v2_rating_score('$E1')<45)::int")" 1 "دين ومتأخرات واستقرار منخفض ⇒ تصنيف ضعيف"
+ok "$(V "select (v2_rating_spread('$E1')>=3)::int")" 1 "هامش فائدة أعلى للتصنيف الضعيف"
+P -c "update v2_fin set arrears=0 where empire_id='$E1'; update empire_state set prosperity=90, stability=90, hq_level=4 where empire_id='$E1'; update v2_bonds set state='repaid' where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select (v2_bond_issue(5000,'bond-rat-0001')->>'rate')::numeric<=7")" t "سند بتصنيف جيد بفائدة ≤7"
+# أمان
+ok "$(as $U1 "update v2_stk_hold set qty=999999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للأسهم"
+ok "$(as $U1 "update v2_rsv set amt=999999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للاحتياطيات"
+ok "$(as $U1 "select v2_stk_px('cars','$E1',1)" | grep -c 'permission denied')" 1 "دالة السعر الداخلية غير متاحة"
+ok "$(as $U2 "select count(*) from v2_stk_hold where empire_id='$E1'")" 0 "RLS: محفظة لاعب آخر مخفية"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
