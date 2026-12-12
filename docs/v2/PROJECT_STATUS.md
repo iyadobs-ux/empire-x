@@ -89,3 +89,8 @@
 - نسخ/استعادة معزول (pg_dump → pg_restore إلى قاعدة محلية جديدة): البصمات وعدد الدوال متطابقة. (محلي، ليس Staging.)
 - رابط Vercel: حالة النشر success للـcommit، لكن الرابط العام الفعلي غير قابل للاستخراج من الجلسة (لا سجلات deployments في GitHub، ولا وصول لـvercel.app/vercel.com). المطلوب من المالك: نسخه من لوحة Vercel.
 - لم يُنفَّذ: ضغط HTTP، محاكاة متعددة البذور كاملة، مراقبة خارجية، تحسينات بصرية جديدة (لوحظ: فقاعة الوزير تغطي أسفل المدينة على الجوال).
+
+
+## نقطة الاستئناف — Functional Parity (2026-12-12)
+- فرع `feat/v2-functional-parity` من `design/empire-x-visual-final@6dd665e` (وسم استعادة `restore/pre-parity-6dd665e`). أُنشئت `FEATURE_PARITY_MATRIX.md` (مطابقة فعلية ≈9%). التالي: B1 الحكم والسياسة (ترحيل 0111 + واجهة) ثم B2…
+- لم يُمس Production ولا main.
