@@ -93,6 +93,19 @@ def main():
         sh("psql -X -q -d v2ui -c \"update empire_state set protection_state='ended'; delete from v2_rep; delete from v2_rel; insert into v2_battles(server_id,attacker,defender,att_power,def_power,win) select server_id,'%s','%s',100,50,true from empires where id='%s'\" 2>&1"%(eid,e2,eid))
         ck(float(q("select rep from v2_rep where empire_id='%s'"%eid) or 50)==48,'battle: attacker rep -2');ck(float(q("select rep from v2_rep where empire_id='%s'"%e2) or 50)==51,'battle: defender rep +1');ck(float(q("select score from v2_rel limit 1") or 0)==-25,'battle: relations -25')
         opn(pg,'mdp','[data-tr]');ck('48' in pg.inner_text('.ov'),'battle: UI shows reputation 48');closeov(pg)
+        # ===== 0120: أحداث/إنجازات/مواسم/تنبيهات =====
+        sh("psql -X -q -d v2ui -c \"delete from v2_wev; delete from v2_effect_instances where source like 'wev%%'; update empire_resources set amount=300000 where res_code='gold'; insert into v2_sport_log(a,b,win,sa,sb) select '%s','%s',true,1,0 from generate_series(1,2)\""%(eid,e2))
+        sh("psql -X -q -d v2ui -c \"select v2_wev_spawn((select server_id from empires where id='%s'),'harvest')\""%eid)
+        pg.on('pageerror',lambda e:print('PE',str(e)[:300]));pg.on('response',lambda r:print('RESP',r.url[-40:],r.text()[:200]) if r.status==400 else None);pg.on('console',lambda m:print('CON',m.text[:200]) if m.type=='error' else None);
+        try:opn(pg,'mwe','#wr')
+        except Exception:print('DUMP',pg.evaluate("API.rpc('v2_wev_state').then(function(r){return JSON.stringify(r).slice(0,300)},function(e){return 'ERR '+(e.message||JSON.stringify(e))})"));raise
+        noof(pg,'wev');pg.click('#wr');pg.wait_for_timeout(1000);ck(q("select count(*) from v2_wev_resp")=='1','wev: respond recorded');ck('تمت الاستجابة' in pg.inner_text('.ov'),'wev: UI shows responded');closeov(pg)
+        opn(pg,'mac','[data-ac]');noof(pg,'ach');pg.locator('[data-ac=champion]').click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_ach where code='champion'")=='1','ach: claimed');closeov(pg)
+        sh("psql -X -q -d v2ui -c \"update servers set created_at=now()-interval '100 days' where id=(select server_id from empires where id='%s')\""%eid)
+        opn(pg,'msn','#px');pg.wait_for_timeout(500);ck(int(q("select count(*) from v2_season_awards"))>0,'season: awards issued');noof(pg,'season');closeov(pg)
+        pg.click('#nav [data-t=more]') if False else None
+        pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
+        pg.click('#bn');pg.wait_for_selector('#alr',timeout=8000);ck(pg.locator('[data-go]').count()>0,'alerts: shown with actions');pg.locator('[data-go]').first.click();pg.wait_for_timeout(600);closeov(pg)
         ck(not errs,'no page errors: %s'%errs[:2]);b.close()
     print('v2-ui2: pass=%d fail=%d'%(run.P,run.F));sys.exit(1 if run.F else 0)
 if __name__=='__main__':main()

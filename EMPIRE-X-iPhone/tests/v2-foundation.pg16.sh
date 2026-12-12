@@ -19,7 +19,8 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+sed -n 42,47p supabase/migrations/0011_admin_ops.sql | P -f - >/dev/null 2>&1
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql supabase/migrations/0115_v2_research.sql supabase/migrations/0116_v2_army_expansion.sql supabase/migrations/0117_v2_army_complete.sql supabase/migrations/0118_v2_security_diplomacy.sql supabase/migrations/0119_v2_rank_tour_sport.sql supabase/migrations/0120_v2_events_ach_season.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -1065,4 +1066,76 @@ ok "$(as $U1 "select v2_sport_play('$E2','sp-pl-0004')" | grep -c DAILY_LIMIT)" 
 ok "$(as $U1 "select jsonb_array_length(v2_sport_state()->'table') >= 1")" t "جدول الدوري الأسبوعي"
 ok "$(as $U2 "select count(*) from v2_sport where empire_id='$E1'")" 0 "RLS: فريق لاعب آخر مخفي"
 ok "$(anon "select v2_tour_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ السياحة"
+
+# ===== 0120: أحداث عالمية + إنجازات + مواسم + تنبيهات + تفضيلات =====
+SV=$(V "select server_id from empires where id='$E1'")
+P -c "delete from v2_wev; delete from v2_ach; delete from v2_season_awards; delete from v2_periodic_claims; delete from v2_sport_log; delete from v2_ops; delete from v2_idem where fn in ('wev_respond','ach_claim'); delete from v2_effect_instances where source like 'wev%'; update empire_state set protection_state='ended' where empire_id in ('$E1','$E2'); update empire_resources set amount=300000 where empire_id in ('$E1','$E2') and res_code='gold'" >/dev/null 2>&1
+ok "$(V "select count(*) from v2_wev_defs where enabled")" 10 "10 أحداث عالمية"
+W=$(V "select v2_wev_spawn('$SV','recession')")
+ok "$(FX $E1 wev:$W)" -0.04 "ركود: -4% ضرائب لدولة غير محمية"
+P -c "update empire_state set protection_state='active' where empire_id='$E2'" >/dev/null
+W2=$(V "select v2_wev_spawn('$SV','recession')"); ok "$(FX $E2 wev:$W2)" 0 "حماية المبتدئين تعفي من الأثر السلبي"
+W3=$(V "select v2_wev_spawn('$SV','boom')"); ok "$(FX $E2 wev:$W3)" 0.04 "الأثر الإيجابي يشمل المحمي"
+P -c "delete from v2_wev; delete from v2_effect_instances where source like 'wev%'; update empire_state set protection_state='ended' where empire_id='$E2'" >/dev/null
+W=$(V "select v2_wev_spawn('$SV','recession')")
+ok "$(V "select count(*) from notifications where target='server' and ref_type='v2_wev' and ref_id='$W'")" 1 "إشعار خادم بالحدث"
+ok "$(as $U1 "select v2_wev_state()->'active'->>'code'")" recession "الحدث النشط يظهر"
+V "select v2_wev_lazy('$SV')" >/dev/null; ok "$(V "select count(*) from v2_wev")" 1 "لا حدث ثانٍ أثناء الحدث النشط"
+G0=$(V "select amount::float8 from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$(as $U1 "select v2_wev_respond($W,'wr-000001')->>'ok'")" true "استجابة للحدث"
+ok "$(V "select ($G0 - amount::float8)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 4000 "تكلفة الاستجابة"
+ok "$(FX $E1 wevr:$W)" 0.02 "الاستجابة تخفف نصف الأثر"
+ok "$(as $U1 "select v2_wev_respond($W,'wr-000001')->>'ok'")" true "idempotent"
+ok "$(as $U1 "select v2_wev_respond($W,'wr-000002')" | grep -c ALREADY_CLAIMED)" 1 "استجابة واحدة لكل حدث"
+ok "$(V "select count(*) from v2_wev_resp")" 1 "سجل استجابة واحد"
+P -c "update v2_wev set ends_at=now()-interval '1 minute'" >/dev/null
+ok "$(as $U1 "select v2_wev_respond($W,'wr-000003')" | grep -c EVENT_NOT_ACTIVE)" 1 "لا استجابة بعد الانتهاء"
+V "select v2_wev_lazy('$SV')" >/dev/null; ok "$(V "select count(*) from v2_wev")" 1 "فاصل زمني بين الأحداث"
+P -c "update v2_wev set ends_at=now()-interval '5 hours'" >/dev/null; V "select v2_wev_lazy('$SV')" >/dev/null
+ok "$(V "select count(*) from v2_wev")" 2 "حدث جديد بعد الفاصل"
+ok "$(V "select (select code from v2_wev order by id desc limit 1) <> 'recession'")" t "لا تكرار فوري لنفس الحدث"
+ok "$(V "select (select count(*) from generate_series(1,40) g where (select code from v2_wev_defs where enabled order by -ln(random())/weight limit 1) is not null)")" 40 "اختيار موزون يعمل"
+# مهام شهرية
+ok "$(V "select v2_period_key('monthly')")" "$(date -u +%Y-%m)" "مفتاح الشهر"
+ok "$(V "select count(*) from v2_periodic_defs where kind='monthly'")" 6 "6 مهام شهرية"
+ok "$(V "select v2_metric('$E1','wev_resp','-infinity')")" 1 "مقياس استجابة الأحداث"
+ok "$(as $U1 "select v2_periodic_claim('d_wev')->>'ok'")" true "استلام مهمة يومية من الاستجابة"
+ok "$(as $U1 "select v2_periodic_claim('m_war')" | grep -c QUEST_NOT_MET)" 1 "مهمة شهرية غير مستوفاة"
+# إنجازات
+ok "$(as $U1 "select v2_ach_claim('champion','ac-000001')" | grep -c QUEST_NOT_MET)" 1 "إنجاز غير مستوفى"
+P -c "insert into v2_sport_log(a,b,win,sa,sb) values ('$E1','$E2',true,1,0)" >/dev/null
+G0=$(V "select amount::float8 from empire_resources where empire_id='$E1' and res_code='gold'")
+ok "$(as $U1 "select v2_ach_claim('champion','ac-000002')->>'tier'")" 1 "إنجاز المستوى 1"
+ok "$(V "select (amount::float8 - $G0)::int from empire_resources where empire_id='$E1' and res_code='gold'")" 2000 "مكافأة الإنجاز 2000"
+ok "$(as $U1 "select v2_ach_claim('champion','ac-000002')->>'tier'")" 1 "idempotent"
+ok "$(as $U1 "select v2_ach_claim('champion','ac-000003')" | grep -c QUEST_NOT_MET)" 1 "المستوى 2 يحتاج 10 انتصارات"
+ok "$(as $U1 "select v2_ach_claim('zzz','ac-000004')" | grep -c QUEST_NOT_FOUND)" 1 "إنجاز مجهول"
+ok "$(as $U1 "select jsonb_array_length(v2_ach_state()->'items')")" 12 "12 إنجازًا"
+# مواسم
+P -c "update servers set created_at=now()-interval '100 days' where id='$SV'" >/dev/null
+NA=$(as $U1 "select jsonb_array_length(v2_season_state()->'mine')")
+ok "$(V "select count(*) > 0 from v2_season_awards where server_id='$SV' and season=1")" t "جوائز الموسم 1 صُرفت"
+ok "$(V "select count(distinct cat) from v2_season_awards where server_id='$SV'")" 5 "5 فئات"
+N1=$(V "select count(*) from v2_season_awards"); as $U1 "select v2_season_state()" >/dev/null
+ok "$(V "select count(*) from v2_season_awards")" "$N1" "الإغلاق لا يتكرر"
+ok "$(V "select count(*) from v2_season_awards where rank not between 1 and 3")" 0 "مراكز 1-3 فقط"
+ok "$(V "select count(*) from notifications where kind='reward' and title like '%وسام الموسم%'")" "$N1" "إشعار لكل جائزة"
+ok "$(V "select v2_metric('$E1','season_medals','-infinity') = (select count(*) from v2_season_awards where empire_id='$E1')")" t "مقياس الأوسمة"
+ok "$(V "select count(*) from empire_state where empire_id in ('$E1','$E2') and hq_level is null")" 0 "المواسم لا تمس تقدم اللاعب"
+P -c "update servers set created_at=now()-interval '10 days' where id='$SV'" >/dev/null
+# تنبيهات ذكية
+P -c "update v2_secx set unrest=80 where empire_id='$E1'; insert into v2_secx(empire_id,unrest) values ('$E1',80) on conflict (empire_id) do update set unrest=80" >/dev/null 2>&1
+ok "$(as $U1 "select v2_alerts()::text like '%\"go\": \"sec\"%'")" t "تنبيه اضطراب"
+ok "$(as $U1 "select v2_alerts()::text like '%\"opp\"%'")" t "تنبيه فرصة"
+# تفضيلات
+ok "$(as $U1 "select v2_prefs_set('{\"sound\":false,\"quality\":\"low\"}')->>'quality'")" low "حفظ تفضيل"
+ok "$(as $U1 "select v2_prefs_get()->>'sound'")" false "قراءة تفضيل"
+ok "$(as $U1 "select v2_prefs_set('{\"hack\":1}')" | grep -c KIND_INVALID)" 1 "مفتاح تفضيل غير مسموح"
+ok "$(as $U2 "select v2_prefs_get()->>'sound'")" "" "تفضيلات لاعب آخر معزولة"
+# إدارة/RLS/الصلاحيات
+ok "$(as $U1 "select v2_admin_overview()" | grep -c ERROR)" 1 "لوحة الإدارة تمنع اللاعب"
+ok "$(as $U1 "select v2_admin_content_set('v2_wev_defs','boom','{\"value\":0.05}','سبب كافٍ للتغيير')" | grep -c ERROR)" 1 "تعديل المحتوى يمنع اللاعب"
+ok "$(as $U1 "select count(*) from v2_ach where empire_id='$E2'")" 0 "RLS: إنجازات لاعب آخر مخفية"
+ok "$(anon "select v2_wev_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الأحداث"
+ok "$(as $U1 "select v2_wev_spawn('$SV','boom')" | grep -c 'permission denied')" 1 "الدوال الداخلية غير مكشوفة"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
