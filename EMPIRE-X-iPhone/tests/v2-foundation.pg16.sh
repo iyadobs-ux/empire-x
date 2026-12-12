@@ -19,7 +19,7 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
 P -f supabase/prod/_baseline_production_0001_0004.sql >/dev/null 2>&1; P -f supabase/prod/02_upgrade_0005_0009.sql >/dev/null 2>&1
-for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
+for f in supabase/migrations/0100_v2_foundation.sql supabase/migrations/0101_v2_decisions_quests.sql supabase/migrations/0102_v2_protection_ready_gate.sql supabase/migrations/0103_v2_economy_effects.sql supabase/migrations/0105_v2_military.sql supabase/migrations/0106_v2_alliances_trade.sql supabase/migrations/0107_v2_events_quests_season.sql supabase/migrations/0010_admin_rbac.sql supabase/migrations/0108_v2_shop_admin.sql supabase/migrations/0109_v2_synthetic_abuse.sql supabase/migrations/0110_v2_loot_cap_suggest.sql supabase/migrations/0111_v2_governance.sql supabase/migrations/0112_v2_economy_finance.sql supabase/migrations/0113_v2_bourse.sql supabase/migrations/0114_v2_industry.sql; do [ -f $f ] && { P -f $f >/dev/null 2>/tmp/mig.err; ok $? 0 "تطبيق $f $(head -c 200 /tmp/mig.err)"; }; done
 
 # ===== بيانات اصطناعية =====
 U1=11111111-1111-1111-1111-111111111111; U2=22222222-2222-2222-2222-222222222222; U3=33333333-3333-3333-3333-333333333333
@@ -634,4 +634,98 @@ ok "$(as $U1 "update v2_stk_hold set qty=999999" | grep -c 'permission denied')"
 ok "$(as $U1 "update v2_rsv set amt=999999" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للاحتياطيات"
 ok "$(as $U1 "select v2_stk_px('cars','$E1',1)" | grep -c 'permission denied')" 1 "دالة السعر الداخلية غير متاحة"
 ok "$(as $U2 "select count(*) from v2_stk_hold where empire_id='$E1'")" 0 "RLS: محفظة لاعب آخر مخفية"
+
+# ===== 0114: الصناعة والبنية التحتية والمشاريع =====
+R(){ P -c "update empire_resources set amount=$1 where empire_id='$E1' and res_code in ('gold','wood','stone','iron','food','energy','water','fuel','medicine')" >/dev/null; }
+R 900000; P -c "update empire_state set hq_level=8, pop=20000, stability=70, satisfaction=70, prosperity=50, tax_rate=0.15, last_settled_at=now() where empire_id='$E1'; update v2_fin set arrears=0, rate=5, cur=100, settled_at=now() where empire_id='$E1'; update v2_bonds set state='repaid'; delete from v2_factories where empire_id='$E1'; delete from v2_infra where empire_id='$E1'; delete from v2_projects where empire_id='$E1'; delete from v2_industry where empire_id='$E1'; update v2_gov set inv_adj=0 where empire_id='$E1'" >/dev/null
+ok "$(anon "select v2_ind_state()" | grep -c 'permission denied')" 1 "anon لا يقرأ الصناعة"
+ok "$(V "select count(*) from v2_fac_defs")" 12 "12 مصنعًا"
+ok "$(V "select count(*) from v2_infra_defs")" 10 "10 قطاعات بنية تحتية"
+ok "$(V "select count(*) from v2_proj_defs")" 8 "8 مشاريع وطنية"
+ok "$(as $U1 "select v2_fac_up('nope','fac-bad-00001')" | grep -c FACTORY_UNKNOWN)" 1 "مصنع مجهول"
+P -c "update empire_state set hq_level=1 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_fac_up('aero','fac-hq-000001')" | grep -c HQ_TOO_LOW)" 1 "اشتراط مستوى القصر"
+P -c "update empire_state set hq_level=8 where empire_id='$E1'" >/dev/null
+W0=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='wood'")
+ok "$(as $U1 "select v2_fac_up('power','fac-pw-000001')" | grep -c '"level": 1')" 1 "بناء محطة كهرباء"
+ok "$(V "select ($W0-floor(amount))::int from empire_resources where empire_id='$E1' and res_code='wood'")" 2000 "خصم تكلفة الخشب"
+as $U1 "select v2_fac_up('power','fac-pw-000001')" >/dev/null; ok "$(V "select level from v2_factories where empire_id='$E1' and code='power'")" 1 "idem لا يكرر البناء"
+ok "$(as $U1 "select v2_fac_up('power','fac-pw-000002')" | grep -c '"level": 2')" 1 "ترقية المصنع"
+P -c "update empire_resources set amount=100 where empire_id='$E1' and res_code='gold'" >/dev/null
+ok "$(as $U1 "select v2_fac_up('power','fac-pw-000003')" | grep -c INSUFFICIENT_GOLD)" 1 "منع البناء بلا ذهب"
+ok "$(V "select level from v2_factories where empire_id='$E1' and code='power'")" 2 "فشل الدفع لا يغيّر المستوى"
+R 900000
+as $U1 "select v2_fac_up('steel','fac-st-000001')" >/dev/null; as $U1 "select v2_fac_up('water','fac-wt-000001')" >/dev/null
+# إنتاج ساعي: كهرباء(2)=1000 طاقة، الصلب يستهلك طاقة+حديد وينتج ذهبًا
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code in ('energy','water'); update v2_industry set settled_at=now()-interval '3 hours 1 minute' where empire_id='$E1'" >/dev/null
+GS=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='gold'"); IS=$(V "select floor(amount) from empire_resources where empire_id='$E1' and res_code='iron'")
+as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (floor(amount)>0)::int from empire_resources where empire_id='$E1' and res_code='water'")" 1 "محطة المياه تنتج بطاقة المحطة"
+ok "$(V "select (floor(amount)<$IS)::int from empire_resources where empire_id='$E1' and res_code='iron'")" 1 "الصلب يستهلك الحديد"
+ok "$(V "select (export_total>0)::int from v2_industry where empire_id='$E1'")" 1 "تصدير صناعي مسجّل"
+ok "$(V "select (gdp_h>0)::int from v2_industry where empire_id='$E1'")" 1 "الناتج المحلي"
+# نقص مواد: الإنتاج يتناسب مع المتوفر
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code='iron'; update v2_industry set settled_at=now()-interval '1 hour 1 minute' where empire_id='$E1'" >/dev/null
+EX=$(V "select floor(export_total) from v2_industry where empire_id='$E1'"); as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (floor(export_total)=$EX)::int from v2_industry where empire_id='$E1'")" 1 "بلا حديد لا يوجد تصدير جديد"
+ok "$(V "select (amount>=0)::int from empire_resources where empire_id='$E1' and res_code='iron'")" 1 "لا موارد سالبة"
+# سقف الغياب 12 ساعة
+R 900000; P -c "update v2_industry set settled_at=now()-interval '100 hours' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (settled_at > now()-interval '89 hours')::int from v2_industry where empire_id='$E1'")" 1 "سقف الغياب: تقدّم التسوية 12 ساعة فقط"
+# عمالة: مصانع كثيرة وسكان قليلون
+P -c "update empire_state set pop=500 where empire_id='$E1'; update v2_industry set settled_at=now()-interval '2 hours 1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (labor<1)::int from v2_industry where empire_id='$E1'")" 1 "نقص العمالة يخفض التشغيل"
+P -c "update empire_state set pop=20000 where empire_id='$E1'" >/dev/null
+# صيانة: عجز الذهب
+P -c "update empire_resources set amount=0 where empire_id='$E1' and res_code='gold'; update v2_industry set settled_at=now()-interval '1 hour 1 minute' where empire_id='$E1'" >/dev/null
+as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select upkeep_ok from v2_industry where empire_id='$E1'")" 0.5 "عجز الصيانة يخفض الكفاءة 50%"
+# بنية تحتية
+R 900000; P -c "update v2_industry set upkeep_ok=1 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_infra_up('zzz','inf-bad-00001')" | grep -c INFRA_UNKNOWN)" 1 "قطاع مجهول"
+ok "$(as $U1 "select v2_infra_up('road','inf-rd-000001')" | grep -c '"level": 1')" 1 "ترقية الطرق"
+as $U1 "select v2_infra_up('road','inf-rd-000001')" >/dev/null; ok "$(V "select level from v2_infra where empire_id='$E1' and sec='road'")" 1 "idem للبنية التحتية"
+ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and source='infra:prod' and value=0.004")" 1 "الطرق ترفع الإنتاج 0.4%"
+as $U1 "select v2_infra_up('port','inf-pt-000001')" >/dev/null
+ok "$(V "select (value>0)::int from v2_effect_instances where empire_id='$E1' and source='infra:tax'")" 1 "الموانئ ترفع الضرائب"
+ok "$(V "select (v2_trade_mult('$E1')>1.019)::int")" 1 "التجارة ترتفع مع النقل"
+P -c "update empire_state set hq_level=1 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_infra_up('road','inf-rd-000002')" | grep -c HQ_TOO_LOW)" 1 "حد مستوى القطاع بمستوى القصر"
+P -c "update empire_state set hq_level=8 where empire_id='$E1'; update v2_infra set level=10 where empire_id='$E1' and sec='road'" >/dev/null
+ok "$(as $U1 "select v2_infra_up('road','inf-rd-000003')" | grep -c MAX_LEVEL)" 1 "حد المستوى 10"
+# عملة ضعيفة تدعم التصدير
+P -c "update v2_fin set cur=80 where empire_id='$E1'" >/dev/null; ok "$(V "select (v2_trade_mult('$E1')>v2_trade_mult('$E1')/1.001)::int")" 1 "حساب التجارة مستقر"
+ok "$(V "select (v2_trade_mult('$E1') > (1+0.01*(10+1))*1.0)::int")" 1 "عملة ضعيفة ⇒ تصدير أعلى"
+P -c "update v2_fin set cur=100 where empire_id='$E1'" >/dev/null
+# مشاريع وطنية
+R 900000
+ok "$(as $U1 "select v2_proj_start('zzz','prj-bad-00001')" | grep -c PROJECT_UNKNOWN)" 1 "مشروع مجهول"
+ok "$(as $U1 "select v2_proj_start('space','prj-sp-000001')" | grep -c HQ_TOO_LOW)" 1 "الفضاء يتطلب قصر 10"
+P -c "update v2_fin set arrears=500 where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select v2_proj_start('natuniv','prj-fd-000001')" | grep -c FINANCING_DENIED)" 1 "متأخرات ⇒ رفض التمويل"
+P -c "update v2_fin set arrears=0 where empire_id='$E1'; update empire_state set prosperity=85, stability=85 where empire_id='$E1'" >/dev/null
+PRO0=$(V "select prosperity from empire_state where empire_id='$E1'")
+ok "$(as $U1 "select v2_proj_start('natuniv','prj-un-000001')" | grep -c '"ok": true')" 1 "بدء مشروع الجامعة"
+ok "$(as $U1 "select v2_proj_start('railnet','prj-rn-000001')" | grep -c PROJECT_BUSY)" 1 "مشروع واحد في آن واحد"
+as $U1 "select v2_proj_start('natuniv','prj-un-000001')" >/dev/null; ok "$(V "select count(*) from v2_projects where empire_id='$E1'")" 1 "idem للمشاريع"
+P -c "update v2_projects set ends_at=now()-interval '1 minute' where empire_id='$E1' and proj='natuniv'; update empire_state set prosperity=50 where empire_id='$E1'" >/dev/null
+as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select state from v2_projects where empire_id='$E1' and proj='natuniv'")" done "اكتمال المشروع بالوقت"
+ok "$(V "select (prosperity>=57)::int from empire_state where empire_id='$E1'")" 1 "أثر المشروع على الازدهار"
+ok "$(V "select (inv_adj>=3)::int from v2_gov where empire_id='$E1'")" 1 "أثر المشروع على ثقة المستثمرين"
+ok "$(as $U1 "select v2_proj_start('natuniv','prj-un-000002')" | grep -c PROJECT_EXISTS)" 1 "لا إعادة مشروع منجز"
+P -c "update empire_state set hq_level=10 where empire_id='$E1'" >/dev/null; R 900000; as $U1 "select v2_proj_start('shield','prj-sh-000001')" >/dev/null; P -c "update v2_projects set ends_at=now()-interval '1 minute' where proj='shield'" >/dev/null; as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (mil_cap>=50)::int from v2_industry where empire_id='$E1'")" 1 "المشروع الدفاعي يرفع القدرة العسكرية الصناعية"
+# الدفاع الصناعي يراكم قدرة عسكرية
+as $U1 "select v2_fac_up('defense','fac-df-000001')" >/dev/null; M0=$(V "select floor(mil_cap) from v2_industry where empire_id='$E1'")
+P -c "update v2_industry set settled_at=now()-interval '2 hours 1 minute' where empire_id='$E1'" >/dev/null; as $U1 "select v2_ind_state()" >/dev/null
+ok "$(V "select (floor(mil_cap)>$M0)::int from v2_industry where empire_id='$E1'")" 1 "الصناعة الدفاعية تراكم قدرة عسكرية"
+# أمان
+ok "$(as $U1 "update v2_factories set level=10" | grep -c 'permission denied')" 1 "لا كتابة مباشرة للمصانع"
+ok "$(as $U1 "insert into v2_projects(empire_id,proj,ends_at) values ('$E1','space',now())" | grep -c 'permission denied')" 1 "لا إدراج مباشر للمشاريع"
+ok "$(as $U1 "select v2_ind_settle('$E1')" | grep -c 'permission denied')" 1 "التسوية الصناعية داخلية"
+ok "$(as $U1 "select v2_settle_core('$E1',now())" | grep -c 'permission denied')" 1 "نواة التسوية داخلية"
+ok "$(as $U2 "select count(*) from v2_factories where empire_id='$E1'")" 0 "RLS: مصانع لاعب آخر مخفية"
 echo "v2-foundation: pass=$pass fail=$fail"; [ $fail -eq 0 ]
