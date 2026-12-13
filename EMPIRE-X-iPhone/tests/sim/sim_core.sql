@@ -34,6 +34,11 @@ exception when others then raise notice 'shift err %', sqlerrm; end $$;
 
 create or replace function sim_pick(arr text[], seed int) returns text language sql immutable as $$ select arr[1 + (abs(seed) % array_length(arr, 1))] $$;
 
+
+-- هل تكفي الموارد لتكلفة (jsonb) مضروبة في معامل؟
+create or replace function sim_can(e uuid, cost jsonb, m numeric) returns boolean language sql stable as $$
+  select not exists (select 1 from jsonb_each_text(cost) c left join empire_resources r on r.empire_id = e and r.res_code = c.key where coalesce(r.amount, 0) < ceil(c.value::numeric * m)) $$;
+
 -- جلسة لاعب واحدة
 create or replace function sim_session(b sim_bots, day int, slot int) returns void language plpgsql as $$
 declare e uuid := b.eid; s text := b.strat; q record; c text; nn int; hq int; g numeric; ok boolean; tgt uuid; tj jsonb; sd int := b.seed + day * 7 + slot; att int; tax numeric;
@@ -60,13 +65,17 @@ begin
     when 'tour' then array['market','treasury','farm','lumberyard','quarry','warehouse','mine','pharmacy']
     else array['farm','treasury','lumberyard','quarry','market','mine','warehouse','barracks','energy_plant','water_well','pharmacy'] end;
   -- إنفاق الجواهر/التسريع على طابور البناء الحالي
-  -- رفع القصر عندما تتجاوز المنشآت الأساسية مستواه
-  if sim_try('hq', format('select v2_build_start(%L, %L)', 'hq', sim_k())) then null; else
-    ok := false; att := 0;
-    -- المنشأة الأدنى مستوى أولًا ضمن قائمة الأولوية
-    for q in select d.code, coalesce((select level from buildings bb where bb.empire_id = e and bb.code = d.code), 0) lv from building_defs d where d.enabled and d.code = any(bld_pri) order by 2, array_position(bld_pri, d.code) loop
-      exit when ok; att := att + 1; exit when att > 4;
-      ok := sim_try('build', format('select v2_build_start(%L, %L)', q.code, sim_k()));
+  perform v2_settle_at(e, now()); select hq_level into hq from empire_state where empire_id = e;
+  -- القصر أولًا إن كان قابلًا للتحمل ولم يتجاوز الأساسيات بكثير، ثم الأدنى مستوى ضمن الأولويات (قابل للتحمل فقط)
+  ok := false;
+  if sim_can(e, v2_build_cost('hq', hq + 1), 1) then ok := sim_try('hq', format('select v2_build_start(%L, %L)', 'hq', sim_k())); end if;
+  if not ok then
+    att := 0;
+    for q in select d.code from building_defs d left join buildings bb on bb.empire_id = e and bb.code = d.code
+      where d.enabled and d.code = any(bld_pri) and d.unlock_hq <= hq and coalesce(bb.level, 0) + 1 <= hq and coalesce(bb.level, 0) < d.max_level
+        and sim_can(e, v2_build_cost(d.code, coalesce(bb.level, 0) + 1), 1)
+      order by coalesce(bb.level, 0), array_position(bld_pri, d.code) limit 2 loop
+      exit when ok; ok := sim_try('build', format('select v2_build_start(%L, %L)', q.code, sim_k()));
     end loop;
   end if;
   select amount into g from empire_resources where empire_id = e and res_code = 'gold';
@@ -74,17 +83,36 @@ begin
   rs_pri := case s when 'econ' then array['economy','industry','education','tech','agri','health','security','military'] when 'mil' then array['military','security','industry','agri','health','economy','education','tech']
     when 'ind' then array['industry','tech','agri','economy','education','health','security','military'] when 'dip' then array['education','health','economy','security','tech','agri','industry','military']
     when 'tour' then array['education','health','economy','tech','security','agri','industry','military'] else array['agri','economy','health','education','industry','security','tech','military'] end;
-  if g >= 1000 and coalesce((select rp from v2_rsch_pool where empire_id = e), 0) >= 30 then att := 0; foreach c in array rs_pri loop att := att + 1; exit when att > 3; exit when sim_try('rsch', format('select v2_rsch_up(%L, %L)', c, sim_k())); end loop; end if;
+  perform v2_rsch_settle(e);
+  if g >= 1000 then
+    for q in select t.track from v2_rsch_defs t left join v2_rsch r on r.empire_id = e and r.track = t.track
+      where coalesce(r.level, 0) < 10 and coalesce((select rp from v2_rsch_pool where empire_id = e), 0) >= ceil(v2_num('v2.rsch_base_rp', 100) * power(v2_num('v2.rsch_rp_growth', 1.6), coalesce(r.level, 0)))
+        and g >= ceil(v2_num('v2.rsch_base_gold', 2000) * power(v2_num('v2.rsch_gold_growth', 1.5), coalesce(r.level, 0))) and t.track = any(rs_pri)
+      order by array_position(rs_pri, t.track) limit 1 loop perform sim_try('rsch', format('select v2_rsch_up(%L, %L)', q.track, sim_k())); end loop;
+  end if;
   fc_pri := case s when 'ind' then array['power','water','steel','refinery','cars','elec','pharma','textile','foodproc','defense','ships','aero'] when 'mil' then array['power','refinery','defense','steel','water','ships','aero']
     when 'econ' then array['power','textile','foodproc','steel','cars','elec'] else array['power','water','textile','foodproc'] end;
-  if g >= 3000 and coalesce((select amount from empire_resources where empire_id = e and res_code = 'wood'), 0) >= 1000 and coalesce((select amount from empire_resources where empire_id = e and res_code = 'stone'), 0) >= 1000 then att := 0; foreach c in array fc_pri loop att := att + 1; exit when att > 3; exit when sim_try('fac', format('select v2_fac_up(%L, %L)', c, sim_k())); end loop; end if;
+  if g >= 3000 then
+    for q in select d.code from v2_fac_defs d left join v2_factories f on f.empire_id = e and f.code = d.code
+      where d.hq_min <= hq and coalesce(f.level, 0) < least(10, hq + 2) and d.code = any(fc_pri) and sim_can(e, d.cost, power(v2_num('v2.fac_cost_growth', 1.6), coalesce(f.level, 0)))
+      order by array_position(fc_pri, d.code) limit 1 loop perform sim_try('fac', format('select v2_fac_up(%L, %L)', q.code, sim_k())); end loop;
+  end if;
   if_pri := case s when 'econ' then array['road','port','air','urban','tele','edu','health'] when 'tour' then array['air','port','road','health','edu','urban'] when 'ind' then array['power','water','road','rail','tele','urban']
     when 'mil' then array['road','power','health','edu'] else array['health','edu','road','urban','port'] end;
-  if g >= 3000 and coalesce((select amount from empire_resources where empire_id = e and res_code = 'stone'), 0) >= 1000 then att := 0; foreach c in array if_pri loop att := att + 1; exit when att > 3; exit when sim_try('infra', format('select v2_infra_up(%L, %L)', c, sim_k())); end loop; end if;
+  if g >= 3000 then
+    for q in select d.sec from v2_infra_defs d left join v2_infra f on f.empire_id = e and f.sec = d.sec
+      where coalesce(f.level, 0) < least(10, hq) and d.sec = any(if_pri) and sim_can(e, d.cost, power(v2_num('v2.infra_cost_growth', 1.5), coalesce(f.level, 0)))
+      order by array_position(if_pri, d.sec) limit 1 loop perform sim_try('infra', format('select v2_infra_up(%L, %L)', q.sec, sim_k())); end loop;
+  end if;
   if g >= 3000 and s in ('mil','bal') then att := 0; foreach c in array array['wall','tower','aadef'] loop att := att + 1; exit when att > 3; exit when sim_try('fort', format('select v2_fort_up(%L, %L)', c, sim_k())); end loop; end if;
   -- الأعمال والمشاريع الكبرى
   if g >= 4000 and s in ('econ','tour','bal') then att := 0; foreach c in array array['retail','agri','shipping','bank','tech'] loop att := att + 1; exit when att > 3; exit when sim_try('biz_up', format('select v2_biz_up(%L, %L)', c, sim_k())); end loop; end if;
   if g >= 50000 and s in ('econ','ind','tour') and slot = 1 then att := 0; foreach c in array array['natuniv','smartcity','ecozone','railnet','grandport','megadam','space','shield'] loop att := att + 1; exit when att > 3; exit when sim_try('proj', format('select v2_proj_start(%L, %L)', c, sim_k())); end loop; end if;
+  -- مصارف إضافية: شراء خشب/حجر من السوق عند النقص، واستثمار فائض الذهب في البورصة للجميع
+  if slot <> 1 and (coalesce((select amount from empire_resources where empire_id = e and res_code = 'wood'), 0) < 4000 or coalesce((select amount from empire_resources where empire_id = e and res_code = 'stone'), 0) < 4000) then
+    for q in select id from v2_trade_offers where status = 'open' and seller <> e and res in ('wood','stone') and server_id = (select server_id from empires where id = e) order by price_gold::numeric / n limit 1 loop perform sim_try('trade_buy', format('select v2_trade_buy(%s)', q.id)); end loop;
+  end if;
+  if g > 400000 and slot = 2 then perform sim_try('stk_buy', format('select v2_stk_buy(%L, %s, %L)', sim_pick(array['cars','food_p','pharma','elec','petro'], sd), 50, sim_k())); end if;
   -- الجيش
   if s in ('mil','bal') and coalesce((select level from buildings where empire_id = e and code = 'barracks'), 0) >= 1 then
     att := 0; foreach c in array array['cavalry','archer','infantry'] loop
