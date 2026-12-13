@@ -8,7 +8,7 @@ os.makedirs(OUT, exist_ok=True)
 ENV = dict(os.environ, PGHOST=os.environ.get('PGHOST', '/tmp'), PGPORT=os.environ.get('PGPORT', '5461'), PGUSER=os.environ.get('PGUSER', 'postgres'))
 def q(sql):
     r = subprocess.run(['psql', '-X', '-qtA', '-F', '\t', '-d', os.environ.get('SIMDB', 'v2sim'), '-c', sql], capture_output=True, text=True, env=ENV)
-    return [l.split('\t') for l in r.stdout.strip().split('\n') if l]
+    return [l.split('\t') for l in r.stdout.rstrip('\n').split('\n') if l]
 def f(x):
     try: return float(x)
     except: return 0.0
@@ -86,6 +86,31 @@ if late:
 # 7) أسباب الرفض وأعداد النجاح
 tbl('أكثر أسباب الفشل (عدد محاولات)', ['السبب', 'عدد'], q('select code, n from sim_err order by n desc limit 25'))
 tbl('نجاح الأفعال', ['الفعل', 'عدد'], q('select act, n from sim_ok order by n desc'))
+
+# 8) حماية المبتدئين: أول يوم تتحقق فيه الجاهزية (قصر>=8 وقوة>=10000) وسبب الانتهاء الفعلي
+rows = []
+for pr in PERS:
+    r = q(f"select percentile_cont(0.5) within group (order by d), min(d), max(d), count(*) from (select b.uid, min(m.day) d from sim_metrics m join sim_bots b using(uid) where b.persona='{pr}' and b.join_day=0 and m.hq>=8 and m.power>=10000 group by 1) x")[0]
+    tot = q(f"select count(*) from sim_bots where persona='{pr}' and join_day=0")[0][0]
+    why = q(f"select coalesce(s.protection_ended_reason,'active'), count(*) from sim_bots b join empire_state s on s.empire_id=b.eid where b.persona='{pr}' and b.join_day=0 group by 1")
+    rows.append([pr, '%s/%s' % (r[3], tot), r[0] if r[0] else '-', r[1] or '-', r[2] or '-', ' '.join(f'{a}:{b}' for a, b in why)])
+tbl('حماية المبتدئين: يوم بلوغ الجاهزية (قصر>=8 وقوة>=10000)', ['النمط', 'بلغ/الإجمالي', 'وسيط اليوم', 'أبكر', 'أبطأ', 'سبب انتهاء الحماية الفعلي'], rows)
+late_rows = []
+for pr in ('late_free_active', 'late_pay150'):
+    r = q(f"select percentile_cont(0.5) within group (order by d - 90), count(*) from (select b.uid, min(m.day) d from sim_metrics m join sim_bots b using(uid) where b.persona='{pr}' and m.hq>=8 and m.power>=10000 group by 1) x")[0]
+    late_rows.append([pr, r[1], r[0] or '-'])
+tbl('المتأخرون: عمر (أيام) بلوغ الجاهزية', ['النمط', 'عدد', 'وسيط العمر'], late_rows)
+# 9) الفجوة بين الأقوى والأضعف (جيني للقوة)
+def gini(v):
+    v = sorted(v); n = len(v); c = sum(v)
+    return 0 if not c else (2 * sum((i + 1) * x for i, x in enumerate(v)) / (n * c)) - (n + 1) / n
+rows = []
+for d, _ in HZ:
+    if d <= maxday:
+        pw = [f(r[0]) for r in q(f"select power from sim_metrics where day={d}")]
+        top = sorted(pw)[-max(1, len(pw)//10):]
+        rows.append([d, '%.2f' % gini(pw), '%.0f' % st.mean(top), '%.0f' % st.median(pw), '%.1f' % (st.mean(top) / (st.median(pw) or 1))])
+tbl('عدم التساوي في القوة بين كل اللاعبين (جيني، أعلى 10% مقابل الوسيط)', ['يوم', 'جيني', 'متوسط أعلى 10%', 'وسيط', 'نسبة'], rows)
 # رسوم
 def series(col, group_expr, where="b.join_day=0"):
     rows = q(f"select m.day, {group_expr}, avg(m.{col}) from sim_metrics m join sim_bots b using(uid) where {where} group by 1,2 order by 1,2")
