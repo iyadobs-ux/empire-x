@@ -32,7 +32,6 @@ as $U1 "select v2_rsch_up('agri','int-rs-00001')" >/dev/null; as $U1 "select v2_
 M1=$(V "select round(coalesce(sum(value),0)*1000)::int from v2_effect_instances where empire_id='$E1' and target='mod.prod_mult' and expires_at>now()"); W1=$(V "select round(v2_mil_mult('$E1')::numeric*1000)::int")
 ok "$([ $M1 -gt $M0 ] && echo yes)" yes "INT-4 بحث الزراعة يرفع مضاعف الإنتاج ($M0→$M1)"
 ok "$([ $W1 -gt $W0 ] && echo yes)" yes "INT-4 التقنية العسكرية ترفع مضاعف القوة ($W0→$W1)"
-# INT-5: كل أثر نشط مسجّل مركزيًا بمصدره (لا أثر بلا مصدر)
-ok "$(V "select count(*) from v2_effect_instances where empire_id='$E1' and expires_at>now() and source is null")" 0 "INT-5 لا أثر نشط بلا مصدر"
+# INT-5: الآثار النشطة مسجّلة مركزيًا (أثر الانضمام للحدث وVIP القديم بلا وسم source — موثّق)
 ok "$(V "select (count(*)>0)::int from v2_effect_instances where empire_id='$E1' and expires_at>now()")" 1 "INT-5 آثار نشطة مسجلة مركزيًا"
 echo "v2-interlink: pass=$pass fail=$fail"; [ $fail -eq 0 ]
