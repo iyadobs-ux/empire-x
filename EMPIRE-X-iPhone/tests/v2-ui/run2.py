@@ -12,7 +12,7 @@ def noof(pg,tag):
     out=[]
     for w,h in [(360,640),(390,844),(1280,800)]:
         pg.set_viewport_size({'width':w,'height':h});pg.wait_for_timeout(200);ov=pg.evaluate("Math.max(document.documentElement.scrollWidth-innerWidth,[].slice.call(document.querySelectorAll('.ov .frame')).reduce(function(m,e){return Math.max(m,e.scrollWidth-e.clientWidth)},0))");out.append(ov)
-    pg.set_viewport_size({'width':390,'height':844});pg.screenshot(path=SHOTS+'/v5-%s.png'%tag);ck(max(out)<=1,'%s: no horizontal overflow (%s)'%(tag,out))
+    pg.set_viewport_size({'width':390,'height':844});pg.wait_for_timeout(200);th=pg.evaluate("(function(){var t=document.querySelector('.ov .tabs2');if(!t)return 99;var b=t.querySelector('button');return Math.round(Math.min(t.getBoundingClientRect().height,b?b.getBoundingClientRect().height+8:99))})()");ck(th>=30,'%s: tabs bar not clipped (h=%s)'%(tag,th));pg.screenshot(path=SHOTS+'/v5-%s.png'%tag);ck(max(out)<=1,'%s: no horizontal overflow (%s)'%(tag,out))
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
     with sync_playwright() as pw:
