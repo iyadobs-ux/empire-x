@@ -1330,8 +1330,31 @@ ok "$(as $U1 "select v2_budget_set('$BT'::jsonb,50,'tx-fix-000002')" | grep -c E
 ok "$(V "select round(tax_rate*100) from empire_state where empire_id='$E1'")" 50 "0125: الضريبة محفوظة 50%"
 ok "$(as $U1 "select v2_budget_set('$BT'::jsonb,51,'tx-fix-000003')" | grep -c TAX_OUT_OF_RANGE)" 1 "0125: >50% ما زالت مرفوضة بنص واضح"
 as $U1 "select v2_budget_set('$BT'::jsonb,15,'tx-fix-000004')" >/dev/null
+# ===== انحدار: نتيجة فحص الاستغلال لا تعتمد على ترتيب الدول العشوائي (UUID) ولا على بقايا أقسام سابقة =====
+RS; L=$(MIL); X=${L%%,*}; R=${L#*,}; Y=${R%%,*}
+for pair in "$X $Y" "$Y $X"; do
+  set -- $pair; S=$1; T=$2
+  P -c "delete from v2_aid_log; delete from v2_trade_offers; delete from v2_devices; delete from v2_flags" >/dev/null
+  P -c "insert into v2_devices(user_id,fp_hash) values ('$(UOF $S)','ord'),('$(UOF $T)','ord')" >/dev/null
+  P -c "insert into v2_aid_log(from_empire,to_empire,res,n,at) select '$S','$T','wood',100,now()-(g||' hours')::interval from generate_series(1,6) g" >/dev/null
+  P -c "insert into v2_trade_offers(server_id,seller,res,n,price_gold,status,buyer,closed_at) select '$SV','$S','wood',100,120,'sold','$T',now()-(g||' hours')::interval from generate_series(1,5) g" >/dev/null
+  as $U3 "select v2_scan_abuse()" >/dev/null
+  ok "$(V "select count(*) from v2_flags where empire_id='$S' and status='open'")" 1 "انحدار الترتيب: المُرسِل يُعلَّم أيًّا كان ترتيبه ($S)"
+  ok "$(V "select count(*) from v2_flags where empire_id='$T'")" 0 "انحدار الترتيب: المتلقي لا يُعلَّم"
+done
+# بقايا مساعدات واردة إلى المُرسِل (من طرف ثالث) تُسقط شرط «أحادي الاتجاه» — السلوك المقصود، ويجب ألا يُفاجئ الاختبار
+Z=$(MIL | tr ',' '\n' | sed -n 3p)
+if [ -n "$Z" ]; then
+  P -c "delete from v2_flags; insert into v2_aid_log(from_empire,to_empire,res,n,at) select '$Z','$X','wood',100,now()-(g||' hours')::interval from generate_series(1,6) g" >/dev/null
+  P -c "delete from v2_aid_log where from_empire='$Y'; insert into v2_aid_log(from_empire,to_empire,res,n,at) select '$X','$Y','wood',100,now()-(g||' hours')::interval from generate_series(1,6) g" >/dev/null
+  as $U3 "select v2_scan_abuse()" >/dev/null
+  ok "$(V "select count(*) from v2_flags where empire_id='$X'")" 0 "مُرسِل يتلقّى مساعدات من ثالث ⇒ لا يُعدّ أحادي الاتجاه (45<60)"
+fi
+P -c "delete from v2_aid_log; delete from v2_trade_offers; delete from v2_devices; delete from v2_flags" >/dev/null
 # ===== الاستغلال بين الحسابات: جهاز مشترك (عائلة) وحده لا يعاقب؛ مؤشرات متعددة مستقلة فقط تعلّق =====
 RS; L=$(MIL); A1=${L%%,*}; R=${L#*,}; A2=${R%%,*}
+# عزل الاختبار: مساعدات/صفقات الأقسام السابقة كانت تجعل A2 «متلقيًا» أحيانًا (ترتيب UUID عشوائي) فيسقط شرط المساعدة أحادية الاتجاه — سبب جذري لفشل متقطع (786/788)
+P -c "delete from v2_aid_log; delete from v2_trade_offers" >/dev/null
 P -c "insert into v2_devices(user_id,fp_hash) values ('$(UOF $A1)','fam'),('$(UOF $A2)','fam')" >/dev/null
 as $U3 "select v2_scan_abuse()" >/dev/null
 ok "$(V "select count(*) from v2_flags where empire_id in ('$A1','$A2')")" 0 "استغلال: جهاز/شبكة مشتركة وحدها (عائلة) لا تنشئ علمًا"

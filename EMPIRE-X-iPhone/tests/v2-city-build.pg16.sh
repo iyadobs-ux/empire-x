@@ -109,4 +109,45 @@ OKN=$(grep -l '"ok": true' /tmp/cb_*.out | wc -l); BUSY=$(grep -l QUEUE_BUSY /tm
 ok "$OKN/$BUSY" "3/7" "تزامن 10 طلبات: 3 ناجحة (نشط+2) و7 QUEUE_BUSY"
 ok "$(V "select count(*) filter (where state='active')||'/'||count(*) filter (where state='queued')||'/'||count(distinct to_level) from build_queue where empire_id='$EA'")" "1/2/3" "حالة الطابور سليمة بعد التزامن"
 ok "$(V "select (sum(x.v::numeric) = $G0 - (select amount from empire_resources where empire_id='$EA' and res_code='gold'))::text from build_queue q, jsonb_each_text(q.cost) x(k,v) where q.empire_id='$EA' and x.k='gold'")" true "الخصم الكلي = مجموع تكاليف الناجحة فقط"
+# 10) الدفعة 4: استرداد دقيق، إلغاء متوازٍ، سقف 12س بدقة، سرعة غير صالحة، إلغاء منتصف الطابور
+reset_e $EA 8; V "update empire_resources set amount=5000000 where empire_id='$EA' and res_code in ('gold','wood','stone','iron')" >/dev/null
+as $UA "select v2_build_start('farm','$(K)')" >/dev/null; as $UA "select v2_build_start('lumberyard','$(K)')" >/dev/null
+Q2=$(V "select id from build_queue where empire_id='$EA' and state='queued' limit 1")
+BEF=$(V "select string_agg(res_code||'='||round(amount),',' order by res_code) from empire_resources where empire_id='$EA' and res_code in ('gold','wood','stone','iron')")
+COST=$(V "select string_agg(key||'='||value,',' order by key) from build_queue q, jsonb_each_text(q.cost) where q.id='$Q2'")
+as $UA "select v2_build_cancel('$Q2','$(K)')" >/dev/null
+AFT=$(V "select string_agg(res_code||'='||round(amount),',' order by res_code) from empire_resources where empire_id='$EA' and res_code in ('gold','wood','stone','iron')")
+D=$(python3 -c "
+import sys
+b=dict(x.split('=') for x in sys.argv[1].split(','));a=dict(x.split('=') for x in sys.argv[2].split(','));c=dict(x.split('=') for x in sys.argv[3].split(','))
+print('OK' if all(abs((float(a[k])-float(b[k]))-float(c.get(k,0)))<=1 for k in b) else 'BAD')
+" "$BEF" "$AFT" "$COST")
+ok "$D" OK "استرداد دقيق لكل مورد = ما دُفع بالضبط"
+# إلغاء متوازٍ لنفس العنصر (5 جلسات، مفاتيح مختلفة): ردّ واحد فقط
+reset_e $EA 8; V "update empire_resources set amount=5000000 where empire_id='$EA' and res_code in ('gold','wood','stone','iron')" >/dev/null
+as $UA "select v2_build_start('farm','$(K)')" >/dev/null; as $UA "select v2_build_start('lumberyard','$(K)')" >/dev/null
+Q3=$(V "select id from build_queue where empire_id='$EA' and state='queued' limit 1"); GB=$(V "select amount from empire_resources where empire_id='$EA' and res_code='gold'")
+for i in 1 2 3 4 5; do ( as $UA "select v2_build_cancel('$Q3','$(K)')" > /tmp/cc_$i.out 2>&1 ) & done; wait
+OKC=$(grep -l refunded /tmp/cc_*.out | wc -l); rm -f /tmp/cc_*.out
+GA=$(V "select amount from empire_resources where empire_id='$EA' and res_code='gold'"); GC=$(V "select (cost->>'gold')::numeric from build_queue where id='$Q3'")
+ok "$OKC" 1 "إلغاء متوازٍ: نجاح واحد فقط"
+ok "$(V "select (round($GA - $GB) = round($GC))::text")" true "إلغاء متوازٍ: ردّ واحد بالضبط (لا استرداد مزدوج)"
+# سقف الغياب 12س بدقة: إنتاج 48س = إنتاج 12س (±1%)
+reset_e $EA 5; for c in farm lumberyard quarry mine treasury; do V "update buildings set level=5 where empire_id='$EA' and code='$c'" >/dev/null; done
+prod(){ V "update empire_resources set amount=1000 where empire_id='$EA' and res_code='wood'; update empire_state set last_settled_at=now()-interval '$1 hours', stability=100 where empire_id='$EA'; select v2_settle_at('$EA', now()); select round(amount-1000) from empire_resources where empire_id='$EA' and res_code='wood'"; }
+W12=$(prod 12); W48=$(prod 48); W6=$(prod 6)
+ok "$(V "select (abs($W48-$W12) <= 0.01*$W12)::text")" true "سقف 12س: إنتاج 48س = إنتاج 12س ($W48 مقابل $W12)"
+ok "$(V "select ($W6 > 0 and $W6 < $W12)::text")" true "إنتاج 6س أقل من 12س ($W6)"
+# سرعة غير صالحة/استغلال
+reset_e $EA 8; as $UA "select v2_build_start('farm','$(K)')" >/dev/null; QA=$(V "select id from build_queue where empire_id='$EA' and state='active'")
+for m in 0 -5 1441 99999; do ok "$(as $UA "select v2_speedup('$QA',$m,'$(K)')" | grep -o MINUTES_INVALID)" MINUTES_INVALID "تسريع بدقائق غير صالحة ($m) مرفوض"; done
+V "update empire_resources set amount=0 where empire_id='$EA' and res_code='speedup_min'" >/dev/null
+ok "$(as $UA "select v2_speedup('$QA',10,'$(K)')" | grep -o INSUFFICIENT_SPEEDUP)" INSUFFICIENT_SPEEDUP "لا تسريع بلا رصيد دقائق"
+# إلغاء منتصف الطابور ثم إنهاء النشط: يُرقّى التالي الصحيح بدون فجوة
+reset_e $EA 8; V "update empire_resources set amount=5000000 where empire_id='$EA' and res_code in ('gold','wood','stone','iron')" >/dev/null
+as $UA "select v2_build_start('farm','$(K)')" >/dev/null; as $UA "select v2_build_start('lumberyard','$(K)')" >/dev/null; as $UA "select v2_build_start('quarry','$(K)')" >/dev/null
+QM=$(V "select id from build_queue where empire_id='$EA' and building_code='lumberyard'"); as $UA "select v2_build_cancel('$QM','$(K)')" >/dev/null
+finish $EA
+ok "$(V "select building_code||':'||state from build_queue where empire_id='$EA' and state in ('active','queued')")" "quarry:active" "بعد إلغاء الأوسط يُرقّى الأخير مباشرة"
+ok "$(lvl $EA lumberyard)" 0 "المبنى الملغى لم يُبنَ"
 echo "v2-city-build: pass=$pass fail=$fail"; [ $fail = 0 ]
