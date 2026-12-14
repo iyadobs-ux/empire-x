@@ -71,4 +71,13 @@ ok "$(V "select count(*) from v2_battles where defender='$T2' and win")" 1 "0131
 # 9) الصلاحيات
 ok "$(as $U1 "select v2_defeat_shield('$T')" | grep -o 'permission denied')" "permission denied" "0131: دوال داخلية غير قابلة للاستدعاء"
 ok "$(psql -X -qtA -d $DB -c "set role anon" -c "select v2_protection_state()" 2>&1 | grep -o 'permission denied' | head -1)" "permission denied" "0131: anon محجوب"
+# ===== 0134 شرح المؤشرات =====
+ok "$(as $U1 "select (v2_explain())->'stability'->>'value'")" "$(V "select stability from empire_state where empire_id='$E1'")" "0134: قيمة الاستقرار مطابقة للحالة"
+ok "$(as $U1 "select jsonb_array_length((v2_explain())->'satisfaction'->'factors') >= 5")" t "0134: عوامل الرضا موجودة"
+V "update v2_fin set bud=jsonb_set(bud,'{health}','40') where empire_id='$E1'" >/dev/null
+ok "$(as $U1 "select ((v2_explain())->'health'->>'satisfaction_per_h')::numeric > 0")" t "0134: رفع ميزانية الصحة يظهر أثرًا إيجابيًا"
+V "update empire_resources set amount=0 where empire_id='$E1' and res_code='food'" >/dev/null
+ok "$(as $U1 "select (v2_explain())->'satisfaction'->'factors'->0->>'ar'")" "نقص الغذاء" "0134: سبب نقص الغذاء يظهر"
+ok "$(as $U1 "select (v2_explain())->'population'->'factors'->2->>'ar'")" "نقص الغذاء يوقف النمو" "0134: أثر الغذاء على السكان"
+ok "$(psql -X -qtA -d $DB -c "set role anon" -c "select v2_explain()" 2>&1 | grep -o 'permission denied' | head -1)" "permission denied" "0134: anon محجوب"
 echo "pass=$pass fail=$fail"; [ $fail = 0 ]
