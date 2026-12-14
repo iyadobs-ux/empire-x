@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp} PGPORT=${PGPORT:-5461} PG
 bash tests/sim/reset.sh >/dev/null 2>&1
 V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }; pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
+V "update game_settings set value='1' where key='v2.sink_enabled'" >/dev/null
 E=$(V "select id from empires order by id limit 1")
 setg(){ V "update empire_resources set amount=$1 where empire_id='$E' and res_code='gold'" >/dev/null; V "update buildings set level=$2 where empire_id='$E'" >/dev/null; V "update empire_state set hq_level=$3 where empire_id='$E'" >/dev/null; V "insert into v2_sink_state(empire_id,settled_at) values ('$E',now()-interval '1 hour'-interval '1 minute') on conflict (empire_id) do update set settled_at=excluded.settled_at, total_maint=0, total_levy=0" >/dev/null; }
 G(){ V "select round(amount) from empire_resources where empire_id='$E' and res_code='gold'"; }
