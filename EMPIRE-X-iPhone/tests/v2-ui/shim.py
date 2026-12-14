@@ -13,6 +13,8 @@ def lit(v):
     if v is None:return 'NULL'
     if isinstance(v,bool):return 'true' if v else 'false'
     if isinstance(v,(int,float)):return repr(v)
+    if isinstance(v,list) and v and all(isinstance(x,(str,int)) and not isinstance(x,bool) for x in v):  # مصفوفة قيم بسيطة => literal مصفوفة PostgreSQL (كما يفعل PostgREST)
+        return "'{"+','.join('"'+str(x).replace('\\','\\\\').replace('"','\\"')+'"' for x in v)+"}'"
     if isinstance(v,(dict,list)):v=json.dumps(v)
     return "'"+str(v).replace("'","''")+"'"
 def jwt(uid):
