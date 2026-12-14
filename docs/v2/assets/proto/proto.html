@@ -1,0 +1,7 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#111"><canvas id=c width=1000 height=563></canvas><script>
+// اختبار توافق: خلفية المدينة الحالية + مكان المزرعة الحالي (PL.farm = 195,560 في فضاء 1000 عرضًا) بمراحل 3
+var c=document.getElementById('c'),x=c.getContext('2d');var bg=new Image();bg.src='../../../../EMPIRE-X-iPhone/deploy/public/v2/art/city_plate.webp';
+var tiers=[1,2,3].map(function(i){var m=new Image();m.src='farm_t'+i+'.svg';return m});
+var slots=[[195,330],[500,330],[800,330]];
+bg.onload=function(){setTimeout(function(){x.drawImage(bg,0,0,1000,563);tiers.forEach(function(m,i){var w=190,h=w*340/400;x.drawImage(m,slots[i][0]-w/2,slots[i][1]-h+30,w,h);x.fillStyle='#fff';x.font='bold 16px sans-serif';x.textAlign='center';x.fillText(['T1 (L1-9)','T2 (L10-19)','T3 (L20-30)'][i],slots[i][0],slots[i][1]+44)});document.title='ready'},300)};
+</script>
