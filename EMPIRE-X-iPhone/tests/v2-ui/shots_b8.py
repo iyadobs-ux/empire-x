@@ -13,7 +13,7 @@ def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
-        c=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=c.new_page()
+        c=b.new_context(viewport={'width':390,'height':844},locale='ar');c.add_init_script("localStorage.setItem('exv2.intro','1')");pg=c.new_page()
         pg.goto(url);pg.wait_for_selector('#em',timeout=20000);pg.wait_for_timeout(600);pg.screenshot(path=OUT+'/10_ftue_login.png')
         pg.click('[data-m=signup]');pg.fill('#em','shots@example.test');pg.fill('#pw','pass12345');pg.click('#go')
         pg.wait_for_selector('#n1, [data-s]');pg.locator('[data-s]').first.click() if pg.locator('[data-s]').count() else None;pg.wait_for_selector('#n1');pg.wait_for_timeout(500);pg.screenshot(path=OUT+'/10_ftue_name.png')

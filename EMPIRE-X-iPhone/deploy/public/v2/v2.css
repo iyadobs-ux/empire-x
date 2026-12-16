@@ -246,3 +246,12 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 #b7m>.row+.row{border-top:1px solid #d7a84045!important}
 #b7m>.row>.sp{font-size:13px;line-height:1.5}
 #b7m>.row>.btn{width:100%}
+/* الدفعة 8: «المزيد» — أنظمة أولًا ثم الإعدادات؛ عناوين أقسام */
+.more-panel{display:flex!important;flex-direction:column}
+.more-panel>.sec-h{font-weight:800;font-size:13px;letter-spacing:.04em;color:var(--g1);opacity:.9;padding:4px 6px 0;display:flex;align-items:center;gap:8px}
+.more-panel>.sec-h::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#d7a84055,transparent)}
+.more-panel>.mset-h{margin-top:6px}
+/* الإشعارات: شريط لوني حسب الفئة + توهج للجديد */
+.nitem{border-inline-start:4px solid #8a93a8}
+.nitem[data-cat=attack]{border-inline-start-color:#ff6a5a}.nitem[data-cat=build]{border-inline-start-color:#e8b92f}.nitem[data-cat=research]{border-inline-start-color:#5fb4ff}.nitem[data-cat=trade]{border-inline-start-color:#2fb67c}.nitem[data-cat=event]{border-inline-start-color:#c98bff}
+.nitem[data-new]{box-shadow:0 0 0 1.5px #c9a24a99,0 0 16px #e8b92f33,inset 0 0 30px #0007}
