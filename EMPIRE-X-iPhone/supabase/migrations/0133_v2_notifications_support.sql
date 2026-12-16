@@ -13,7 +13,7 @@ begin
 end $$;
 revoke all on function public.v2_notify_cat(uuid,text,text,text,text) from public, anon, authenticated;
 
-create or replace function public.v2_notif_cat_of(p_kind text, p_cat text) returns text language sql immutable as $$
+create or replace function public.v2_notif_cat_of(p_kind text, p_cat text) returns text language sql immutable set search_path=public, pg_temp as $$
   select coalesce(p_cat, case p_kind when 'event' then 'event' when 'reward' then 'event' when 'mission' then 'event' when 'warning' then 'attack' else 'system' end) $$;
 
 -- القائمة: الفئة اختيارية، مع استبعاد المحذوف والفئات المكتومة

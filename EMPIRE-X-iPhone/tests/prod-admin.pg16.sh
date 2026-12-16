@@ -144,7 +144,7 @@ r=$(as $U9 "select (public.join_server('$SV1','om',null)) is not null"); ok "$r"
 ok "$(as $P3 "select (public.load_state('$SV1'))->>'version' is not null")" t "بعد إنهاء الصيانة: الدخول يعمل"
 P -c "delete from public.server_players where user_id='$U9'; delete from public.profiles where id in ('$U9',(select id from auth.users where email='maint-signup@example.test')); delete from auth.users where id='$U9' or email='maint-signup@example.test'" >/dev/null
 # المهام اليومية بتوقيت السعودية + منع الاستلام المزدوج يوم الانتقال
-MID=$(V "insert into public.missions(name_ar,category,conditions,reward,repeat,starts_at,state) values('مهمة يومية','daily','[]','{\"gold\":10}','daily',now()-interval '2 days','published') returning id" | head -1)
+MID=$(V "insert into public.missions(name_ar,category,conditions,reward,repeat,starts_at,state) values('مهمة يومية','daily','[]','{\"gold\":10}','daily','2026-11-01'::timestamptz,'published') returning id" | head -1)
 ok "$(V "select public._mission_period(m,'2026-12-01 01:00+03') from public.missions m where id='$MID'")" "2026-12-01" "مفتاح المهمة اليومية بتوقيت السعودية (01:00 الرياض = يوم 1 ديسمبر، وليس 30 نوفمبر UTC)"
 ok "$(V "select public._mission_period_start(m,'2026-12-01 01:00+03') at time zone 'Asia/Riyadh' from public.missions m where id='$MID'")" "2026-12-01 00:00:00" "بداية اليوم = منتصف الليل بتوقيت السعودية"
 P -c "insert into public.mission_claims(mission_id,user_id,server_id,period,claimed_at) values('$MID','$P3','$SV1','legacy-utc-key',now())" >/dev/null

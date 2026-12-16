@@ -41,7 +41,7 @@ await waitMain(O.p,/الحسابات المسجلة/);ok(true,'بعد MFA: لو�
 const total=(await q1(`select count(*)::int c from public.profiles`)).c;
 const kpi=await O.p.evaluate(()=>{const c=[...document.querySelectorAll('.kpi')].find(x=>/الحسابات المسجلة/.test(x.innerText));return c&&c.querySelector('.v').innerText});
 ok(kpi&&Number(kpi.replace(/[^\d٠-٩]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)))===total,'المؤشر = قاعدة البيانات ('+kpi+' / '+total+')');
-const secs=await O.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));ok(secs.length===16&&secs.includes('errors'),'المالك يرى كل الأقسام (16 مع سجل الأخطاء): '+secs.join(','));
+const secs=await O.p.$$eval('nav.side a',a=>a.map(x=>x.dataset.id));const V1=['dashboard','players','servers','events','missions','rewards','notify','countries','economy','store','support','analytics','team','audit','errors','game'];ok(V1.every(x=>secs.includes(x))&&secs.length===V1.length+secs.filter(x=>x.startsWith('v2_')).length,'المالك يرى الأقسام الـ16 كاملة + أقسام v2 ('+secs.length+'): '+secs.join(','));
 // ---- 3) البحث عن لاعب + ملف + تحذير
 await O.p.fill('header input.search','البطل');await O.p.press('header input.search','Enter');await waitMain(O.p,/نتيجة/);
 await O.p.click('#main tbody tr');await O.p.waitForSelector('aside.drawer .tabs',{timeout:12000});ok(/hero@x.com/.test(await O.p.innerText('aside.drawer')),'ملف اللاعب: البريد ظاهر للمالك');

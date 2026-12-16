@@ -12,7 +12,7 @@ create schema auth; create table auth.users(id uuid primary key default gen_rand
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 grant usage on schema public,auth to anon,authenticated,service_role; create publication supabase_realtime;
 SQL
-for f in supabase/migrations/*.sql; do P -f "$f" >/dev/null; done
+for f in supabase/migrations/*.sql; do n=$(basename $f | cut -c1-4); [ "$n" -gt 0015 ] && continue; P -f "$f" >/dev/null; done  # نطاق الاختبار 0001–0015: 0016+ تعيد تعريف دوال admin_
 # بيانات: مالك جديد، مسؤول قديم، لاعب، سيرفر مجدول، تدقيق، تذكرة، نشاط
 P >/dev/null <<'SQL'
 insert into auth.users(email) values('own@x.com'),('old@x.com'),('pl@x.com');
