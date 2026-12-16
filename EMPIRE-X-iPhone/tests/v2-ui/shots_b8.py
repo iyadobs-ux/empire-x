@@ -15,7 +15,7 @@ def main():
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         c=b.new_context(viewport={'width':390,'height':844},locale='ar');c.add_init_script("localStorage.setItem('exv2.intro','1')");pg=c.new_page()
         pg.goto(url);pg.wait_for_selector('#em',timeout=20000);pg.wait_for_timeout(600);pg.screenshot(path=OUT+'/10_ftue_login.png')
-        pg.click('[data-m=signup]');pg.fill('#em','shots@example.test');pg.fill('#pw','pass12345');pg.click('#go')
+        pg.click('[data-m=signup]');pg.fill('#em','shots@example.test');pg.fill('#pw','Pass123456');pg.click('#go')
         pg.wait_for_selector('#n1, [data-s]');pg.locator('[data-s]').first.click() if pg.locator('[data-s]').count() else None;pg.wait_for_selector('#n1');pg.wait_for_timeout(500);pg.screenshot(path=OUT+'/10_ftue_name.png')
         step1(pg,'دولة اللقطات','مدينة','حاكم');pg.wait_for_selector('#st .sc');pg.wait_for_timeout(500);pg.screenshot(path=OUT+'/10_ftue_style.png')
         pg.click('#st [data-v=economic]');pg.wait_for_selector('#fb');pg.wait_for_timeout(700);pg.screenshot(path=OUT+'/10_ftue_flag.png');pg.click('#nx')

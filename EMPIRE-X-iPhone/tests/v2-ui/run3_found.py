@@ -10,7 +10,7 @@ def ck(c,m):
     global P,F
     if c:P+=1;print('PASS',m)
     else:F+=1;print('FAIL',m)
-def signup(pg,url,email,pw='pass12345'):
+def signup(pg,url,email,pw='Pass123456'):
     pg.goto(url);pg.wait_for_selector('#em');pg.click('[data-m=signup]');pg.fill('#em',email);pg.fill('#pw',pw);pg.click('#go')
     pg.wait_for_selector('#n1, [data-s]');pg.locator('[data-s]').first.click() if pg.locator('[data-s]').count() else None;pg.wait_for_selector('#n1')
 def step1(pg,name,cap,ruler):
@@ -57,7 +57,7 @@ def main():
         p1.click('#bn');p1.wait_for_selector('.ov');p1.screenshot(path=SHOTS+'/v5-ftue-build.png');p1.keyboard.press('Escape')
         # حفظ التقدم: تحديث الصفحة ثم خروج/دخول
         p1.reload();p1.wait_for_selector('#cv',timeout=15000);ck(p1.evaluate("window.__exv2.S.snap.empire.name")=='دولة الصقر','التقدم محفوظ بعد تحديث الصفحة')
-        p1.evaluate("API.logout();location.reload()");p1.wait_for_selector('#em');p1.fill('#em','a1@example.test');p1.fill('#pw','pass12345');p1.click('#go');p1.wait_for_selector('#cv',timeout=15000)
+        p1.evaluate("API.logout();location.reload()");p1.wait_for_selector('#em');p1.fill('#em','a1@example.test');p1.fill('#pw','Pass123456');p1.click('#go');p1.wait_for_selector('#cv',timeout=15000)
         ck(p1.evaluate("window.__exv2.S.snap.empire.name")=='دولة الصقر','التقدم محفوظ بعد خروج/دخول')
         # --- الحساب الثاني المستقل ---
         c2,p2=newctx(1280,800);signup(p2,url,'b2@example.test')

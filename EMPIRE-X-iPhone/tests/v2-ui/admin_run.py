@@ -8,7 +8,7 @@ def post(url,path,body):
     r=urllib.request.Request(url+path,data=json.dumps(body).encode(),headers={'Content-Type':'application/json','apikey':'x'});return json.loads(urllib.request.urlopen(r).read())
 def main():
     setup();srv=shim.start();base='http://localhost:%d'%srv.server_port
-    for em in ('admin@example.test','analyst@example.test','plain@example.test'):post(base,'/auth/v1/signup',{'email':em,'password':'pass12345'})
+    for em in ('admin@example.test','analyst@example.test','plain@example.test'):post(base,'/auth/v1/signup',{'email':em,'password':'Pass123456'})
     def uid(em):return sh("psql -X -qtA -d v2ui -c \"select id from auth.users where email='%s'\""%em).stdout.strip()
     ua,un,up=uid('admin@example.test'),uid('analyst@example.test'),uid('plain@example.test')
     q="insert into profiles(id) values ('%s'),('%s'),('%s') on conflict do nothing; insert into admin_members(user_id,role,mfa_required) values ('%s','super_admin',false),('%s','analyst',false);"%(ua,un,up,ua,un)
@@ -22,7 +22,7 @@ def main():
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);errs=[]
         def login(em,w=1280,h=800):
             ctx=b.new_context(viewport={'width':w,'height':h},locale='ar');pg=ctx.new_page();pg.on('pageerror',lambda e:errs.append(str(e)));pg.on('response',lambda r:print('R',r.status,r.url[-70:]) if r.status>=400 or '/auth/' in r.url else None);pg.on('requestfailed',lambda r:print('RF',r.url[-70:]))
-            pg.goto(base+'/admin/');pg.wait_for_selector('input[type=email]',timeout=8000);pg.fill('input[type=email]',em);pg.fill('input[type=password]','pass12345');pg.keyboard.press('Enter');return pg
+            pg.goto(base+'/admin/');pg.wait_for_selector('input[type=email]',timeout=8000);pg.fill('input[type=email]',em);pg.fill('input[type=password]','Pass123456');pg.keyboard.press('Enter');return pg
         pg=login('admin@example.test');pg.wait_for_timeout(2500);pg.wait_for_selector('nav.side a[data-id=v2_an]',timeout=10000);ck(True,'admin sees v2 sections in nav')
         ids=pg.eval_on_selector_all('nav.side a','e=>e.map(x=>x.dataset.id)');ck(all(x in ids for x in ('v2_an','v2_set','v2_ev','v2_shop','v2_pl','v2_sv','v2_fl')),'all 7 v2 sections for super_admin')
         for sid in ('v2_an','v2_set','v2_ev','v2_shop','v2_pl','v2_sv','v2_fl'):

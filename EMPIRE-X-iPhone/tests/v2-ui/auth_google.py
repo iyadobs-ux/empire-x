@@ -13,7 +13,7 @@ def post(base,path,body):
     r=urllib.request.Request(base+path,data=json.dumps(body).encode(),headers={'Content-Type':'application/json','apikey':'x'});return json.loads(urllib.request.urlopen(r).read())
 def main():
     srv=shim.start();base='http://127.0.0.1:%d'%srv.server_port;url=base+'/v2/'
-    tok=post(base,'/auth/v1/signup',{'email':'goog%d@example.test'%__import__('time').time_ns(),'password':'pass12345'})['access_token']
+    tok=post(base,'/auth/v1/signup',{'email':'goog%d@example.test'%__import__('time').time_ns(),'password':'Pass123456'})['access_token']
     with sync_playwright() as pw:
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         def run(google,redirect):

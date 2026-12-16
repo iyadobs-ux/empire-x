@@ -42,7 +42,7 @@ def main():
         ck(s['empire']['name']=='دولة الرحلة الأولى' and float(s['resources']['gold']['amount'])>0,'الأسبوع: العودة بعد 7 أيام والدولة سليمة (لا فقدان)')
         p1.screenshot(path=SHOTS+'/v6-journey-return.png')
         # خروج/دخول + حساب ثانٍ مستقل
-        p1.evaluate("API.logout();location.reload()");p1.wait_for_selector('#em');p1.fill('#em','j1@example.test');p1.fill('#pw','pass12345');p1.click('#go');p1.wait_for_selector('#cv',timeout=15000)
+        p1.evaluate("API.logout();location.reload()");p1.wait_for_selector('#em');p1.fill('#em','j1@example.test');p1.fill('#pw','Pass123456');p1.click('#go');p1.wait_for_selector('#cv',timeout=15000)
         ck(snap(p1)['empire']['name']=='دولة الرحلة الأولى','حفظ التقدم بعد خروج/دخول')
         c2,p2,t2=newplayer(b,url,'j2@example.test','دولة الرحلة الثانية',errs);s2=snap(p2)
         ck(s2['empire']['name']=='دولة الرحلة الثانية' and not any(b_['level']>=1 and b_['code']=='farm' for b_ in s2['buildings']),'حساب ثانٍ مستقل (لا تسرّب بناء/بيانات)')
