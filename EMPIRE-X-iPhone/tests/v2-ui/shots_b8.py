@@ -28,7 +28,7 @@ def main():
         pg.screenshot(path=OUT+'/01_city.png')
         def tab(t,name):
             pg.click('#nav [data-t=%s]'%t);pg.wait_for_timeout(1400);pg.screenshot(path=OUT+'/'+name+'.png')
-        tab('world','02_world');tab('def','03_army');tab('state','04_ministries_state')
+        tab('world','02_world');tab('def','03_army');pg.evaluate("(document.querySelector('.milhero')||document.body).scrollIntoView({block:'start'})");pg.wait_for_timeout(500);pg.screenshot(path=OUT+'/03_army_units.png');tab('state','04_ministries_state')
         pg.click('#nav [data-t=more]');pg.wait_for_selector('.more-panel');pg.wait_for_timeout(500);pg.screenshot(path=OUT+'/06_more_top.png')
         pg.evaluate("document.querySelector('.more-panel').scrollTop=99999");pg.wait_for_timeout(300);pg.screenshot(path=OUT+'/06_more_bottom.png')
         def scr(i,name):
