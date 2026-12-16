@@ -582,12 +582,12 @@ openNotes=async function(){nCat='';
  panel(t('الإشعارات','Notifications'),'bell','<div id="nbody"></div>');var o=lastOv(),old=o.onclick;
  async function draw(){var b=o.querySelector('#nbody');if(!b){clearInterval(nTm);return}
   try{var l=await API.rpc('v2_notifications',{p_cat:nCat||null,p_unread:false,p_limit:50}),pf=await API.rpc('v2_notif_prefs',{});
-   var unread=l.filter(function(x){return!x.read}).map(function(x){return x.id});
-   b.innerHTML='<div class="tabs2" id="nct">'+NOTE_CATS.map(function(c){return'<button data-c="'+c[0]+'" class="'+(nCat===c[0]?'on':'')+'">'+t(c[1],c[2])+'</button>'}).join('')+'</div>'+
+   var unread=l.filter(function(x){return!x.read}).map(function(x){return x.id}),ah=await alertsHtml();
+   b.innerHTML=ah+'<div class="tabs2" id="nct">'+NOTE_CATS.map(function(c){return'<button data-c="'+c[0]+'" class="'+(nCat===c[0]?'on':'')+'">'+t(c[1],c[2])+'</button>'}).join('')+'</div>'+
    '<div class="row"><button class="btn sec sm" id="nra" '+(unread.length?'':'disabled')+'>'+t('تعليم الكل كمقروء','Mark all read')+'</button><button class="btn sec sm" id="nst">'+ic('bolt',14)+' '+t('الإعدادات','Settings')+'</button></div>'+
    '<div id="nset" hidden class="frame col"><div class="sub">'+t('أوقف الفئات التي لا تريد إشعاراتها:','Mute categories:')+'</div>'+pf.categories.map(function(c){var nm=NOTE_CATS.find(function(z){return z[0]===c});return'<label class="row"><span class="sp">'+t(nm[1],nm[2])+'</span><input type="checkbox" data-m="'+c+'" '+(pf.muted.indexOf(c)<0?'checked':'')+'></label>'}).join('')+'</div>'+
    (l.length?l.map(function(x){var cn=NOTE_CATS.find(function(z){return z[0]===x.cat});return'<div class="frame" style="padding:10px;'+(x.read?'opacity:.7':'')+'"><div class="row"><b class="sp">'+eh(x.title)+'</b>'+(x.read?'':'<span class="chipv">'+t('جديد','New')+'</span>')+'<button class="btn sec sm" data-d="'+x.id+'" aria-label="'+t('حذف','Delete')+'">'+ic('close',14)+'</button></div><div class="sub">'+eh(x.body)+'</div><div class="hint">'+(cn?t(cn[1],cn[2])+' · ':'')+ago(x.at)+'</div></div>'}).join(''):'<div class="sub center">'+t('لا إشعارات','No notifications')+'</div>');
-   b.querySelectorAll('#nct button').forEach(function(z){z.onclick=function(){nCat=z.dataset.c;draw()}});
+   b.querySelectorAll('#nct button').forEach(function(z){z.onclick=function(){nCat=z.dataset.c;draw()}});b.querySelectorAll('[data-go]').forEach(function(z){z.onclick=function(){var g=GO[z.dataset.go];lastOv().remove();if(g)g()}});
    b.querySelector('#nst').onclick=function(){var s=b.querySelector('#nset');s.hidden=!s.hidden};
    b.querySelectorAll('[data-m]').forEach(function(z){z.onchange=async function(){var m=[];b.querySelectorAll('[data-m]').forEach(function(y){if(!y.checked)m.push(y.dataset.m)});try{await API.rpc('v2_notif_prefs',{p_muted:m});draw()}catch(e){toast(errTxt(e),true)}}});
    b.querySelectorAll('[data-d]').forEach(function(z){z.onclick=async function(){try{await API.rpc('v2_notif_delete',{p_ids:[Number(z.dataset.d)]});draw();loadNotes()}catch(e){toast(errTxt(e),true)}}});

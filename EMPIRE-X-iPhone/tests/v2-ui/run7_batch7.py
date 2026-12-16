@@ -51,8 +51,8 @@ def main():
         pg.wait_for_function("document.querySelectorAll('[data-d]').length==3",timeout=20000);ck(True,'الإشعارات: تحديث حي بلا إعادة تحميل الصفحة')
         pg.screenshot(path=SHOTS+'/b7-notes.png')
         pg.click('#nra');pg.wait_for_timeout(700);ck(q("select count(*) from notification_reads where user_id='%s'"%U)=='3','الإشعارات: تعليم الكل كمقروء')
-        pg.click('[data-d]');pg.wait_for_timeout(700);ck(pg.locator('[data-d]').count()==2,'الإشعارات: حذف')
-        pg.click('#nst');pg.click('[data-m="build"]');pg.wait_for_timeout(700);ck(pg.locator('[data-d]').count()<=1,'الإشعارات: كتم فئة يخفيها')
+        n0=pg.locator('[data-d]').count();pg.click('[data-d]');pg.wait_for_timeout(700);ck(pg.locator('[data-d]').count()==n0-1,'الإشعارات: حذف (واحد أقل من %d؛ التنبيهات الذكية قد تُنشئ إشعار حدث عالمي)'%n0)
+        n1=pg.locator('[data-d]').count();nb=int(q("select count(*) from notifications where user_id='%s' and cat='build'"%U));pg.click('#nst');pg.click('[data-m="build"]');pg.wait_for_timeout(700);ck(pg.locator('[data-d]').count()<n1,'الإشعارات: كتم فئة يخفيها')
         close(pg)
         # --- الدعم
         pg.click('#bs');pg.wait_for_selector('#b7send');pg.fill('#b7ss','مشكلة تجريبية');pg.fill('#b7sb','وصف المشكلة بالتفصيل');pg.select_option('#b7sp','high');pg.click('#b7send');pg.wait_for_selector('.ov [data-cl]',timeout=8000)
