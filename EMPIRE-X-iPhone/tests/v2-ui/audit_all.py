@@ -21,6 +21,7 @@ def main():
         pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
         pg.click('#nav [data-t=more]');pg.wait_for_selector('.more-panel')
         ids=pg.evaluate("[].slice.call(document.querySelectorAll('.more-panel button[id]')).map(function(x){return x.id})")
+        ids=[x for x in ids if x!='lo']+[x for x in ids if x=='lo']  # الخروج آخرًا: ضغطه يُنهي الجلسة فتفشل الشاشات التي بعده (سبب فشل سابق، لا خلل منتج)
         print('screens',len(ids),ids)
         rep=[]
         for sid in ids:
