@@ -21,7 +21,7 @@ PL=[(30000,0,3,0,0),(40000,0,4,0,0),(45000,6000,4,.02,0),(55000,12000,5,.02,0),(
 RES=list(CAP)
 PL0=list(PL);X=dict(up=0,ironprod=1.0,decay=0.0,projmul=1,extra=0)
 def setX(**k):
-    global PL;X.update(dict(up=0,ironprod=1.0,decay=0.0,projmul=1,extra=0));X.update(k)
+    global PL;X.update(dict(up=0,ironprod=1.0,decay=0.0,projmul=1,extra=0,ws=GO_WS));X.update(k)
     PL=[(g,i*X['projmul'],h,a,b) for g,i,h,a,b in PL0]
     if X['extra']:PL=PL+[(250000,X['extra'],16,0.01,0.01),(500000,X['extra']*2,20,0.01,0.01)]
 
@@ -47,7 +47,7 @@ def run(N=1000,tfn=t_cur,days=365,free_spd=30,paid_spd=60,whale_share=0.0,whale_
         r={k:0 for k in RES}
         for c,(res,bo,_,_,u) in B.items():
             L=p['lv'][c]
-            if res and L>0:r[res]+=bo*((GO_WS if (EC and res in('wood','stone')) else GO)**(L-1))
+            if res and L>0:r[res]+=bo*((X.get('ws',GO_WS) if (EC and res in('wood','stone')) else GO)**(L-1))
         hq=p['lv']['hq'];pop=8000+2000*hq
         r['gold']+=pop*0.15*0.5*0.85;r['food']-=pop*0.01
         if EC and p['proj']:
