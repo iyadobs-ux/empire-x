@@ -27,7 +27,7 @@ def main():
         q("update empire_state set onboarding_step=9, hq_level=12 where empire_id='%s'; update buildings set level=12 where empire_id='%s' and code='hq'; insert into buildings(empire_id,code,level) values('%s','market',2) on conflict (empire_id,code) do update set level=2; update empire_resources set amount=3000000 where empire_id='%s'; update empire_resources set amount=0 where empire_id='%s' and res_code='wood'"%(E,E,E,E,E))
         pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(800)
         more(pg);ck(pg.locator('#b7m button').count()==6,'قائمة المزيد: 6 مداخل جديدة')
-        pg.screenshot(path=SHOTS+'/b7-more.png')
+        pg.screenshot(path=SHOTS+'/b7-more.png');pg.locator('#b7m').scroll_into_view_if_needed();pg.locator('#b7m').screenshot(path=SHOTS+'/b8-more-tiles.png')
         # --- سوق التبادل
         pg.click('#bx');pg.wait_for_selector('#xq .row');ck('السعر' in pg.inner_text('#xq'),'التبادل: عرض السعر والتكلفة قبل التأكيد')
         pg.screenshot(path=SHOTS+'/b7-exchange.png');w0=float(q("select amount from empire_resources where empire_id='%s' and res_code='wood'"%E))
