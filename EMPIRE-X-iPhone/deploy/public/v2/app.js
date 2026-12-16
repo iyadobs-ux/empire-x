@@ -617,7 +617,7 @@ var _shop=openShop;
 openShop=async function(){await _shop();var o=lastOv();if(!o||o.__b7)return;o.__b7=1;
  try{var fr=o.querySelector('.frame'),ex=document.createElement('div');ex.className='frame col';
   ex.innerHTML='<div class="row"><button class="btn sec sm" id="srs">'+t('استعادة المشتريات','Restore purchases')+'</button><button class="btn sec sm" id="sadv">'+t('تقرير المستشار','Advisor report')+'</button></div><div id="sx" class="sub"></div><div class="sub">'+t('سقف تسريع البناء: 180 دقيقة يوميًا (على الخادم) مهما كان عدد الحزم.','Build speedup cap: 180 min/day (server-enforced) regardless of packs.')+'</div>';
-  var hh=o.querySelector('.h');hh.parentNode.insertBefore(ex,hh);
+  var se=o.querySelector('.sub.err'),an=se&&se.closest('.frame');if(an)an.parentNode.insertBefore(ex,an.nextSibling);else{var hh=o.querySelector('.h');hh.parentNode.insertBefore(ex,hh)}
   ex.querySelector('#srs').onclick=async function(){try{var r=await API.rpc('v2_purchase_restore');ex.querySelector('#sx').textContent=t('تمت الاستعادة. استحقاقات: ','Restored. Entitlements: ')+r.entitlements.map(function(z){return z.code}).join('، ')+' · '+t('اشتراكات: ','subs: ')+r.subs.map(function(z){return z.kind}).join('، ')}catch(e){toast(errTxt(e),true)}};
   ex.querySelector('#sadv').onclick=async function(){try{var r=await API.rpc('v2_advisor_report');ex.querySelector('#sx').innerHTML=r.tips.length?r.tips.map(function(z){return'• '+eh(z.ar)}).join('<br>'):t('كل شيء على ما يرام ✔','All good ✔')}catch(e){toast(errTxt(e),true)}}}catch(e){}};
 // ===== قائمة المزيد =====
