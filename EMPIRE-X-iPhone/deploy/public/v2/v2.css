@@ -255,3 +255,7 @@ input{width:100%;background:#060c18;border:1.5px solid #5a4812;border-radius:12p
 .nitem{border-inline-start:4px solid #8a93a8}
 .nitem[data-cat=attack]{border-inline-start-color:#ff6a5a}.nitem[data-cat=build]{border-inline-start-color:#e8b92f}.nitem[data-cat=research]{border-inline-start-color:#5fb4ff}.nitem[data-cat=trade]{border-inline-start-color:#2fb67c}.nitem[data-cat=event]{border-inline-start-color:#c98bff}
 .nitem[data-new]{box-shadow:0 0 0 1.5px #c9a24a99,0 0 16px #e8b92f33,inset 0 0 30px #0007}
+
+.wleg{position:absolute;inset-inline-start:8px;top:8px;z-index:3;display:flex;flex-direction:column;gap:5px;padding:7px 10px;border-radius:12px;background:rgba(6,12,8,.72);border:1px solid rgba(216,170,46,.35);font-size:11px;color:#e8dcb0;backdrop-filter:blur(4px)}
+.wleg span{display:flex;align-items:center;gap:6px}.wleg i{width:14px;height:5px;border-radius:3px;display:inline-block}
+.wleg i.rs{height:10px;width:10px;border-radius:50%;background:#0a120c;border:2px solid #f1d77a}.wleg i.mt{height:9px;width:12px;border-radius:0;background:#8a8a92;clip-path:polygon(0 100%,50% 0,100% 100%)}
