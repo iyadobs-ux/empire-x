@@ -28,6 +28,7 @@ def main():
             pg.wait_for_selector('#mp canvas');pg.wait_for_function("window.__exv2.S.fnd.sug&&window.__exv2.S.fnd.sug.length>1");pg.wait_for_timeout(800);pg.shot('04_capital')
             ids=pg.evaluate("window.__exv2.S.fnd.sug.map(function(x){return x.cell_id})");xy=pg.evaluate("(id)=>window.__exv2.S.map.pt(id)",ids[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(400);pg.click('#go');pg.wait_for_selector('#ent');pg.wait_for_timeout(2500);pg.click('#ent');pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
             sh('psql -X -q -d v2ui -c "update empire_state set ftue_completed_at=now(), onboarding_step=99" ')
+            sh('psql -X -q -d v2ui -f '+__import__('os').path.join(__import__('os').path.dirname(__file__),'seed_world.sql')) if __import__('os').environ.get('SEEDW','1')=='1' else None
             pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
             m={}
             def meas(name):
