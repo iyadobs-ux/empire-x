@@ -299,3 +299,12 @@ button,.btn{min-height:40px}
 .mgrid .row{min-height:70px!important;padding:8px 6px!important}.mgrid .row>.sp svg{width:26px;height:26px}.mgrid .row>.sp{font-size:12.5px;gap:4px}
 @media(min-width:420px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:340px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Batch11: تقدّم بناء متحرك (لمعان) + بطاقات مؤشرات أوضح — CSS فقط، يحترم تقليل الحركة */
+.bar.g{position:relative}
+.bar.g>i{position:relative;overflow:hidden;transition:width .6s ease;box-shadow:0 0 8px #e8b92f66}
+.bar.g>i::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff88 50%,transparent 70%);transform:translateX(-100%);animation:b11shine 2.2s ease-in-out infinite}
+@keyframes b11shine{to{transform:translateX(100%)}}
+.ix{border-radius:12px;background:linear-gradient(180deg,#0c1626cc,#07101dcc);border:1px solid #ffffff14}
+.ix.bad,.ix.low{border-color:#ff6b6b66}
+@media (prefers-reduced-motion:reduce){.bar.g>i::after{animation:none}.bar.g>i{transition:none}}
