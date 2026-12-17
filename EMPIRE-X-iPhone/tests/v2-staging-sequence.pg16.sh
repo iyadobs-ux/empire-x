@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# تسلسل Staging المقترح: 0127..0137 أمام v2t (≈0126)، ثم تراجع عكسي 0137→0128، ثم إعادة تطبيق 0128..0137 — بصمة الدوال يجب أن تتطابق. محلي فقط.
+# تسلسل Staging المقترح: 0127..0138 أمام v2t (≈0126)، ثم تراجع عكسي 0138→0128، ثم إعادة تطبيق 0128..0138 — بصمة الدوال يجب أن تتطابق. محلي فقط.
 set -uo pipefail; cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; DB=v2stgseq
 P(){ psql -X -q -v ON_ERROR_STOP=1 -d $DB -f "$1" >/dev/null 2>&1; }
 FP(){ psql -X -qtA -d $DB -c "select md5(string_agg(oid::regprocedure::text||md5(prosrc),',' order by oid::regprocedure::text)) from pg_proc where pronamespace='public'::regnamespace"; }
