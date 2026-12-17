@@ -19,7 +19,7 @@ def main():
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         for vi,(w,h) in enumerate(VPS):
             d=f'{OUT}/{w}x{h}';os.makedirs(d,exist_ok=True)
-            ctx=b.new_context(viewport={'width':w,'height':h},locale='ar');pg=ctx.new_page()
+            ctx=b.new_context(viewport={'width':w,'height':h},locale='ar',**({'record_video_dir':os.environ['VIDEO'],'record_video_size':{'width':w,'height':h}} if os.environ.get('VIDEO') else {}));pg=ctx.new_page()
             pg.goto(url);pg.wait_for_selector('#sk');pg.shot=lambda n,pg=pg,d=d:pg.screenshot(path=f'{d}/{n}.png')
             pg.click('#sk');pg.wait_for_selector('#em');pg.click('[data-m=signup]');pg.fill('#em',f'b9v{os.environ.get("VP",vi)}@example.test');pg.fill('#pw','Pass123456')
             pg.shot('01_login')
@@ -33,10 +33,22 @@ def main():
             def meas(name):
                 pg.wait_for_timeout(500);pg.shot(name);m[name]=pg.evaluate(MEASURE)
             meas('05_city')
+            if os.environ.get('EVOLVE','1')=='1':
+                sh("psql -X -q -d v2ui -c \"update buildings set level=case code when 'hq' then 20 when 'treasury' then 12 when 'market' then 9 when 'farm' then 7 when 'lumberyard' then 6 when 'quarry' then 5 when 'mine' then 8 when 'warehouse' then 6 when 'barracks' then 11 when 'energy_plant' then 14 when 'water_well' then 3 when 'pharmacy' then 6 else level end\"")
+                pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
+                try:pg.evaluate("API.rpc('v2_build_start',{p_code:'farm',p_idem:API.idem()}).catch(function(){})");pg.wait_for_timeout(1800)
+                except Exception:pass
+                meas('05b_city_evolved')
+                fps=pg.evaluate("new Promise(r=>{var n=0,t0=performance.now();function f(){n++;if(performance.now()-t0<3000)requestAnimationFrame(f);else r(n/3)}requestAnimationFrame(f)})")
+                p=pg.evaluate("(()=>{var q=City.pos('hq'),r=City.cv.getBoundingClientRect();return[q[0]+r.left,q[1]+r.top]})()");pg.mouse.click(p[0],p[1]+10);pg.wait_for_timeout(700)
+                opened=pg.evaluate("!!(document.querySelector('#sheet.open')||document.querySelector('#sheet .h'))");dbg=pg.evaluate("[City.pos('hq'),document.getElementById('cv').getBoundingClientRect().toJSON(),(document.getElementById('sheet')||{}).className,innerWidth]")
+                px=pg.evaluate("(()=>{var c=document.getElementById('cv'),g=c.getContext('2d'),d=g.getImageData(0,c.height*.3,c.width,Math.max(2,c.height*.3)).data,s=new Set();for(var i=0;i<d.length;i+=4*97)s.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4));return s.size})()")
+                m['_city']={'fps_headless':round(fps,1),'hq_tap_opens_sheet':opened,'distinct_colors':px}
+                print('CITY',w,h,m['_city'],dbg,p)
             tabs=pg.evaluate("[].slice.call(document.querySelectorAll('#nav [data-t]')).map(function(x){return x.getAttribute('data-t')})")
             for t in tabs:
                 if t=='more':continue
-                try:pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.click(f'#nav [data-t={t}]');meas('06_tab_'+t)
+                try:pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.click(f'#nav [data-t={t}]');meas('06_tab_'+t);(pg.wait_for_timeout(900),pg.evaluate("var o=document.querySelector('.opsroom');if(o)o.scrollIntoView({block:'center'})"),meas('06_tab_def_ops')) if t=='def' else None
                 except Exception as e:m['tab_'+t]='ERR '+str(e)[:60]
             pg.click('#nav [data-t=more]');pg.wait_for_selector('.more-panel');pg.shot('07_more')
             ids=pg.evaluate("[].slice.call(document.querySelectorAll('.more-panel button[id]')).map(function(x){return x.id})");ids=[x for x in ids if x not in('lo','sn')]

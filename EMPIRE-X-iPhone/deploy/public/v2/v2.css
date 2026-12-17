@@ -308,3 +308,19 @@ button,.btn{min-height:40px}
 .ix{border-radius:12px;background:linear-gradient(180deg,#0c1626cc,#07101dcc);border:1px solid #ffffff14}
 .ix.bad,.ix.low{border-color:#ff6b6b66}
 @media (prefers-reduced-motion:reduce){.bar.g>i::after{animation:none}.bar.g>i{transition:none}}
+
+/* Batch12: غرفة العمليات وبطاقات المعارك */
+.opsroom .ops{width:100%;height:auto;display:block;border:1px solid #e2b95744;border-radius:14px}
+.opsw{transform-origin:60px 88px;animation:opsw 5s linear infinite}@keyframes opsw{to{transform:rotate(360deg)}}
+.opsch{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1px solid #e2b95766;background:#0b1226cc;font-size:13px;min-height:32px}
+.chip.ok{border-color:#5fe08a;color:#bff5cc}.chip.bad{border-color:#ff6b6b;color:#ffc2c2}
+.bcard{padding:10px 12px;border-radius:12px;background:#0b1226cc;border:1px solid #ffffff1a;border-inline-start:4px solid #5fe08a;display:flex;flex-direction:column;gap:6px;margin-top:8px}.bcard.bad{border-inline-start-color:#ff6b6b}
+.bres{font-weight:900;color:#5fe08a}.bcard.bad .bres{color:#ff8a8a}.bpow{height:6px;border-radius:3px;background:#ff6b6b55;overflow:hidden}.bpow>i{display:block;height:100%;background:#5fe08a}
+@media (prefers-reduced-motion:reduce){.opsw{animation:none}}
+
+/* Batch12: حالات المستشار البصرية */
+#adv .bub .mood{position:absolute;top:-10px;inset-inline-start:14px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#0b1226;border:1.5px solid #e2b957;color:#ffe08a}
+#adv[data-mood=alert] .bub{box-shadow:0 0 0 1.5px #ff6b6b,0 0 16px #ff6b6b66,0 6px 16px #000b}#adv[data-mood=alert] .mood{border-color:#ff6b6b;color:#ff9a9a}#adv[data-mood=alert] .av{animation:advAlert .5s ease-in-out 3}
+#adv[data-mood=happy] .bub{box-shadow:0 0 0 1.5px #5fe08a,0 0 16px #5fe08a55,0 6px 16px #000b}#adv[data-mood=happy] .mood{border-color:#5fe08a;color:#bff5cc}
+@keyframes advAlert{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media (prefers-reduced-motion:reduce){#adv .av,#adv[data-mood=alert] .av{animation:none}}
