@@ -60,6 +60,9 @@ function Map(el,o){
  function frame(ts){if(dead)return;var t=(ts-t0)/1000;cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.fillStyle='#102f42';cx.fillRect(0,0,cv.width,cv.height);
   cx.setTransform(view.s,0,0,view.s,view.x,view.y);cx.drawImage(st,0,0,W,H);cx.translate(OX,OY);
   if(!low){cx.strokeStyle='rgba(255,255,255,.08)';cx.lineWidth=1.4;for(var i=0;i<26;i++){var wx=((i*137.5+t*8)%W)-OX,wy=((i*71.3)%H)-OY;cx.beginPath();cx.moveTo(wx,wy);cx.quadraticCurveTo(wx+9,wy-4+Math.sin(t+i)*2,wx+18,wy);cx.stroke()}}
+  // ألوان الأراضي (تحالف/ملكية) ومؤشرات التهديد القريب
+  if(o.tint)cells.forEach(function(c){var col=o.tint[c.owner_empire_id];if(!col)return;hexPath(cx,c.x,c.y,SZ*.98);cx.fillStyle=col+'46';cx.fill()});
+  if(o.threat)cells.forEach(function(c){if(!o.threat[c.owner_empire_id])return;var p=.5+.5*Math.sin(t*3);hexPath(cx,c.x,c.y,SZ*(1.05+.12*p));cx.strokeStyle='rgba(255,90,80,'+(.35+.5*p)+')';cx.lineWidth=2.4;cx.stroke()});
   // حدود
   bord.forEach(function(b){var c=b[0],k=b[1],A=Math.PI/180*(60*k-30),B=Math.PI/180*(60*k+30),me=c.id===mine;cx.strokeStyle=me?'#ffe27a':'#ff7a6a';cx.lineWidth=me?4:3;cx.shadowColor=me?'#f1d77a':'#ff5a4a';cx.shadowBlur=8;cx.beginPath();cx.moveTo(c.x+SZ*Math.cos(A),c.y+SZ*Math.sin(A));cx.lineTo(c.x+SZ*Math.cos(B),c.y+SZ*Math.sin(B));cx.stroke();cx.shadowBlur=0});
   // مواقع مقترحة

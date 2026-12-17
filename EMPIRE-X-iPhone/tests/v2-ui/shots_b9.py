@@ -27,7 +27,7 @@ def main():
             pg.fill('#n1','دولة المراجعة');pg.fill('#n2','النسر');pg.fill('#n3','القائد');pg.shot('02_create');pg.click('#nx');pg.wait_for_selector('#st .sc');pg.shot('03_advisor');pg.click('#st [data-v=economic]');pg.wait_for_selector('#fb');pg.click('#nx')
             pg.wait_for_selector('#mp canvas');pg.wait_for_function("window.__exv2.S.fnd.sug&&window.__exv2.S.fnd.sug.length>1");pg.wait_for_timeout(800);pg.shot('04_capital')
             ids=pg.evaluate("window.__exv2.S.fnd.sug.map(function(x){return x.cell_id})");xy=pg.evaluate("(id)=>window.__exv2.S.map.pt(id)",ids[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(400);pg.click('#go');pg.wait_for_selector('#ent');pg.wait_for_timeout(2500);pg.click('#ent');pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
-            sh('psql -X -q -d v2ui -c "update v2_ftue set completed=true where true" ')
+            sh('psql -X -q -d v2ui -c "update empire_state set ftue_completed_at=now(), onboarding_step=99" ')
             pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
             m={}
             def meas(name):
@@ -62,6 +62,6 @@ def main():
         b.close()
     json.dump(res,open(f'{OUT}/measure_{os.environ.get("VP","all")}.json','w'),ensure_ascii=False,indent=1)
     for vp,m in res.items():
-        hs=[k for k,v in m.items() if isinstance(v,dict) and v['hscroll']>1];off=sum(len(v['off']) for v in m.values() if isinstance(v,dict));sm=sum(len(v['small']) for v in m.values() if isinstance(v,dict));cl=sum(len(v['clip']) for v in m.values() if isinstance(v,dict))
+        hs=[k for k,v in m.items() if isinstance(v,dict) and 'hscroll' in v and v['hscroll']>1];off=sum(len(v['off']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v);sm=sum(len(v['small']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v);cl=sum(len(v['clip']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v)
         print(vp,'screens',len(m),'hscroll:',hs,'offscreen:',off,'small:',sm,'clipped:',cl,'errs:',[k for k,v in m.items() if isinstance(v,str)])
 main()

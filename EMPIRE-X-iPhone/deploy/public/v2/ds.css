@@ -1,0 +1,47 @@
+/* EMPIRE X Design System v1 (الدفعة 13) — طبقة موحّدة تُحمَّل بعد v2.css: ألوان، بطاقات، أزرار، حقول، ترويسات اللوحات، حالات الفراغ/التحميل/الخطأ، حركة تحترم تقليل الحركة، RTL منطقي */
+:root{--ink:#050a16;--card:#0b1226;--card2:#111b36;--gold:#e2b957;--gold2:#fff3b0;--em:#2f8f5b;--em2:#5fe08a;--red:#ff6b6b;--azure:#5aa9ff;--violet:#b58cff;--amber:#ffb04a;--line:#ffffff1a;--r:16px;--ac:var(--gold)}
+.frame{background:linear-gradient(180deg,#121d3aee,#0a1226f0)!important;border:1px solid #e2b95730!important;border-radius:var(--r)!important;box-shadow:inset 0 1px 0 #ffffff14,0 10px 26px #0009!important}
+.frame .frame{background:linear-gradient(180deg,#0e172fcc,#091022cc)!important;box-shadow:inset 0 1px 0 #ffffff0d!important}
+.h{font-family:Lalezar,Cairo,sans-serif;color:var(--gold2);letter-spacing:.2px}
+.sub,.hint{color:#b9c6d6}
+.btn{border-radius:12px!important;min-height:40px;font-weight:800;transition:transform .12s,filter .12s,box-shadow .12s}
+.btn:not(.sec):not(.red):not(:disabled){background:linear-gradient(180deg,#f6d77c,#c9a227)!important;color:#2a1a02!important;box-shadow:0 2px 0 #7a5a0c,0 8px 16px #0007!important}
+.btn.sec{background:linear-gradient(180deg,#1a2644,#0f1830)!important;color:#f3e7bd!important;border:1px solid #e2b95744!important}
+.btn.red{background:linear-gradient(180deg,#ff8a7a,#c0392b)!important;color:#fff!important}
+.btn:disabled{opacity:.5;filter:saturate(.5)}
+.btn:active:not(:disabled){transform:translateY(1px) scale(.98)}
+.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible,button:focus-visible{outline:2px solid #fff0a8;outline-offset:2px}
+input,select,textarea{background:#070d1c!important;color:#f6efdc!important;border:1px solid #e2b95744!important;border-radius:12px!important;min-height:44px;padding-inline:12px}
+input::placeholder,textarea::placeholder{color:#8fa0b6}
+/* ترويسة اللوحة الموحّدة */
+.phd{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:-4px -4px 6px;border-radius:14px;background:linear-gradient(100deg,color-mix(in srgb,var(--ac) 26%,#0b1226),#0b1226 70%);border:1px solid color-mix(in srgb,var(--ac) 45%,transparent);position:sticky;top:-4px;z-index:2;backdrop-filter:blur(6px)}
+.phd .pmed{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 35% 30%,color-mix(in srgb,var(--ac) 60%,#fff),color-mix(in srgb,var(--ac) 45%,#000));color:#1a1204;box-shadow:0 0 0 2px color-mix(in srgb,var(--ac) 70%,#000),0 4px 10px #0009}
+.phd .pmed svg{width:24px;height:24px}
+.phd .h{font-size:20px;margin:0}
+.phd[data-th=mil]{--ac:#ff6b6b}.phd[data-th=eco]{--ac:#2fbf7a}.phd[data-th=dip]{--ac:#5aa9ff}.phd[data-th=soc]{--ac:#b58cff}.phd[data-th=shop]{--ac:#ffb04a}.phd[data-th=gov]{--ac:#e2b957}
+/* حالات: فراغ / تحميل / خطأ */
+.empty{display:grid;place-items:center;gap:8px;padding:22px 12px;text-align:center;color:#9fb0c4;border:1px dashed #e2b95744;border-radius:14px;background:#0a122288}
+.skel{border-radius:12px;min-height:56px;background:linear-gradient(100deg,#0e172f 30%,#1b2a4d 50%,#0e172f 70%);background-size:200% 100%;animation:dsk 1.4s linear infinite}@keyframes dsk{to{background-position:-200% 0}}
+.errb{padding:10px 12px;border-radius:12px;background:#3a0f14cc;border:1px solid #ff6b6b88;color:#ffd0d0}
+/* شريط المؤشرات في HUD */
+.ibar{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:5px}
+.ibar .hi{display:flex;flex-direction:column;gap:2px;padding:4px 6px;border-radius:10px;background:#0a1226d9;border:1px solid #ffffff14;min-width:0;cursor:pointer}
+.ibar .hi>div{display:flex;align-items:center;gap:4px;font-size:11px;color:#cfd9e6;white-space:nowrap;overflow:hidden}.ibar .hi b{margin-inline-start:auto;font-size:12px;color:#fff}
+.ibar .hi i{display:block;height:3px;border-radius:2px;background:#ffffff1a;overflow:hidden}.ibar .hi i>u{display:block;height:100%;background:var(--em2);text-decoration:none}
+.ibar .hi.mid i>u{background:var(--amber)}.ibar .hi.low i>u{background:var(--red)}.ibar .hi.low{border-color:#ff6b6b88}
+.ibar svg{width:13px;height:13px;flex:none}
+.urg{display:flex;align-items:center;gap:6px;margin-top:5px;padding:5px 10px;border-radius:999px;background:#2a1a08e6;border:1px solid #ffb04aaa;color:#ffe0b0;font-size:12px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.urg svg{width:14px;height:14px;flex:none}
+/* بطاقات خريطة العالم */
+.wcard{display:flex;flex-direction:column;gap:6px}.wcard .dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-inline-end:6px;vertical-align:middle;box-shadow:0 0 0 2px #0008}
+.wcard .tag{display:inline-flex;gap:4px;align-items:center;padding:3px 9px;border-radius:999px;border:1px solid #ffffff2a;background:#0b1226cc;font-size:12px}.wcard .tag.thr{border-color:#ff6b6b;color:#ffb0b0}.wcard .tag.al{border-color:#5aa9ff;color:#bcd9ff}
+@media (prefers-reduced-motion:reduce){.skel{animation:none}.btn{transition:none}}
+/* إزاحة المحتوى تحت HUD الأطول (مؤشرات + عاجل) */
+#side{top:calc(204px + env(safe-area-inset-top))!important}
+#wp{padding-top:calc(178px + env(safe-area-inset-top))!important}
+#hud .rbar{margin-top:3px}
+.ibar .hi>div{font-size:10.5px;gap:3px}.ibar .hi b{font-size:11.5px}
+@media (max-width:400px){.ibar svg{display:none}.ibar .hi{padding:4px 5px}}
+.ibar .hi{flex-direction:column;gap:3px;padding:4px 6px 5px;position:static}.ibar .hi>div{justify-content:space-between;overflow:visible;text-overflow:clip}.ibar .hi i{position:static;height:3px}
+#side{top:calc(172px + env(safe-area-inset-top))!important}#wp{padding-top:calc(148px + env(safe-area-inset-top))!important}
+#side{top:calc(var(--hudh,172px) + 6px)!important}#wp{padding-top:var(--hudh,148px)!important}
