@@ -1,17 +1,17 @@
 #!/bin/bash
 # اختبار ضغط/تزامن: 100 لاعب افتراضي متزامنين على PG16 محلي (نسخة من قاعدة الاختبار v2t). لا Staging/Production.
 set -e; export PGHOST=localhost PGPORT=${PGPORT:-5461} PGUSER=postgres; DB=v2load; DUR=${DUR:-40}
-dropdb --if-exists $DB; createdb -T v2t $DB
+dropdb --if-exists $DB; createdb -T ${TEMPLATE:-v2t} $DB
 psql -X -q -v ON_ERROR_STOP=1 -d $DB <<'SQL'
 do $$ declare sv uuid; i int; u uuid; begin
  select server_id into sv from land_cells group by 1 order by count(*) desc limit 1; 
- perform v2_seed_land(sv, 46);
+ perform v2_seed_land(sv, 90);
  for i in 1..100 loop
   u := ('00000000-0000-0000-0000-'||lpad(i::text,12,'0'))::uuid;
   insert into auth.users(id,email) values (u,'load'||i||'@example.test') on conflict do nothing;
   insert into profiles(id,display_name) values (u,'load'||i) on conflict do nothing;
   perform set_config('request.jwt.claim.sub', u::text, true);
-  update land_cells set reserved_by=u, reserved_until=now()+interval '1 hour' where id=(select id from land_cells where server_id=sv and owner_empire_id is null and terrain<>'water' and reserved_by is null and q%5=0 and r%5=0 and (q*q+r*r)>400 order by (q*q+r*r) desc offset i-1 limit 1);
+  update land_cells set reserved_by=u, reserved_until=now()+interval '1 hour' where id=(select id from land_cells where server_id=sv and owner_empire_id is null and terrain<>'water' and reserved_by is null and q%7=0 and r%7=0 and (q*q+r*r)>400 order by (q*q+r*r) desc offset i-1 limit 1);
   set local role authenticated;
   declare k int; sug jsonb; ok boolean := false; msg text; begin
    sug := (select jsonb_agg(jsonb_build_object('cell_id',id)) from (select id from land_cells where server_id=sv and reserved_by=u and reserved_until>now() limit 1) q);
