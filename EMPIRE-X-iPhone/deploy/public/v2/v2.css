@@ -273,3 +273,29 @@ input,select{min-height:44px;box-sizing:border-box}
 .row:has(#mpst){flex-wrap:wrap}.row:has(#mpst)>*{min-width:0}#mpst{flex:1 1 100%}
 button,.btn{min-height:40px}
 @media(max-width:420px){.row:has(#mpst)>input{flex:1 1 100%}}
+
+/* === الدفعة 10: المزيد — أقسام بلاط + بحث === */
+.mgroups{display:flex;flex-direction:column;gap:12px}
+.mgsearch{margin:0;min-height:46px;background:#060c18 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' fill='none' stroke='%23d7a840' stroke-width='2'%3E%3Ccircle cx='8' cy='8' r='6'/%3E%3Cpath d='m13 13 4 4'/%3E%3C/svg%3E") no-repeat;background-position:right 14px center;padding-inline-start:14px;padding-inline-end:42px}
+[dir=rtl] .mgsearch{background-position:right 14px center}[dir=ltr] .mgsearch{background-position:right 14px center}
+.mgrp{border:1px solid #d7a84038;border-radius:16px;background:linear-gradient(180deg,#0d1730cc,#080f20cc);overflow:hidden}
+.mgh{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer;font-weight:800;font-size:14px;color:var(--g1);min-height:48px}
+.mgh i{margin-inline-start:auto;font-style:normal;font-size:12px;background:#d7a84026;border:1px solid #d7a84055;border-radius:99px;padding:1px 9px;color:#f1d77a}
+.mgh::after{content:"▾";font-size:14px;transition:transform .2s;opacity:.8}.mgrp.closed .mgh::after{transform:rotate(90deg)}
+.mgh:focus-visible{outline:2px solid #f1d77a;outline-offset:-3px}
+.mgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:0 10px 12px}.mgrp.closed .mgrid{display:none}
+.mgrid .row{position:relative;flex-direction:column!important;align-items:center;justify-content:center;gap:6px!important;text-align:center;min-height:84px!important;padding:12px 6px!important;margin:0!important;border:1px solid #d7a84030!important;border-radius:14px;background:radial-gradient(circle at 50% 0,#1b2a4a,#0a1226);transition:transform .15s,border-color .15s,background .15s}
+.mgrid .row:hover{border-color:#d7a840aa!important}.mgrid .row:active{transform:scale(.97)}
+.mgrid .row>.sp{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;line-height:1.4}
+.mgrid .row>.sp svg{width:30px;height:30px;color:#f1d77a;filter:drop-shadow(0 2px 4px #000a)}
+.mgrid .row>.btn{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;border-radius:14px}
+.mgrid .row>.btn:focus-visible{opacity:1;background:transparent;outline:2px solid #f1d77a;color:transparent}
+.mgempty{text-align:center;color:#9fb0c8;padding:18px}
+@media(min-width:700px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(min-width:1100px){.mgrid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.mgrid .row,.mgh::after{transition:none}}
+.mgsearch{padding-inline-start:44px!important;padding-inline-end:14px!important}
+[dir=rtl] .mgsearch,html:not([dir]) .mgsearch{background-position:left 14px center}
+[dir=ltr] .mgsearch{background-position:left 14px center}
+.mgrid .row{min-height:70px!important;padding:8px 6px!important}.mgrid .row>.sp svg{width:26px;height:26px}.mgrid .row>.sp{font-size:12.5px;gap:4px}
+@media(min-width:420px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:340px){.mgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
