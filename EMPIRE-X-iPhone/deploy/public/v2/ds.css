@@ -45,3 +45,9 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .ibar .hi{flex-direction:column;gap:3px;padding:4px 6px 5px;position:static}.ibar .hi>div{justify-content:space-between;overflow:visible;text-overflow:clip}.ibar .hi i{position:static;height:3px}
 #side{top:calc(172px + env(safe-area-inset-top))!important}#wp{padding-top:calc(148px + env(safe-area-inset-top))!important}
 #side{top:calc(var(--hudh,172px) + 6px)!important}#wp{padding-top:var(--hudh,148px)!important}
+/* ---- B13: نوافذ معتمة بالكامل (لا نص خلفي يظهر)، وإزاحة اللوحات حسب ارتفاع الـHUD الفعلي ---- */
+.ov{background:#000d!important;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+.ov>.frame{background:linear-gradient(180deg,#121b36,#0a1124)!important;border:1px solid #e2b95744!important}
+.ov>.frame .frame{background:linear-gradient(180deg,#0f1832,#0a1124)!important}
+#main>.panel{top:calc(var(--hudh,132px) + 4px)!important}
+#main>.more-panel{top:calc(var(--hudh,132px) + 4px)!important}
