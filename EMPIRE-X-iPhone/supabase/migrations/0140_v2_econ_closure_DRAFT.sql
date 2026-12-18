@@ -8,7 +8,7 @@ begin;
 insert into public.game_settings (key,value) values
  ('v2.econ_defeat_cap_on','0'),('v2.econ_defeat_cap_n','2'),('v2.econ_defeat_cap_h','72'),
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
- ('v2.econ_iron_tiers','[[60,60],[120,110],[180,170],[240,230],[1000000,300]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
+ ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14')
 on conflict (key) do nothing;
 

@@ -16,7 +16,7 @@ BASE=dict(N=600,days=365,seed=51,iron=175,atk=.08,spd_cap=180,whale_share=.03,wh
   refund=0,        # (ح) نسبة الغنيمة المُعادة للمهزوم تدريجيًا (تعافٍ)
   gcl=0,           # (أ) نمو التكلفة بعد المستوى 12 (0=الحالي 1.45): منحنى تكلفة أخف يمدّد التقدم دون إطالة الأوقات
   sink_days=0,     # عتبة الهيبة بدل 85% من السعة: فائض فوق (sink_days × دخل اليوم) يُصرف
-  focus=5,pshield=0,iron_t=None,start_pack=0,start_days=0,vsink=0,vs_days=15,vs_boost=.05,cap72=0,catch=0,insure=0,ally=0,trade=0,quit_on=1,cos=.05,arch=None,arch_lg=6,split=0,fseed=0)         # [ف] المهاجم يختار أفضل من focus مرشحين (غني/ضعيف) => استهداف متكرر واقعي
+  focus=5,iron_b=None,pshield=0,iron_t=None,start_pack=0,start_days=0,vsink=0,vs_days=15,vs_boost=.05,cap72=0,catch=0,insure=0,ally=0,trade=0,quit_on=1,cos=.05,arch=None,arch_lg=6,split=0,fseed=0)         # [ف] المهاجم يختار أفضل من focus مرشحين (غني/ضعيف) => استهداف متكرر واقعي
 def run(**kw):
     c=dict(BASE,**kw);N=c['N'];days=c['days'];R=random.Random(c['seed']);R0=None;P=[]
     lvcap=lambda d:30+5*min(c['ext'],d//60) if c['ext'] else 30
@@ -40,7 +40,8 @@ def run(**kw):
             if res and L>0:r[res]+=bo*GO**(L-1)
         pop=8000+2000*p['lv']['hq'];r['gold']+=pop*.15*.5*.85;r['food']-=pop*.01
         tot=sum(p['lv'].values())
-        if c['iron_t']:lo,hi,ref=c['iron_t'];u=lo+(hi-lo)*min(1,tot/ref)
+        if c['iron_b']:u=next((x[1] for x in c['iron_b'] if tot<=x[0]),c['iron_b'][-1][1])  # شرائح: (أقصى مجموع مستويات, حديد/مستوى/يوم)
+        elif c['iron_t']:lo,hi,ref=c['iron_t'];u=lo+(hi-lo)*min(1,tot/ref)
         else:u=c['iron']
         if c['start_days'] and cur[0]<c['start_days']:u=0
         r['iron']-=u*tot/24.0
