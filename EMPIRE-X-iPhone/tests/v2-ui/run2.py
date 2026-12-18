@@ -82,9 +82,22 @@ def main():
         opn(pg,'ma2','#px');pg.locator('[data-pl]').first.click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_joint")!='0','army: joint pledge persisted');pg.wait_for_selector('[data-wd]',timeout=5000);pg.locator('[data-wd]').first.click();pg.wait_for_timeout(900);ck(True,'army: withdraw clicked');closeov(pg)
         # ===== التصنيفات / السياحة / الدوري =====
         opn(pg,'mrk','#gt');ck(pg.locator('#gt button').count()==5,'rank: 5 categories');ck(pg.locator('.ov .pd,.ov .rkr,.ov .row').count()>=3,'rank: rows from server')
+        for c in ['mil','eco','pol','ind','tech']:
+            if c!='mil':pg.click('#gt [data-g=%s]'%c);pg.wait_for_function("document.querySelector('#gt [data-g=%s].on')"%c);pg.wait_for_timeout(300)
+            r=pg.evaluate("(c)=>window.__exv2.API.rpc('v2_rank_state',{p_cat:c}).then(function(st){var pd=[].slice.call(document.querySelectorAll('.ov .pd')),by={};pd.forEach(function(e){by[e.className.match(/p(\\d)/)[1]]=[e.querySelector('b').textContent,e.querySelector('small').textContent.replace(/[^0-9]/g,'')]});var rk=[].slice.call(document.querySelectorAll('.ov .rkr')).map(function(e){return[e.querySelector('.sp').textContent.trim(),e.querySelector('b').textContent.replace(/[^0-9]/g,'')]});return{top:st.top.map(function(x){return[x.name,String(Math.round(x.score)),!!x.me]}),by:by,rk:rk,me:st.me,total:st.total,txt:document.querySelector('.ov').innerText}})",c)
+            top=r['top'];ok=True
+            for i in range(min(3,len(top))):
+                p=r['by'].get(str(i+1));ok=ok and p is not None and p[0].strip()==top[i][0].strip() and p[1]==top[i][1].replace(',','')
+            ck(ok,'rank %s: podium names+scores match server order'%c)
+            rest=top[3:];ck(len(r['rk'])>=len(rest) and all(r['rk'][i][0].endswith(rest[i][0].strip()) and r['rk'][i][1]==rest[i][1] for i in range(len(rest))),'rank %s: rows 4+ match server order/scores'%c)
+            ck(('#'+str(r['me']['rank']) in r['txt'].replace(' ','')) or str(r['me']['rank']) in r['txt'],'rank %s: my rank shown'%c)
+            if any(x[2] for x in top):ck(pg.locator('.ov .pd.me,.ov .rkr.me').count()>=1,'rank %s: my row highlighted'%c)
         for c in ['eco','pol','ind','tech']:
             pg.click('#gt [data-g=%s]'%c);pg.wait_for_function("document.querySelector('#gt [data-g=%s].on')"%c);ck('#' in pg.inner_text('.ov'),'rank %s shows ranks'%c)
         noof(pg,'rank');closeov(pg)
+        pg.click('#hud .pcard');pg.wait_for_selector('.pfk',timeout=6000);pg.wait_for_timeout(500)
+        rr=pg.evaluate("Promise.all(['mil','eco','pol','ind','tech'].map(function(c){return window.__exv2.API.rpc('v2_rank_state',{p_cat:c})})).then(function(a){return{srv:a.map(function(x){return String(x.me.rank)+'/'+String(x.total)}),dom:[].slice.call(document.querySelectorAll('.pfk')).map(function(e){return e.querySelector('b').textContent.replace('#','')+'/'+e.querySelector('small').textContent.split('/')[1].trim()}),name:document.querySelector('.pfn').textContent}})")
+        ck(rr['dom']==rr['srv'],'profile: 5 ranks match server (%s)'%rr['dom']);ck(len(rr['name'])>0,'profile: name shown');closeov(pg)
         opn(pg,'mtr','[data-lm]');rp0=float(q("select coalesce((select rep from v2_rep where empire_id='%s'),50)"%eid));pg.locator('[data-lm]:not([disabled])').first.click();pg.wait_for_timeout(900);ck(int(q("select coalesce(sum(level),0) from v2_lm where empire_id='%s'"%eid) or 0)==1,'tour: landmark upgrade persisted');ck(float(q("select rep from v2_rep where empire_id='%s'"%eid))>rp0,'tour: reputation rose')
         sh("psql -X -q -d v2ui -c \"update v2_tour set last_claim=now()-interval '6 hours' where empire_id='%s'\""%eid);sh("psql -X -q -d v2ui -c \"update empire_resources set amount=1000 where res_code='gold' and empire_id='%s'\""%eid);closeov(pg);opn(pg,'mtr','#tcl');g0=float(q("select amount from empire_resources where res_code='gold' and empire_id='%s'"%eid));pg.click('#tcl:not([disabled])');pg.wait_for_timeout(900);ck(float(q("select amount from empire_resources where res_code='gold' and empire_id='%s'"%eid))>g0+10,'tour: claim added gold');noof(pg,'tour');closeov(pg);sh("psql -X -q -d v2ui -c \"update empire_resources set amount=500000 where res_code='gold' and empire_id='%s'\""%eid)
         opn(pg,'msp','[data-sp]');pg.locator('[data-su=stadium]').click();pg.wait_for_timeout(900);ck(q("select stadium from v2_sport where empire_id='%s'"%eid)=='1','sport: stadium upgrade persisted')

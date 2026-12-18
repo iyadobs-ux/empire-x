@@ -62,6 +62,12 @@ def main():
                         pg.evaluate("(y)=>{var n=[...document.querySelectorAll('.ov *')].filter(e=>e.scrollHeight>e.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(e).overflowY))[0];if(n)n.scrollTop=y*n.clientHeight*.8}",y);pg.wait_for_timeout(250);pg.shot(f'b13_shop{i}')
                     m['b13_shop_meas']=pg.evaluate(MEASURE)
                 except Exception as ex:m['b13_err']=str(ex)[:120]
+            if os.environ.get('B13SCR','1')=='1':
+                for nm,js in (('b13_profile',"window.__exv2.openProfile()"),('b13_econ',"window.__exv2.openEcon()"),('b13_bourse',"window.__exv2.openBourse('mkt')"),('b13_ally',"window.__exv2.openAlly()")):
+                    try:
+                        pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate(js);pg.wait_for_timeout(1200);m[nm]=pg.evaluate(MEASURE);m[nm]['txt']=pg.evaluate("(document.querySelector('.ov')||document.body).innerText.slice(0,160)");pg.shot(nm)
+                    except Exception as ex:m[nm]='ERR '+str(ex)[:80]
+                pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
             tabs=pg.evaluate("[].slice.call(document.querySelectorAll('#nav [data-t]')).map(function(x){return x.getAttribute('data-t')})")
             for t in tabs:
                 if t=='more':continue
