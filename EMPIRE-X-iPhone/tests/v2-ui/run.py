@@ -76,6 +76,7 @@ def main():
         xy=pg.evaluate("(id)=>{var m=window.__exv2.S.map;return m&&m.pt?m.pt(id):null}",pt[0]);pg.mouse.click(xy[0],xy[1]);pg.wait_for_timeout(500);ck(not pg.is_disabled('#go'),'enabled after selecting');pg.screenshot(path=SHOTS+'/v2-03e-land.png');pg.click('#go')
         pg.wait_for_selector('#ent');pg.wait_for_timeout(3500);pg.screenshot(path=SHOTS+'/v2-04-founded.png');pg.click('#ent');pg.wait_for_timeout(1700);pg.screenshot(path=SHOTS+'/v2-04b-transition.png')
         pg.wait_for_selector('#cv');pg.wait_for_selector('#adv:not([hidden])');pg.wait_for_timeout(4500);pg.screenshot(path=SHOTS+'/v2-05-city-start.png');ck('lk' in pg.get_attribute('#nav [data-t=state]','class'),'state locked during onboarding');pg.click('#nav [data-t=state]');ck(pg.evaluate('window.__exv2.S.tab')=='city','locked tab does not open');pg.click('#bn');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05b-notifications.png');pg.click('#px');pg.click('.rs >> nth=0');pg.wait_for_selector('.ov');pg.screenshot(path=SHOTS+'/v2-05c-resource.png');pg.click('#rx')
+        ck(pg.locator('#adv .ftr i').count()==5 and pg.locator('#adv .ftr .c').count()==1,'FTUE rail 5 steps, one current')
         s=snap(pg);ck(s['empire']['name']=='دولة الصقر','empire name from server');ck(s['protection']['state']=='active','protection active')
         ck(float(s['resources']['gold']['amount'])>=100000,'start gold from server')
         if os.environ.get('GOV_ONLY'):
