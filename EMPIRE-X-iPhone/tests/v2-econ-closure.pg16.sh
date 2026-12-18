@@ -147,6 +147,7 @@ V "delete from v2_battles" >/dev/null; ins '72 hours'; ok "$(V "select v2_econ_d
 V "delete from v2_battles" >/dev/null; ins '71 hours 59 minutes'; ins '71 hours 59 minutes'
 ok "$(as $(U 3) "select v2_attack('$D','{\"infantry\":1000}','$(K)')" | grep -o TARGET_DEFEAT_CAP)" TARGET_DEFEAT_CAP "هزيمتان في 71س59د => السقف"
 V "update v2_battles set at=now()-interval '72 hours 1 minute' where id=(select id from v2_battles where defender='$D' order by id limit 1)" >/dev/null
+V "update v2_troops set n=300000 where code='infantry' and empire_id='$(E 3)'" >/dev/null
 RR=$(as $(U 3) "select v2_attack('$D','{\"infantry\":200000}','$(K)')"); echo "$RR" | grep -q battle_id || echo "DBG: $RR"
 ok "$(echo "$RR" | grep -c battle_id)" 1 "خروج إحداهما من النافذة => يُسمح"
 # انتهاء الحماية الزمني ثم الهجوم
