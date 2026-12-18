@@ -4,6 +4,7 @@
 -- كل شيء خلف أعلام قيمتها الافتراضية 0 => التطبيق بلا أي تغيير سلوكي حتى يفعّلها المالك. لا لمس لـ econ_enforce_shares.
 -- التصميم: v2_attack الحالية (0131) تُعاد تسميتها v2_attack_core دون تعديل جسمها، ويُنشأ غلاف v2_attack يفحص السقف فقط عند تفعيله.
 -- حماية المبتدئين (ATTACKER_PROTECTED/TARGET_PROTECTED) تبقى في النواة: المحمي لا يهاجم أصلًا (لا هجوم دون فقدان الحماية، لأن الهجوم محظور عليه).
+-- v2_econ_state سجل دائم لعدم تكرار الحزمة (يبقى بعد التراجع عمدًا).
 begin;
 insert into public.game_settings (key,value) values
  ('v2.econ_defeat_cap_on','0'),('v2.econ_defeat_cap_n','2'),('v2.econ_defeat_cap_h','72'),
@@ -32,7 +33,7 @@ begin
   -- حزمة البداية: مرة واحدة، خلال النافذة، بسقف سعة المخزن
   if v2_num('v2.econ_starter_on',0) = 1 and st.starter_granted_at is null then
     if now() <= born + make_interval(days => v2_num('v2.econ_starter_days',14)::int) then
-      update empire_resources set amount = least(v2_cap(p_empire,'iron'), amount + v2_num('v2.econ_starter_iron',10000)) where empire_id = p_empire and res_code = 'iron';
+      update empire_resources set amount = greatest(amount, least(v2_cap(p_empire,'iron'), amount + v2_num('v2.econ_starter_iron',10000))) where empire_id = p_empire and res_code = 'iron';
     end if;
     update v2_econ_state set starter_granted_at = now() where empire_id = p_empire;   -- تُسجَّل حتى لو انقضت النافذة (لا منح متأخر)
   end if;

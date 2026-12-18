@@ -78,6 +78,10 @@ def main():
         sh("""psql -X -q -d v2ui -c "update buildings set level=8 where code='barracks' and empire_id='%s'" """%eid)
         pg.click('#nav [data-t=def]');pg.wait_for_selector('#army [data-tr]',timeout=8000);t0=int(q("select coalesce(sum(n),0) from v2_train_queue where empire_id='%s'"%eid) or 0)+int(q("select coalesce(sum(n),0) from v2_troops where empire_id='%s'"%eid) or 0)
         pg.locator('#army [data-tr]').first.click();pg.wait_for_timeout(1000);t1=int(q("select coalesce(sum(n),0) from v2_train_queue where empire_id='%s'"%eid) or 0)+int(q("select coalesce(sum(n),0) from v2_troops where empire_id='%s'"%eid) or 0);ck(t1>t0,'army: training persisted (%d->%d) toast=%s'%(t0,t1,pg.inner_text('#toast')))
+        pg.wait_for_timeout(400);n_t=pg.locator('#army .tgc').count()
+        if n_t:
+            pg.click('#army [data-dep="50"]');pg.wait_for_timeout(500);ck(pg.get_attribute('#army [data-dep="50"]','aria-pressed')=='true','deploy 50% selected');ck(pg.locator('#army .tgc .bst').count()==1,'one best-target badge');ck(pg.locator('#army .tgc .tgb u').count()==n_t,'odds bar per target')
+        else:ck(True,'no targets in seed (deploy test skipped)')
         sh("""psql -X -q -d v2ui -c "insert into v2_troops(empire_id,code,n) values ('%s','infantry',400) on conflict (empire_id,code) do update set n=400; insert into v2_alliances(id,server_id,name,tag,owner_empire) select '99999999-9999-9999-9999-999999999999',server_id,'تحالف','TT','%s' from empires where id='%s' on conflict do nothing; insert into v2_alliance_members(alliance_id,empire_id) values ('99999999-9999-9999-9999-999999999999','%s'),('99999999-9999-9999-9999-999999999999','%s') on conflict do nothing" """%(eid,eid,eid,eid,e2))
         opn(pg,'ma2','#px');pg.locator('[data-pl]').first.click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_joint")!='0','army: joint pledge persisted');pg.wait_for_selector('[data-wd]',timeout=5000);pg.locator('[data-wd]').first.click();pg.wait_for_timeout(900);ck(True,'army: withdraw clicked');closeov(pg)
         # ===== التصنيفات / السياحة / الدوري =====
