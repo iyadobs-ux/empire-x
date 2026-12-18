@@ -6,6 +6,14 @@ import run
 from run import sh,shim,setup,sync_playwright
 OUT=sys.argv[1] if len(sys.argv)>1 else '/tmp/b9shots'
 ALL=[(360,800),(390,844),(412,915),(768,1024),(1440,900)];VPS=[ALL[int(os.environ['VP'])]] if 'VP' in os.environ else ALL
+
+AXEJS=os.environ.get('AXEJS','/tmp/axe/node_modules/axe-core/axe.min.js')
+def AXE(pg):
+    try:
+        if not pg.evaluate("typeof axe!=='undefined'"):pg.add_script_tag(path=AXEJS)
+        r=pg.evaluate("axe.run(document,{runOnly:['wcag2a','wcag2aa','best-practice']}).then(function(r){return r.violations.map(function(v){return{id:v.id,impact:v.impact,n:v.nodes.length,t:v.nodes.slice(0,2).map(function(x){return x.target.join(' ')+' | '+(x.any[0]&&x.any[0].message||'').slice(0,90)})}})})")
+        return r
+    except Exception as ex:return 'AXE-ERR '+str(ex)[:80]
 MEASURE="""()=>{const W=innerWidth,H=innerHeight;const r={hscroll:Math.max(document.documentElement.scrollWidth-W,0),off:[],small:[],clip:[]};
 const root=document.querySelector('.ov')||document.body;
 root.querySelectorAll('button,.btn,a,[role=button],input,select').forEach(e=>{const b=e.getBoundingClientRect();if(!b.width||!b.height)return;const cs=getComputedStyle(e);if(cs.visibility==='hidden'||cs.display==='none')return;
@@ -65,9 +73,20 @@ def main():
             if os.environ.get('B13SCR','1')=='1':
                 for nm,js in (('b13_profile',"window.__exv2.openProfile()"),('b13_econ',"window.__exv2.openEcon()"),('b13_bourse',"window.__exv2.openBourse('mkt')"),('b13_ally',"window.__exv2.openAlly()")):
                     try:
-                        pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate(js);pg.wait_for_timeout(1200);m[nm]=pg.evaluate(MEASURE);m[nm]['txt']=pg.evaluate("(document.querySelector('.ov')||document.body).innerText.slice(0,160)");pg.shot(nm)
+                        pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate(js);pg.wait_for_timeout(1200);m[nm]=pg.evaluate(MEASURE);m[nm+'_axe']=AXE(pg);m[nm]['txt']=pg.evaluate("(document.querySelector('.ov')||document.body).innerText.slice(0,160)");pg.shot(nm)
                     except Exception as ex:m[nm]='ERR '+str(ex)[:80]
                 pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
+            if os.environ.get('B13OFF','1')=='1':
+                try:
+                    m['axe_city']=AXE(pg)
+                    pg.context.set_offline(True)
+                    pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openEcon()");pg.wait_for_timeout(2500)
+                    m['offline']={'txt':pg.evaluate("document.body.innerText.slice(0,0)+((document.getElementById('offb')||document.querySelector('.errb')||document.querySelector('.toast')||{}).innerText||'NO_ERROR_UI')"),'ov':pg.evaluate("!!document.querySelector('.ov')"),'alive':pg.evaluate("!!document.querySelector('#hud')")}
+                    pg.shot('b13_offline')
+                    pg.context.set_offline(False);pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openEcon()");pg.wait_for_timeout(1500)
+                    m['offline']['recovered']=pg.evaluate("!!document.querySelector('.ov .mc')")
+                    pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})")
+                except Exception as ex:m['offline']='ERR '+str(ex)[:100];pg.context.set_offline(False)
             tabs=pg.evaluate("[].slice.call(document.querySelectorAll('#nav [data-t]')).map(function(x){return x.getAttribute('data-t')})")
             for t in tabs:
                 if t=='more':continue

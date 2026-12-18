@@ -131,3 +131,5 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .pfg{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}@media(max-width:400px){.pfg{grid-template-columns:repeat(3,1fr)}}
 .pfk{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff14;color:#ffe08a;min-width:0}.pfk b{font-size:15px;color:#fff}.pfk small{font-size:10px;color:#9fb0d8}
 .pcard{cursor:pointer}
+.btn,.tabs2 button,.tile{min-height:44px}.btn.sm{min-height:44px;min-width:44px}
+#offb{position:fixed;top:env(safe-area-inset-top,0);inset-inline:0;z-index:99999;background:#a82a1f;color:#fff;text-align:center;padding:8px 12px;font-weight:700;font-size:13px}
