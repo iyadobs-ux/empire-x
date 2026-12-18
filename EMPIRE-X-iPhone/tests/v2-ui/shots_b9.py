@@ -50,8 +50,13 @@ def main():
                 sh("psql -X -q -d v2ui -c \"insert into notifications(target,user_id,kind,title,body,ref_type,ref_id,cat) select 'player',e.user_id,'system',c.t,'نص اختبار للفئة '||c.c,'v2','t:'||c.c,c.c from empires e, (values ('build','🏗️ اكتمل البناء'),('research','🔬 اكتمل بحث'),('attack','⚔️ تعرّضت لهجوم'),('trade','💱 صفقة تجارية'),('event','🎉 حدث عالمي'),('system','⚙️ إشعار نظام')) c(c,t) where e.name='دولة المراجعة' \"")
                 try:
                     pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openNotes()");pg.wait_for_selector('.nitem');pg.wait_for_timeout(500);pg.shot('b13_notes');m['b13_notes']=pg.evaluate("[...document.querySelectorAll('.nitem')].map(function(x){return x.dataset.cat+':'+getComputedStyle(x).getPropertyValue('--nc')})")
+                    try:
+                        for pc in ('skin_gold','season_pass_1'):
+                            r=pg.evaluate("(c)=>window.__exv2.API.rpc('v2_purchase_start',{p_product:c,p_idem:window.__exv2.API.idem()}).then(function(r){return window.__exv2.API.rpc('v2_purchase_confirm',{p_id:r.id,p_receipt:r.receipt})}).then(function(){return 'ok'}).catch(function(e){return String(e.message||e)})",pc);m['b13_buy_'+pc]=r
+                        m['b13_rebuy']=pg.evaluate("window.__exv2.API.rpc('v2_purchase_start',{p_product:'skin_gold',p_idem:window.__exv2.API.idem()}).then(function(){return 'NO_ERROR'}).catch(function(e){return String(e.message||e)})")
+                    except Exception as ex2:m['b13_buy_err']=str(ex2)[:100]
                     pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openShop()");pg.wait_for_selector('.pk');pg.wait_for_timeout(600)
-                    m['b13_shop']=pg.evaluate("[...document.querySelectorAll('.pk')].map(function(x){return x.querySelector('b').textContent+'|'+x.querySelector('.pkg').textContent+'|'+x.querySelector('.pkp').textContent.trim()+'|'+x.querySelector('button').textContent})")
+                    m['b13_shop']=pg.evaluate("[...document.querySelectorAll('.pk')].map(function(x){return x.className+'|'+x.querySelector('b').textContent+'|'+x.querySelector('.pkg').textContent+'|'+x.querySelector('.pkp').textContent.trim()+'|'+x.querySelector('button').textContent})")
                     sc=pg.evaluate("(()=>{var o=document.querySelector('.ov .panel,.ov>div');var n=[...document.querySelectorAll('.ov *')].filter(e=>e.scrollHeight>e.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(e).overflowY));return n.length?n[0]:null})()")
                     for i,y in enumerate([0,1,2,3]):
                         pg.evaluate("(y)=>{var n=[...document.querySelectorAll('.ov *')].filter(e=>e.scrollHeight>e.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(e).overflowY))[0];if(n)n.scrollTop=y*n.clientHeight*.8}",y);pg.wait_for_timeout(250);pg.shot(f'b13_shop{i}')

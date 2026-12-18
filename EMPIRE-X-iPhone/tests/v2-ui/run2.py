@@ -81,7 +81,7 @@ def main():
         sh("""psql -X -q -d v2ui -c "insert into v2_troops(empire_id,code,n) values ('%s','infantry',400) on conflict (empire_id,code) do update set n=400; insert into v2_alliances(id,server_id,name,tag,owner_empire) select '99999999-9999-9999-9999-999999999999',server_id,'تحالف','TT','%s' from empires where id='%s' on conflict do nothing; insert into v2_alliance_members(alliance_id,empire_id) values ('99999999-9999-9999-9999-999999999999','%s'),('99999999-9999-9999-9999-999999999999','%s') on conflict do nothing" """%(eid,eid,eid,eid,e2))
         opn(pg,'ma2','#px');pg.locator('[data-pl]').first.click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_joint")!='0','army: joint pledge persisted');pg.wait_for_selector('[data-wd]',timeout=5000);pg.locator('[data-wd]').first.click();pg.wait_for_timeout(900);ck(True,'army: withdraw clicked');closeov(pg)
         # ===== التصنيفات / السياحة / الدوري =====
-        opn(pg,'mrk','#gt');ck(pg.locator('#gt button').count()==5,'rank: 5 categories');ck(pg.locator('.ov .row').count()>=3,'rank: rows from server')
+        opn(pg,'mrk','#gt');ck(pg.locator('#gt button').count()==5,'rank: 5 categories');ck(pg.locator('.ov .pd,.ov .rkr,.ov .row').count()>=3,'rank: rows from server')
         for c in ['eco','pol','ind','tech']:
             pg.click('#gt [data-g=%s]'%c);pg.wait_for_function("document.querySelector('#gt [data-g=%s].on')"%c);ck('#' in pg.inner_text('.ov'),'rank %s shows ranks'%c)
         noof(pg,'rank');closeov(pg)

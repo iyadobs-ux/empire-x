@@ -83,3 +83,22 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .rkn{display:grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#16224a;color:#c9d4f2;font-weight:700;font-size:13px}
 .rkr.me{background:linear-gradient(90deg,#e2b95726,#0000);border-radius:10px}.rkr.me .rkn{background:#e2b957;color:#1a1200}
 .ax{min-width:40px!important;min-height:40px!important}.urg{min-height:40px}
+
+/* ---- B13: بلاطات الوزارات ---- */
+.tile{min-height:112px;height:auto;overflow:hidden}.tile b{overflow-wrap:anywhere;font-size:13px}
+.tile small{font:600 10.5px/1.3 Cairo,sans-serif;color:#c9d4f2cc;overflow-wrap:anywhere;padding:0 4px}
+.tiles{align-items:stretch}
+
+/* ---- B13: شريط المؤشرات الحيّة + حركات ---- */
+.phero{display:flex;justify-content:space-around;gap:8px;padding:10px 8px;border-radius:14px;background:linear-gradient(180deg,#16224a88,#0a112488);border:1px solid #ffffff14;margin:2px 0}
+.hgx{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0}.hgx small{display:flex;gap:3px;align-items:center;font-size:10.5px;color:#c9d4f2;white-space:nowrap}
+.hring{--v:50;--c:#5fe0a8;position:relative;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--v)*1%),#ffffff1c 0);animation:ringin .8s ease-out}
+.hring::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#0b1330}.hring b{position:relative;font-size:12px}
+@keyframes ringin{from{transform:scale(.7) rotate(-90deg);opacity:0}to{transform:none;opacity:1}}
+.btn{transition:transform .12s,filter .12s,box-shadow .2s}.btn:active:not(:disabled){transform:scale(.95);filter:brightness(1.15)}
+.pk{transition:transform .18s,box-shadow .2s}.pk:hover{transform:translateY(-2px)}
+.ov>.frame{animation:ovin .28s cubic-bezier(.2,.9,.3,1)}@keyframes ovin{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){.hring,.ov>.frame,.pk,.btn{animation:none!important;transition:none!important}}
+#adv[data-mood=alert] .bub{border-color:#ff6a5a!important;box-shadow:0 0 16px #ff6a5a55}#adv[data-mood=happy] .bub{border-color:#5fe0a8!important;box-shadow:0 0 16px #5fe0a855}#adv[data-mood=calm] .bub{border-color:#e2b95766!important}
+#adv[data-mood=alert] .mood{color:#ff6a5a;animation:pulse 1s infinite alternate}#adv[data-mood=happy] .mood{color:#5fe0a8}
+@keyframes pulse{from{transform:scale(1)}to{transform:scale(1.25)}}
