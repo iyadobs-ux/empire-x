@@ -102,3 +102,4 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 #adv[data-mood=alert] .bub{border-color:#ff6a5a!important;box-shadow:0 0 16px #ff6a5a55}#adv[data-mood=happy] .bub{border-color:#5fe0a8!important;box-shadow:0 0 16px #5fe0a855}#adv[data-mood=calm] .bub{border-color:#e2b95766!important}
 #adv[data-mood=alert] .mood{color:#ff6a5a;animation:pulse 1s infinite alternate}#adv[data-mood=happy] .mood{color:#5fe0a8}
 @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.25)}}
+.tabs2 button,.tabs button{min-width:44px;min-height:40px}
