@@ -46,6 +46,17 @@ def main():
                 px=pg.evaluate("(()=>{var c=document.getElementById('cv'),g=c.getContext('2d'),d=g.getImageData(0,c.height*.3,c.width,Math.max(2,c.height*.3)).data,s=new Set();for(var i=0;i<d.length;i+=4*97)s.add((d[i]>>4)+','+(d[i+1]>>4)+','+(d[i+2]>>4));return s.size})()")
                 m['_city']={'fps_headless':round(fps,1),'hq_tap_opens_sheet':opened,'distinct_colors':px}
                 print('CITY',w,h,m['_city'],dbg,p)
+            if os.environ.get('B13SHOP','1')=='1':
+                sh("psql -X -q -d v2ui -c \"insert into notifications(target,user_id,kind,title,body,ref_type,ref_id,cat) select 'player',e.user_id,'system',c.t,'نص اختبار للفئة '||c.c,'v2','t:'||c.c,c.c from empires e, (values ('build','🏗️ اكتمل البناء'),('research','🔬 اكتمل بحث'),('attack','⚔️ تعرّضت لهجوم'),('trade','💱 صفقة تجارية'),('event','🎉 حدث عالمي'),('system','⚙️ إشعار نظام')) c(c,t) where e.name='دولة المراجعة' \"")
+                try:
+                    pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openNotes()");pg.wait_for_selector('.nitem');pg.wait_for_timeout(500);pg.shot('b13_notes');m['b13_notes']=pg.evaluate("[...document.querySelectorAll('.nitem')].map(function(x){return x.dataset.cat+':'+getComputedStyle(x).getPropertyValue('--nc')})")
+                    pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openShop()");pg.wait_for_selector('.pk');pg.wait_for_timeout(600)
+                    m['b13_shop']=pg.evaluate("[...document.querySelectorAll('.pk')].map(function(x){return x.querySelector('b').textContent+'|'+x.querySelector('.pkg').textContent+'|'+x.querySelector('.pkp').textContent.trim()+'|'+x.querySelector('button').textContent})")
+                    sc=pg.evaluate("(()=>{var o=document.querySelector('.ov .panel,.ov>div');var n=[...document.querySelectorAll('.ov *')].filter(e=>e.scrollHeight>e.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(e).overflowY));return n.length?n[0]:null})()")
+                    for i,y in enumerate([0,1,2,3]):
+                        pg.evaluate("(y)=>{var n=[...document.querySelectorAll('.ov *')].filter(e=>e.scrollHeight>e.clientHeight+20&&['auto','scroll'].includes(getComputedStyle(e).overflowY))[0];if(n)n.scrollTop=y*n.clientHeight*.8}",y);pg.wait_for_timeout(250);pg.shot(f'b13_shop{i}')
+                    m['b13_shop_meas']=pg.evaluate(MEASURE)
+                except Exception as ex:m['b13_err']=str(ex)[:120]
             tabs=pg.evaluate("[].slice.call(document.querySelectorAll('#nav [data-t]')).map(function(x){return x.getAttribute('data-t')})")
             for t in tabs:
                 if t=='more':continue
