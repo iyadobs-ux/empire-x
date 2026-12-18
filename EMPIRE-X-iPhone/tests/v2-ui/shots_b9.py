@@ -19,7 +19,7 @@ const root=document.querySelector('.ov')||document.body;
 root.querySelectorAll('button,.btn,a,[role=button],input,select').forEach(e=>{const b=e.getBoundingClientRect();if(!b.width||!b.height)return;const cs=getComputedStyle(e);if(cs.visibility==='hidden'||cs.display==='none')return;
  if(b.right>W+1||b.left<-1)r.off.push((e.id||e.className||e.tagName).toString().slice(0,24));
  if((b.height<36||b.width<36)&&!e.closest('canvas'))r.small.push(((e.id||e.className||e.tagName)+':'+Math.round(b.width)+'x'+Math.round(b.height)).toString().slice(0,32))});
-root.querySelectorAll('*').forEach(e=>{if(e.scrollWidth>e.clientWidth+2&&['hidden','clip'].includes(getComputedStyle(e).overflowX)&&e.clientWidth>0&&e.children.length===0&&e.textContent.trim())r.clip.push((e.className||e.tagName).toString().slice(0,24)+':'+e.textContent.trim().slice(0,14))});
+root.querySelectorAll('*').forEach(e=>{if(!e.classList.contains('srh')&&e.scrollWidth>e.clientWidth+2&&['hidden','clip'].includes(getComputedStyle(e).overflowX)&&e.clientWidth>0&&e.children.length===0&&e.textContent.trim())r.clip.push((e.className||e.tagName).toString().slice(0,24)+':'+e.textContent.trim().slice(0,14))});
 for(const k of['off','small','clip'])r[k]=[...new Set(r[k])].slice(0,8);return r}"""
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port;res={}
@@ -40,7 +40,7 @@ def main():
             pg.reload();pg.wait_for_selector('#cv');pg.wait_for_timeout(1500)
             m={}
             def meas(name):
-                pg.wait_for_timeout(500);pg.shot(name);m[name]=pg.evaluate(MEASURE)
+                pg.wait_for_timeout(500);pg.shot(name);m[name]=pg.evaluate(MEASURE);m[name+'_axe']=AXE(pg)
             meas('05_city')
             if os.environ.get('EVOLVE','1')=='1':
                 sh("psql -X -q -d v2ui -c \"update buildings set level=case code when 'hq' then 20 when 'treasury' then 12 when 'market' then 9 when 'farm' then 7 when 'lumberyard' then 6 when 'quarry' then 5 when 'mine' then 8 when 'warehouse' then 6 when 'barracks' then 11 when 'energy_plant' then 14 when 'water_well' then 3 when 'pharmacy' then 6 else level end\"")
