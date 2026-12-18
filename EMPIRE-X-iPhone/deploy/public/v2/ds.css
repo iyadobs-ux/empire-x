@@ -133,3 +133,15 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .pcard{cursor:pointer}
 .btn,.tabs2 button,.tile{min-height:44px}.btn.sm{min-height:44px;min-width:44px}
 #offb{position:fixed;top:env(safe-area-inset-top,0);inset-inline:0;z-index:99999;background:#a82a1f;color:#fff;text-align:center;padding:8px 12px;font-weight:700;font-size:13px}
+
+/* ---- B13: تقرير المعركة ---- */
+.brp{max-width:420px;margin:auto;align-self:center;gap:10px;text-align:center}
+.bhd{display:flex;flex-direction:column;align-items:center;gap:4px;padding:16px 8px;border-radius:14px;animation:bpop .5s cubic-bezier(.2,1.4,.4,1)}
+.brp.win .bhd{background:radial-gradient(circle at 50% 0,#e2b95755,#0000 70%);color:#ffe27a}.brp.lose .bhd{background:radial-gradient(circle at 50% 0,#ff6a5a44,#0000 70%);color:#ff8a7a}
+.bhd b{font-size:30px;letter-spacing:1px}.bhd small{color:#c9d4f2}.bic{filter:drop-shadow(0 0 14px currentColor)}
+@keyframes bpop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+.bvs{display:flex;align-items:center;gap:8px}.bbar{flex:1;height:14px;border-radius:8px;background:#ff6a5a66;overflow:hidden}.bbar i{display:block;height:100%;background:linear-gradient(90deg,#5aa9ff,#7aeaff);border-radius:8px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}
+.bpa{color:#7aeaff;font-weight:800}.bpd{color:#ff8a7a;font-weight:800}.bvl{display:flex;justify-content:space-between;color:#9fb0d8}
+.bchs{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}.bch{padding:4px 10px;border-radius:12px;background:#ffffff12;font-size:12px}.bch.gain{background:#2f8f5b44;color:#9dffc4}.bch.loss{background:#a82a1f44;color:#ffb0a6}
+@media(prefers-reduced-motion:reduce){.bhd,.bbar i{animation:none!important;transition:none!important}}
+.advgo{margin-top:6px;align-self:flex-start}#adv .bub{display:flex;flex-direction:column}

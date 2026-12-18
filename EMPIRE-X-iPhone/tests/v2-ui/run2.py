@@ -95,6 +95,11 @@ def main():
         for c in ['eco','pol','ind','tech']:
             pg.click('#gt [data-g=%s]'%c);pg.wait_for_function("document.querySelector('#gt [data-g=%s].on')"%c);ck('#' in pg.inner_text('.ov'),'rank %s shows ranks'%c)
         noof(pg,'rank');closeov(pg)
+        for w,ap,dp in ((True,1200,800),(False,500,1500)):
+            pg.evaluate("(a)=>window.__exv2.battleReport({win:a[0],att_power:a[1],def_power:a[2],loot:a[0]?{gold:555}:{},att_loss:{infantry:3},def_loss:{archer:9}},'خصم')",[w,ap,dp]);pg.wait_for_timeout(1400)
+            r=pg.evaluate("({cls:document.querySelector('.brp').className,w:document.querySelector('.bbar i').style.width,t:document.querySelector('.brp').innerText})")
+            ck(('win' in r['cls'].split()) if w else ('lose' in r['cls'].split()),'battle report %s banner'%('win' if w else 'loss'));ck(r['w']==('60%' if w else '25%'),'battle report power bar %s'%r['w'])
+            ck('3' in r['t'] and '9' in r['t'] and (('555' in r['t']) if w else True),'battle report loot/losses shown');pg.click('#brx');ck(pg.locator('.brp').count()==0,'battle report closes')
         pg.click('#hud .pcard');pg.wait_for_selector('.pfk',timeout=6000);pg.wait_for_timeout(500)
         rr=pg.evaluate("Promise.all(['mil','eco','pol','ind','tech'].map(function(c){return window.__exv2.API.rpc('v2_rank_state',{p_cat:c})})).then(function(a){return{srv:a.map(function(x){return String(x.me.rank)+'/'+String(x.total)}),dom:[].slice.call(document.querySelectorAll('.pfk')).map(function(e){return e.querySelector('b').textContent.replace('#','')+'/'+e.querySelector('small').textContent.split('/')[1].trim()}),name:document.querySelector('.pfn').textContent}})")
         ck(rr['dom']==rr['srv'],'profile: 5 ranks match server (%s)'%rr['dom']);ck(len(rr['name'])>0,'profile: name shown');closeov(pg)
