@@ -142,7 +142,7 @@ def run(**kw):
                 g=[p for p in P if p['a']==nm]
                 if g:by[nm]=dict(n=len(g),levels=lvs(g),hq=S([p['lv']['hq'] for p in g])['med'],iron_med=round(S([p['res']['iron'] for p in g])['med']),starved=round(sum(p['res']['iron']<1000 for p in g)/len(g),2))
             pv=prev.get(d+1-30);gain=round(st.median([sum(p['lv'].values())-x for p,x in zip(P,pv)]),1) if pv else None
-            gainfl=round(st.median([sum(p['lv'].values())-x for p,x in zip(P,pv) if p['a']=='free_low']),1) if pv else None
+            gainfl=(round(st.median([sum(p['lv'].values())-x for p,x in zip(P,pv) if p['a']=='free_low'] or [0]),1) if pv else None)
             try:cor=round(st.correlation([p['sp'] for p in P],[sum(p['lv'].values()) for p in P]),3)
             except Exception:cor=None
             out[d+1]=dict(levels=S([sum(p['lv'].values()) for p in P]),hq=S([p['lv']['hq'] for p in P]),content_left=round(sum(p['lv']['hq']<lvcap(d) for p in P)/N,3),
