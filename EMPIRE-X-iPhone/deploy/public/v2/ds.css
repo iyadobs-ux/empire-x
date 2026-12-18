@@ -82,3 +82,4 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .rkr{display:flex;align-items:center;gap:10px;padding:8px 6px;border-bottom:1px solid #ffffff10}
 .rkn{display:grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#16224a;color:#c9d4f2;font-weight:700;font-size:13px}
 .rkr.me{background:linear-gradient(90deg,#e2b95726,#0000);border-radius:10px}.rkr.me .rkn{background:#e2b957;color:#1a1200}
+.ax{min-width:40px!important;min-height:40px!important}.urg{min-height:40px}
