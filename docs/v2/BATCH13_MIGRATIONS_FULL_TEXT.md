@@ -1,8 +1,8 @@
-# نصوص 0140 و0141 والتراجع والمصالحة — كاملة (محدّثة بعد التدقيق الخصومي، غير مطبقة)
+# نصوص 0140 و0141 والتراجع والمصالحة — كاملة (الجولة 2: تبريد الحلفاء السابقين، سقف تأثير الحساب في الوسيط، إجراء إلغاء العروض المفتوحة، young=28 يومًا؛ غير مطبقة)
 
 ## 0140 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0140_v2_econ_closure_DRAFT.sql`  
-SHA-256: `ae10d934c09bfa6b9921b0ca27b16952a1e05fa8c995128d7027715dcc45b643`
+SHA-256: `43489712e4a13b2f9221b51ed4a7d70b3c3d2a3aa6d203baf50fb107cabdeecf`
 ```sql
 -- 0140 (مسودة محلية — لا تُطبَّق على Staging/Production دون موافقة المالك الصريحة)
 -- إغلاق الاقتصاد (الدفعة 13): (1) سقف هزائم مؤثرة لكل مدافع خلال 72س، (2) حديد صيانة متدرج حسب مجموع المستويات،
@@ -17,7 +17,8 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
- ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14')   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14'),   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
 create table if not exists public.v2_econ_state (
@@ -66,6 +67,27 @@ begin
 end $$;
 revoke all on function public.v2_econ_settle(uuid) from public, anon, authenticated;
 
+-- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا كي لا يعطّل حذف الإمبراطوريات). يُسجَّل دائمًا (مستقل عن العلم) كي يكون التاريخ جاهزًا عند التفعيل.
+create table if not exists public.v2_ally_history (
+  id bigserial primary key, empire_id uuid not null, alliance_id uuid not null, joined_at timestamptz not null, left_at timestamptz not null default now());
+create index if not exists v2_ally_history_emp on public.v2_ally_history (empire_id, left_at desc);
+alter table public.v2_ally_history enable row level security;
+revoke all on public.v2_ally_history from public, anon, authenticated;
+create or replace function public.v2_ally_history_trg() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); return old; end $$;
+revoke all on function public.v2_ally_history_trg() from public, anon, authenticated;
+drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
+create trigger v2_ally_history_trg after delete on public.v2_alliance_members for each row execute function public.v2_ally_history_trg();
+-- هل كان a وb عضوين معًا في تحالف وانتهى ذلك (غادر أحدهما أو كلاهما) خلال الساعات الأخيرة؟ (الاثنان الحاليان في نفس التحالف = ALLIED_TARGET في النواة)
+create or replace function public.v2_ally_cooldown(a uuid, b uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  with s as (select empire_id, alliance_id, joined_at, null::timestamptz as left_at from v2_alliance_members where empire_id in (a, b)
+             union all select empire_id, alliance_id, joined_at, left_at from v2_ally_history where empire_id in (a, b))
+  select exists (select 1 from s x join s y on x.alliance_id = y.alliance_id and x.empire_id = a and y.empire_id = b
+    where greatest(x.joined_at, y.joined_at) <= least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity'))
+      and least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity')) > now() - make_interval(hours => v2_num('v2.guard_ally_cooldown_h',72)::int)
+      and least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity')) <> 'infinity') $$;
+revoke all on function public.v2_ally_cooldown(uuid,uuid) from public, anon, authenticated;
+
 -- نفس جسم v2_settle_at (0126) + استدعاء v2_econ_settle في النهاية
 create or replace function public.v2_settle_at(p_empire uuid, p_now timestamptz) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -101,6 +123,11 @@ begin
      and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.econ_young_target_days',14)::int)) then
     raise exception 'TARGET_YOUNG';
   end if;
+  if v2_num('v2.guard_ally_cooldown_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid
+     and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
+     and v2_ally_cooldown(eid, p_target) then
+    raise exception 'GUARD_ALLY_COOLDOWN';
+  end if;
   if v2_num('v2.econ_defeat_cap_on',0) = 1 and uid is not null and eid is not null and p_target is not null and p_target <> eid
      and p_idem is not null and length(p_idem) >= 8
      and not exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem) then
@@ -112,12 +139,11 @@ begin
 end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
 commit;
-
 ```
 
 ## rollback 0140
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0140.sql`  
-SHA-256: `6bd6aed4cee1c080e6b2aea6196c1672cbb3c552f3b4e9b32fe14307b4e5a070`
+SHA-256: `90335b84faf2cc1ba09bc68e69a7f7f90c9692cf7c9bd3e388ecf8ee5ea23553`
 ```sql
 -- تراجع 0140: يعيد v2_attack الأصلية (0131) وv2_settle_at (0126) ويزيل الأعلام والحالة. صارم: أي فشل يُلغي المعاملة.
 begin;
@@ -131,6 +157,9 @@ begin
   perform v2_treasury_sink(p_empire);
 end $$;
 revoke all on function public.v2_settle_at(uuid, timestamptz) from public, anon, authenticated;
+drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
+drop function if exists public.v2_ally_history_trg();
+drop function if exists public.v2_ally_cooldown(uuid,uuid);
 drop function if exists public.v2_econ_settle(uuid);
 drop function if exists public.v2_econ_defeats_recent(uuid);
 drop function if exists public.v2_attack(uuid,jsonb,text);
@@ -139,15 +168,15 @@ do $$ begin
   alter function public.v2_attack_core(uuid,jsonb,text) rename to v2_attack;
 end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
+-- v2_ally_history (سجل مغادرة إلحاقي) تبقى أيضًا عمدًا؛ المشغّل يُزال فيتوقف التسجيل حتى إعادة التطبيق.
 -- v2_econ_state تبقى عمدًا (محمية بـRLS وبلا صلاحيات): تمنع إعادة منح حزمة البداية بعد تراجع ثم إعادة تطبيق. إزالتها يدويًا فقط بقرار المالك.
-delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.econ_young_target_days');
+delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.econ_young_target_days','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h');
 commit;
-
 ```
 
 ## 0141 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0141_v2_econ_exploit_guard_DRAFT.sql`  
-SHA-256: `27e009da97df79690fa6c6c3dcab6dd0891597337c92357e4ac08e54f8de07f2`
+SHA-256: `68ffdcfcef5eb1af1ef0078884bafbd28d4af1afbeb9d376a5b137c15ecf46b7`
 ```sql
 -- 0141 (مسودة محلية — لا تُطبَّق على Staging/Production دون موافقة المالك الصريحة)
 -- حارس استغلال الاقتصاد (الدفعة 13): يسدّ ثغرة نقل القيمة من حسابات جديدة (alt) إلى حساب رئيسي عبر التجارة والمساعدة (انظر BATCH13_MULTIACCOUNT_AUDIT.md).
@@ -159,12 +188,13 @@ SHA-256: `27e009da97df79690fa6c6c3dcab6dd0891597337c92357e4ac08e54f8de07f2`
 begin;
 insert into public.game_settings (key,value) values
  ('v2.guard_trade_on','0'),('v2.guard_aid_on','0'),('v2.guard_price_on','0'),('v2.guard_relay_on','0'),('v2.guard_starter_lock_on','0'),
- ('v2.guard_young_days','14'),            -- «حديث» = عمر الإمبراطورية أقل من هذا (أو تحت الحماية)
+ ('v2.guard_young_days','28'),            -- «حديث» = عمر الإمبراطورية أقل من هذا (أو تحت الحماية). 28 يومًا بموافقة المالك (اختبار محلي)
  ('v2.guard_young_daily_cap','1000'),     -- سقف قيمة تجارة+مساعدة/24س لكل طرف حديث (0 = حظر كامل)
  ('v2.guard_young_total_cap','5000'),     -- سقف إجمالي طوال فترة الحداثة
  ('v2.guard_young_offer_pct','0.3'),      -- أقصى حجم عرض للبائع الحديث كنسبة من مخزونه
  ('v2.guard_lock_days','14'),             -- قفل حديد الحزمة بعد منحها
  ('v2.guard_price_factor','1.5'),         -- السعر ضمن [مرجع/عامل, مرجع×عامل]
+ ('v2.guard_price_party_cap','2'),        -- أقصى عدد عيّنات لكل حساب (كبائع وكمشترٍ على حدة) في وسيط المرجع
  ('v2.guard_price_min_samples','5'),('v2.guard_price_min_parties','6'),      -- أقل صفقات مباعة (7 أيام) لاعتماد الوسيط كمرجع
  ('v2.guard_relay_h','48'),('v2.guard_relay_min','1500'),('v2.guard_relay_free','1500')
 on conflict (key) do nothing;
@@ -205,7 +235,8 @@ insert into public.v2_guard_msgs (code,ar,en) values
  ('GUARD_PRICE_BAND','السعر بعيد عن سعر السوق','Price is too far from the market price'),
  ('GUARD_RELAY','لا يمكن إعادة تمرير موارد وصلت من حسابات جديدة','Resources received from new accounts cannot be forwarded yet'),
  ('GUARD_STARTER_LOCK','حديد حزمة البداية مقفل مؤقتًا','Starter-pack iron is temporarily locked'),
- ('GUARD_OFFER_SIZE','حجم العرض كبير جدًا نسبةً لمخزونك','Offer too large relative to your stock')
+ ('GUARD_OFFER_SIZE','حجم العرض كبير جدًا نسبةً لمخزونك','Offer too large relative to your stock'),
+ ('GUARD_ALLY_COOLDOWN','لا يمكن مهاجمة عضو تحالف سابق قبل مرور فترة التبريد','You cannot attack a former alliance member until the cooldown ends')
 on conflict (code) do update set ar=excluded.ar, en=excluded.en;
 
 -- ===== مساعدات =====
@@ -214,7 +245,7 @@ create or replace function public.v2_guard_ref(p_res text) returns numeric langu
 -- 'protected' | 'young' | null
 create or replace function public.v2_guard_young(p_e uuid) returns text language sql stable security definer set search_path = public, pg_temp as $$
   select case when es.protection_state = 'active' then 'protected'
-              when now() < e.created_at + make_interval(days => v2_num('v2.guard_young_days',14)::int) then 'young' end
+              when now() < e.created_at + make_interval(days => v2_num('v2.guard_young_days',28)::int) then 'young' end
   from empires e left join empire_state es on es.empire_id = e.id where e.id = p_e $$;
 create or replace function public.v2_guard_lock(p_xor uuid, p_yor uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare a uuid := least(p_xor, p_yor); b uuid := greatest(p_xor, p_yor);
@@ -251,17 +282,18 @@ create or replace function public.v2_guard_locked_iron(p_e uuid) returns numeric
       and now() < s.starter_granted_at + make_interval(days => v2_num('v2.guard_lock_days',14)::int)), 0) $$;
 -- سعر مرجعي للوحدة: وسيط الصفقات «النظيفة» المباعة خلال 7 أيام، مقيَّد بـ[0.75,1.34]× السعر الثابت (يُرجَع الثابت إن لم تكفِ العيّنات).
 -- الصفقة النظيفة (ضد التلاعب بالوسيط): الطرفان ناضجان وقت الإغلاق، ليسا حليفين، ولا يشتركان في جهاز. ويُشترط ≥ guard_price_min_parties حسابًا مختلفًا (بائعًا+مشتريًا) بين العيّنات.
--- (حسابان متواطئان أو حلقة صغيرة أو حسابات حديثة لا تحرّك المرجع؛ حلقة ≥6 حسابات ناضجة تحرّكه حتى الحد 1.34 فقط، وهم غير مقيّدين أصلًا.)
+-- سقف تأثير الحساب: كل حساب يساهم بعيّنتين كحدٍّ أقصى (كبائع وكمشترٍ) فلا تُغرق حلقةٌ صغيرة نافذة الـ25. (حسابان متواطئان أو حلقة صغيرة أو حسابات حديثة لا تحرّك المرجع؛ حلقة ≥6 حسابات ناضجة تحرّكه حتى الحد 1.34 فقط، وهم غير مقيّدين أصلًا.)
 create or replace function public.v2_guard_ref_price(p_res text) returns numeric language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r numeric := v2_guard_ref(p_res); m numeric; c int; np int; yd interval := make_interval(days => v2_num('v2.guard_young_days',14)::int);
+declare r numeric := v2_guard_ref(p_res); m numeric; c int; np int; yd interval := make_interval(days => v2_num('v2.guard_young_days',28)::int);
 begin
-  with t as (
-    select o.price_gold, o.n, o.seller, o.buyer from (
+  with c as (
+    select o.price_gold, o.n, o.seller, o.buyer, o.closed_at from (
       select * from v2_trade_offers where res = p_res and status = 'sold' and closed_at > now() - interval '7 days' order by closed_at desc limit 100) o
     join empires es on es.id = o.seller join empires eb on eb.id = o.buyer
     where es.created_at <= o.closed_at - yd and eb.created_at <= o.closed_at - yd
-      and not v2_allied(o.seller, o.buyer) and not v2_same_device(o.seller, o.buyer)
-    order by o.closed_at desc limit 25)
+      and not v2_allied(o.seller, o.buyer) and not v2_same_device(o.seller, o.buyer)),
+  r2 as (select c.*, row_number() over (partition by seller order by closed_at desc) rs, row_number() over (partition by buyer order by closed_at desc) rb from c),
+  t as (select price_gold, n, seller, buyer from r2 where rs <= v2_num('v2.guard_price_party_cap',2) and rb <= v2_num('v2.guard_price_party_cap',2) order by closed_at desc limit 25)
   select count(*), percentile_cont(0.5) within group (order by price_gold::numeric / n),
          (select count(*) from (select seller from t union select buyer from t) z) into c, m, np from t;
   if c >= v2_num('v2.guard_price_min_samples',5) and np >= v2_num('v2.guard_price_min_parties',6) and m is not null then return least(r * 1.34, greatest(r * 0.75, m)); end if;
@@ -271,6 +303,31 @@ create or replace function public.v2_guard_price_ok(p_res text, p_n bigint, p_pr
   select (p_price::numeric / p_n) between v2_guard_ref_price(p_res) / v2_num('v2.guard_price_factor',1.5) and v2_guard_ref_price(p_res) * v2_num('v2.guard_price_factor',1.5) $$;
 revoke all on function public.v2_guard_ref(text), public.v2_guard_young(uuid), public.v2_guard_lock(uuid,uuid), public.v2_guard_cap(uuid,numeric), public.v2_guard_taint(uuid),
   public.v2_guard_relay(uuid,numeric), public.v2_guard_locked_iron(uuid), public.v2_guard_ref_price(text), public.v2_guard_price_ok(text,bigint,bigint) from public, anon, authenticated;
+
+-- ===== إجراء تفعيل الحماية: إلغاء العروض المفتوحة القائمة مع إعادة الضمان كاملًا (إدارة/service_role فقط، مستقل عن الأعلام) =====
+-- p_mode: 'young' = عروض البائعين الحديثين/المحميين فقط، 'all' = كل العروض المفتوحة. p_apply=false (الافتراضي) معاينة بلا أي تعديل.
+-- الإرجاع للبائع بلا سقف مخزن (لا يضيع شيء حتى لو امتلأ المخزن)؛ كل عرض يُقفل بـFOR UPDATE بنفس ترتيب الشراء (العرض أولًا) فلا تشابك، ومن اشتراه مسبقًا يُتخطّى.
+create or replace function public.v2_econ_cancel_open_offers(p_mode text default 'young', p_apply boolean default false) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare o v2_trade_offers; ids bigint[]; i bigint; canc int := 0; skip int := 0; esc jsonb := '{}'::jsonb; cand int; cand_esc jsonb;
+begin
+  if p_mode not in ('young','all') then raise exception 'BAD_MODE'; end if;
+  select coalesce(array_agg(t.id order by t.id), '{}') into ids from v2_trade_offers t where t.status = 'open' and (p_mode = 'all' or v2_guard_young(t.seller) is not null);
+  cand := coalesce(array_length(ids, 1), 0);
+  select coalesce(jsonb_object_agg(res, n), '{}') into cand_esc from (select res, sum(n) n from v2_trade_offers where id = any(ids) group by res) z;
+  if not p_apply then return jsonb_build_object('mode', p_mode, 'applied', false, 'candidates', cand, 'escrow', cand_esc); end if;
+  foreach i in array ids loop
+    select * into o from v2_trade_offers where id = i for update;
+    if not found or o.status <> 'open' then skip := skip + 1; continue; end if;
+    update empire_resources set amount = amount + o.n where empire_id = o.seller and res_code = o.res;
+    if not found then raise exception 'ESCROW_RETURN_FAILED'; end if;
+    update v2_trade_offers set status = 'cancelled', closed_at = now() where id = o.id;
+    insert into v2_guard_flow (kind, party, res, n) values ('admin_cancel', o.seller, o.res, o.n);
+    canc := canc + 1; esc := jsonb_set(esc, array[o.res], to_jsonb(coalesce((esc->>o.res)::numeric, 0) + o.n));
+  end loop;
+  return jsonb_build_object('mode', p_mode, 'applied', true, 'candidates', cand, 'cancelled', canc, 'skipped_already_closed', skip, 'escrow_returned', esc);
+end $$;
+revoke all on function public.v2_econ_cancel_open_offers(text,boolean) from public, anon, authenticated;
+grant execute on function public.v2_econ_cancel_open_offers(text,boolean) to service_role;
 
 -- ===== إعادة تسمية النوى (مرة واحدة) =====
 do $$ begin
@@ -345,12 +402,11 @@ end $$;
 revoke all on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) from public, anon;
 grant execute on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) to authenticated, service_role;
 commit;
-
 ```
 
 ## rollback 0141
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0141.sql`  
-SHA-256: `af9d7adfee8d69ac845c80dc721429dc4003e9c57580c2be2ad2b8d095df60b8`
+SHA-256: `18da822217033f31b55b8d078378446b76efa947857570abd56d8e5531b9f751`
 ```sql
 -- تراجع 0141: يعيد v2_trade_post/v2_trade_buy/v2_aid_send الأصلية، ويزيل الأعلام والمساعدات والرسائل. صارم: أي فشل يُلغي المعاملة.
 -- v2_guard_flow (سجل إلحاقي) تبقى عمدًا: إعادة التطبيق تستأنف السقوف دون «تصفير» تاريخ التدفقات. إزالتها يدويًا بقرار المالك.
@@ -367,6 +423,7 @@ do $$ begin
 end $$;
 revoke all on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) from public, anon;
 grant execute on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) to authenticated, service_role;
+drop function if exists public.v2_econ_cancel_open_offers(text,boolean);
 drop function if exists public.v2_guard_price_ok(text,bigint,bigint);
 drop function if exists public.v2_guard_ref_price(text);
 drop function if exists public.v2_guard_locked_iron(uuid);
@@ -378,9 +435,8 @@ drop function if exists public.v2_guard_young(uuid);
 drop function if exists public.v2_guard_ref(text);
 drop table if exists public.v2_guard_msgs;
 -- v2_guard_flow_ro (دالة المشغّل الإلحاقي) تبقى مع الجدول.
-delete from public.game_settings where key like 'v2.guard\_%';
+delete from public.game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally\_cooldown%';  -- أعلام التبريد تخص 0140
 commit;
-
 ```
 
 ## مصالحة الاستعادة
@@ -481,5 +537,4 @@ commit;
 \echo === معاينة فقط: لم يتغيّر شيء (أضف -v apply=1 للتطبيق) ===
 rollback;
 \endif
-
 ```

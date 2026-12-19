@@ -10,6 +10,9 @@ begin
   perform v2_treasury_sink(p_empire);
 end $$;
 revoke all on function public.v2_settle_at(uuid, timestamptz) from public, anon, authenticated;
+drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
+drop function if exists public.v2_ally_history_trg();
+drop function if exists public.v2_ally_cooldown(uuid,uuid);
 drop function if exists public.v2_econ_settle(uuid);
 drop function if exists public.v2_econ_defeats_recent(uuid);
 drop function if exists public.v2_attack(uuid,jsonb,text);
@@ -18,6 +21,7 @@ do $$ begin
   alter function public.v2_attack_core(uuid,jsonb,text) rename to v2_attack;
 end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
+-- v2_ally_history (سجل مغادرة إلحاقي) تبقى أيضًا عمدًا؛ المشغّل يُزال فيتوقف التسجيل حتى إعادة التطبيق.
 -- v2_econ_state تبقى عمدًا (محمية بـRLS وبلا صلاحيات): تمنع إعادة منح حزمة البداية بعد تراجع ثم إعادة تطبيق. إزالتها يدويًا فقط بقرار المالك.
-delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.econ_young_target_days');
+delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.econ_young_target_days','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h');
 commit;

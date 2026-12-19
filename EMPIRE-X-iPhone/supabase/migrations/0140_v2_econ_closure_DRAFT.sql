@@ -11,7 +11,8 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
- ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14')   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14'),   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
 create table if not exists public.v2_econ_state (
@@ -60,6 +61,27 @@ begin
 end $$;
 revoke all on function public.v2_econ_settle(uuid) from public, anon, authenticated;
 
+-- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا كي لا يعطّل حذف الإمبراطوريات). يُسجَّل دائمًا (مستقل عن العلم) كي يكون التاريخ جاهزًا عند التفعيل.
+create table if not exists public.v2_ally_history (
+  id bigserial primary key, empire_id uuid not null, alliance_id uuid not null, joined_at timestamptz not null, left_at timestamptz not null default now());
+create index if not exists v2_ally_history_emp on public.v2_ally_history (empire_id, left_at desc);
+alter table public.v2_ally_history enable row level security;
+revoke all on public.v2_ally_history from public, anon, authenticated;
+create or replace function public.v2_ally_history_trg() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
+begin insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); return old; end $$;
+revoke all on function public.v2_ally_history_trg() from public, anon, authenticated;
+drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
+create trigger v2_ally_history_trg after delete on public.v2_alliance_members for each row execute function public.v2_ally_history_trg();
+-- هل كان a وb عضوين معًا في تحالف وانتهى ذلك (غادر أحدهما أو كلاهما) خلال الساعات الأخيرة؟ (الاثنان الحاليان في نفس التحالف = ALLIED_TARGET في النواة)
+create or replace function public.v2_ally_cooldown(a uuid, b uuid) returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  with s as (select empire_id, alliance_id, joined_at, null::timestamptz as left_at from v2_alliance_members where empire_id in (a, b)
+             union all select empire_id, alliance_id, joined_at, left_at from v2_ally_history where empire_id in (a, b))
+  select exists (select 1 from s x join s y on x.alliance_id = y.alliance_id and x.empire_id = a and y.empire_id = b
+    where greatest(x.joined_at, y.joined_at) <= least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity'))
+      and least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity')) > now() - make_interval(hours => v2_num('v2.guard_ally_cooldown_h',72)::int)
+      and least(coalesce(x.left_at, 'infinity'), coalesce(y.left_at, 'infinity')) <> 'infinity') $$;
+revoke all on function public.v2_ally_cooldown(uuid,uuid) from public, anon, authenticated;
+
 -- نفس جسم v2_settle_at (0126) + استدعاء v2_econ_settle في النهاية
 create or replace function public.v2_settle_at(p_empire uuid, p_now timestamptz) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
@@ -94,6 +116,11 @@ begin
      and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
      and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.econ_young_target_days',14)::int)) then
     raise exception 'TARGET_YOUNG';
+  end if;
+  if v2_num('v2.guard_ally_cooldown_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid
+     and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
+     and v2_ally_cooldown(eid, p_target) then
+    raise exception 'GUARD_ALLY_COOLDOWN';
   end if;
   if v2_num('v2.econ_defeat_cap_on',0) = 1 and uid is not null and eid is not null and p_target is not null and p_target <> eid
      and p_idem is not null and length(p_idem) >= 8

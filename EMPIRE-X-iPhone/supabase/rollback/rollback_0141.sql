@@ -13,6 +13,7 @@ do $$ begin
 end $$;
 revoke all on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) from public, anon;
 grant execute on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) to authenticated, service_role;
+drop function if exists public.v2_econ_cancel_open_offers(text,boolean);
 drop function if exists public.v2_guard_price_ok(text,bigint,bigint);
 drop function if exists public.v2_guard_ref_price(text);
 drop function if exists public.v2_guard_locked_iron(uuid);
@@ -24,5 +25,5 @@ drop function if exists public.v2_guard_young(uuid);
 drop function if exists public.v2_guard_ref(text);
 drop table if exists public.v2_guard_msgs;
 -- v2_guard_flow_ro (دالة المشغّل الإلحاقي) تبقى مع الجدول.
-delete from public.game_settings where key like 'v2.guard\_%';
+delete from public.game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally\_cooldown%';  -- أعلام التبريد تخص 0140
 commit;

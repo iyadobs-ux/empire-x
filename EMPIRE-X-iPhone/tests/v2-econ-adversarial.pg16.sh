@@ -82,26 +82,27 @@ ok "$(as $UA1 "select v2_trade_buy($o)" | code)" GUARD_DAILY_CAP "السقف ي�
 # ================= (2) ما بعد نافذة 14 يومًا =================
 echo "## 2) after the 14-day window"
 R; ALLON; ally $UA1 $UA2
-V "update empires set created_at=now()-interval '13 days 23 hours 59 minutes' where id='$EA1'; update v2_econ_state set starter_granted_at=null" >/dev/null
+V "update empires set created_at=now()-interval '27 days 23 hours 59 minutes' where id='$EA1'; update v2_econ_state set starter_granted_at=null" >/dev/null
 ok "$(as $UA1 "select v2_aid_send('$EM1','iron',7000)" | code)" GUARD_DAILY_CAP "قبل النافذة بدقيقة: aid محظور"
 ok "$(as $UA1 "select v2_trade_post('iron',35000,70000)" | code)" GUARD_DAILY_CAP "قبل النافذة بدقيقة: trade محظور"
-V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'" >/dev/null
+V "update empires set created_at=now()-interval '28 days 1 minute' where id='$EA1'" >/dev/null
 # (أ) alt لم تُمنح حزمته قط (نافذة المنح انتهت) = ناضج تمامًا
 IA=$(IR $EA1 iron); IM=$(IR $EM1 iron); GM=$(IR $EM1 gold)
-ok "$(as $UA1 "select v2_aid_send('$EM1','iron',7000)" | okc)" 1 "بعد 14د+1د: aid 20% من الرصيد (7000) يمر"
+ok "$(as $UA1 "select v2_aid_send('$EM1','iron',7000)" | okc)" 1 "بعد 28د+1د: aid 20% من الرصيد (7000) يمر"
 d1=7000
 as $UA1 "select v2_trade_post('iron',28000,37334)" >/dev/null; o=$(V "select max(id) from v2_trade_offers where seller='$EA1'")
-ok "$(as $UM1 "select v2_trade_buy($o)" | okc)" 1 "بعد 14د+1د: بيع 28000 حديد بسعر 1.333 للوحدة"
+ok "$(as $UM1 "select v2_trade_buy($o)" | okc)" 1 "بعد 28د+1د: بيع 28000 حديد بسعر 1.333 للوحدة"
 gain=$(( $(IR $EM1 iron) - IM - ( GM - $(IR $EM1 gold) )/2 ))
-m "alt بعمر 14د+1د: المنقول في اليوم الأول = 7000 aid + 28000 تجارة؛ صافي ربح الحساب الرئيسي iron-eq = $gain؛ المخزون المنقول كله = $((IA - $(IR $EA1 iron))) من $IA"
+m "alt بعمر 28د+1د: المنقول في اليوم الأول = 7000 aid + 28000 تجارة؛ صافي ربح الحساب الرئيسي iron-eq = $gain؛ المخزون المنقول كله = $((IA - $(IR $EA1 iron))) من $IA"
 ge "$gain" 16000 "بعد النافذة لا حد فعلي: صافي ≥ 16000 والمخزون كله ينتقل في يوم واحد (مقابل ≤1000 قبلها)"
 ok "$(IR $EA1 iron)" 0 "المخزون كله (35000) انتقل في يوم واحد"
 # (ب) الحزمة مُنحت متأخرًا (يوم 13) => قفل حتى يوم 27
 R; ALLON; ally $UA1; V "update empires set created_at=now()-interval '13 days' where id='$EA1'; update empire_resources set amount=25000 where empire_id='$EA1' and res_code='iron'" >/dev/null
 V "select v2_settle_at('$EA1', now())" >/dev/null; ok "$(V "select count(*) from v2_econ_state where empire_id='$EA1' and starter_granted_at is not null")" 1 "حزمة متأخرة (يوم 13) مُنحت"
-V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'; update v2_econ_state set starter_granted_at=now()-interval '1 day' where empire_id='$EA1'" >/dev/null
+ON v2.guard_young_days 14; V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'; update v2_econ_state set starter_granted_at=now()-interval '1 day' where empire_id='$EA1'" >/dev/null
 ok "$(as $UA1 "select v2_trade_post('iron',25001,50002)" | code)" GUARD_STARTER_LOCK "حزمة منحت يوم 13: القفل يمتد بعد انتهاء الحداثة (حتى يوم 27)"
 as $UA1 "select v2_trade_post('iron',25000,50000)" | grep -q '"id"'; ok "$?" 0 "ما فوق الحزمة (25000) يُباع"
+ON v2.guard_young_days 28
 # (ج) إعفاء الصيانة: الحديد يُصرف بعد 14د (التكلفة تُخصم من رصيد alt)
 R; V "update game_settings set value='1'::jsonb where key='v2.econ_iron_on'; update empires set created_at=now()-interval '14 days 5 hours' where id='$EA1'; update v2_econ_state set iron_settled_at=now()-interval '5 hours'" >/dev/null
 V "insert into v2_econ_state(empire_id,iron_settled_at) values ('$EA1',now()-interval '5 hours') on conflict (empire_id) do update set iron_settled_at=excluded.iron_settled_at" >/dev/null
@@ -166,7 +167,7 @@ r=$(hit 0 3); l=$(lootiron "$r"); m "alt عمره 3 أيام وأنهى حماي
 R; ALLON; ON v2.econ_young_target_on 1; V "update empires set created_at=now()-interval '3 days' where id='$EA1'" >/dev/null
 ok "$(hit 0 3 | code)" TARGET_YOUNG "العلم الجديد يمنع نهب الحديث"
 ok "$(V "select count(*) from v2_battles")" 0 "لا معركة ولا خصم"
-V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | grep -c battle_id)" 1 "بعد 14د+1د يُهاجَم عاديًا"
+V "update empires set created_at=now()-interval '28 days 1 minute' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | grep -c battle_id)" 1 "بعد 28د+1د يُهاجَم عاديًا"
 ON v2.econ_young_target_on 0; V "update empires set created_at=now()-interval '3 days' where id='$EA1'; delete from v2_battles" >/dev/null
 rr=$(hit 0 3); ok "$(echo "$rr" | grep -c battle_id)" 1 "العلم 0 = سلوك قديم"
 
@@ -198,7 +199,7 @@ for day in $(seq 1 14); do for k in 1 2 3 4 5 6; do r=$(as $UA1 "select v2_aid_s
 m "تحويلات صغيرة (250 قيمة × حتى 6/يوم) من alt واحد لـ14 يومًا: خرج من الـalt = $tot (سقف كلي 5000)"; le "$tot" 5000 "التحويلات الصغيرة الكثيرة لا تتجاوز 5000 للحديث"
 V "select 1" >/dev/null
 # أقصى تسرب لكل alt ولـK حسابات (حد صريح)
-m "الحد الصريح: ≤ guard_young_total_cap (5000 iron-eq) لكل حساب حديث مهما طالت السلسلة؛ K حسابات ⇒ ≤ 5000×K؛ بعد 14د لا حد (القسم 2)"
+m "الحد الصريح: ≤ guard_young_total_cap (5000 iron-eq) لكل حساب حديث مهما طالت السلسلة؛ K حسابات ⇒ ≤ 5000×K؛ بعد 28د لا حد (القسم 2)"
 
 # ================= (5) الصلاحيات =================
 echo "## 5) permissions"

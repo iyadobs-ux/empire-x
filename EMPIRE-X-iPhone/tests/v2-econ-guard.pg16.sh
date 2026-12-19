@@ -21,7 +21,7 @@ fresh $DB; ok "$(ap $M0)" 0 "تطبيق 0140"; ORIG=$(fn_md5 $DB)
 ok "$(ap $M)" 0 "تطبيق 0141"; ok "$(ap $M)" 0 "إعادة تطبيق 0141 (idempotent)"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_trade_post_core','v2_trade_buy_core','v2_aid_send_core')")" 3 "نوى ثلاث وحيدة"
 ok "$(V "select count(*) from game_settings where key in ($FL) and value='0'::jsonb")" 5 "5 أعلام مستقلة افتراضيها 0"
-ok "$(V "select count(*) from v2_guard_msgs")" 8 "8 رسائل ar/en"
+ok "$(V "select count(*) from v2_guard_msgs")" 9 "9 رسائل ar/en"
 ok "$(V "select count(*) from pg_proc where proname like 'v2_guard%' and proname<>'v2_guard_flow_ro' and (has_function_privilege('authenticated',oid,'execute') or has_function_privilege('anon',oid,'execute'))")" 0 "مساعدات الحارس غير قابلة للاستدعاء من اللاعبين"
 ok "$(V "select count(*) from pg_proc where proname like 'v2_%_core' and proname ~ '^v2_(trade|aid)' and has_function_privilege('authenticated',oid,'execute')")" 0 "النوى غير قابلة للاستدعاء"
 ok "$(V "select has_function_privilege('authenticated','v2_trade_post(text,bigint,bigint)','execute') and has_function_privilege('authenticated','v2_trade_buy(bigint)','execute') and has_function_privilege('authenticated','v2_aid_send(uuid,text,bigint)','execute') and not has_function_privilege('anon','v2_aid_send(uuid,text,bigint)','execute')")" t "صلاحيات الأغلفة"
@@ -32,7 +32,7 @@ mapfile -t B < <(psql -X -qtA -F' ' -d $DB -c "select uid||' '||eid from sim_bot
 U(){ echo ${B[$1]% *}; }; E(){ echo ${B[$1]#* }; }
 r=$(as $(U 0) "update game_settings set value='1' where key='v2.guard_trade_on'"); ok "$(V "select value from game_settings where key='v2.guard_trade_on'")" 0 "اللاعب لا يفعّل علمًا (UPDATE لا يصيب شيئًا/مرفوض)"
 r=$(as $(U 0) "select * from v2_guard_flow limit 1"); ok "$(echo "$r" | grep -c 'permission denied')" 1 "قراءة السجل مرفوضة"
-ok "$(as $(U 0) "select count(*) from v2_guard_msgs")" 8 "اللاعب يقرأ جدول الرسائل"
+ok "$(as $(U 0) "select count(*) from v2_guard_msgs")" 9 "اللاعب يقرأ جدول الرسائل"
 # مفتاح السجل إلحاقي
 V "insert into v2_guard_flow(kind,party,cap_val) values ('t','$(E 0)',0)" >/dev/null
 ok "$(psql -X -qtA -d $DB -c "update v2_guard_flow set cap_val=5" 2>&1 | grep -c GUARD_LEDGER_APPEND_ONLY)" 1 "السجل إلحاقي فقط (UPDATE)"
@@ -145,13 +145,13 @@ ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_DAILY_CAP "
 ageflow '23 hours 59 minutes'; ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_DAILY_CAP "قبل 24س ما زال مقفلًا"
 ageflow '2 minutes'; ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | grep -c '"ok"')" 1 "بعد 24س يُفتح"
 # انتهاء الحداثة: بعد 14 يومًا لا قيود
-R; ALLON; ON v2.guard_young_daily_cap 0; V "update empires set created_at=now()-interval '13 days 23 hours' where id='$EA1'" >/dev/null
+R; ALLON; ON v2.guard_young_daily_cap 0; V "update empires set created_at=now()-interval '27 days 23 hours' where id='$EA1'" >/dev/null
 ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_YOUNG_ACCOUNT "عمر 13د23س: حديث"
-V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'" >/dev/null
-ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | grep -c '"ok"')" 1 "بعد 14د: ناضج"
+V "update empires set created_at=now()-interval '28 days 1 minute' where id='$EA1'" >/dev/null
+ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | grep -c '"ok"')" 1 "بعد 28د: ناضج"
 # انتهاء الحماية فقط (حسابات بعمر >14د لكن محمية = محمي)
 V "update empire_state set protection_state='active' where empire_id='$EA1'" >/dev/null
-ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_PROTECTED "محمي حتى لو عمره > 14د"
+ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_PROTECTED "محمي حتى لو عمره > 28د"
 # 3e) تجارة ناضجان عادلة + لاعب جديد ضمن الحد
 R; ALLON
 as $UM1 "select v2_trade_post('food',20000,24000)" | grep -q '"id"'; ok "$?" 0 "ناضج: عرض عادل كبير 20000@1.2"
@@ -232,7 +232,7 @@ for c in GUARD_YOUNG_ACCOUNT GUARD_PROTECTED GUARD_DAILY_CAP GUARD_TOTAL_CAP GUA
 ALLON; clearflow; as $UA1 "select v2_aid_send('$EM1','food',100)" >/dev/null; FLOWS=$(V "select count(*) from v2_guard_flow")
 ok "$(ap $RB)" 0 "تراجع 0141"
 ok "$(fn_md5 $DB)" "$ORIG" "بصمة الدوال الثلاث بعد التراجع = ما قبل 0141"
-ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%'")" 0 "الأعلام أُزيلت"
+ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally%'")" 0 "الأعلام أُزيلت"
 ok "$(V "select count(*) from pg_proc where (proname like 'v2_guard%' and proname<>'v2_guard_flow_ro') or proname in ('v2_trade_post_core','v2_trade_buy_core','v2_aid_send_core')")" 0 "كل دوال الحارس أُزيلت"
 ok "$(V "select count(*) from v2_guard_flow")" "$FLOWS" "السجل الإلحاقي بقي (لا فقدان بيانات)"
 ok "$(V "select count(*) from v2_econ_state")" "$(V "select count(*) from v2_econ_state")" "v2_econ_state باقية"
@@ -245,7 +245,7 @@ ALLON; ok "$(as $UA1 "select v2_aid_send('$EM1','food',5000)" | code)" GUARD_DAI
 ok "$(ap $RB)" 0 "تراجع 0141 (2)"; ok "$(ap $RB0)" 0 "تراجع 0140"
 ok "$(ap $M)" 0 "0141 يُطبَّق بدون 0140 (يعتمد على v2_econ_state فقط)"; ok "$(ap $M0)" 0 "0140 فوق 0141"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core')")" 2 "0140 فوق 0141: الهجوم سليم"
-ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%'")" 16 "16 إعدادًا للحارس"
+ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally%'")" 17 "17 إعدادًا للحارس"
 fresh gC; ok "$(ap $M gC)" 0 "0141 على قاعدة نظيفة بلا 0140"; ok "$(q "select count(*) from pg_proc where proname='v2_trade_post_core'" gC)" 1 "نواة موجودة"; dropdb gC
 
 echo "== النتيجة: نجح $pass، فشل $fail =="; [ $fail -eq 0 ]
