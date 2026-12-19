@@ -16,7 +16,7 @@ def noof(pg,tag):
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port
     with sync_playwright() as pw:
-        b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)))
+        b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox']);ctx=b.new_context(viewport={'width':390,'height':844},locale='ar');ctx.add_init_script("try{localStorage.setItem('exv2.advintro.v1','1')}catch(e){}");pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:(errs.append(str(e)),print('PE',e)))
         pg.goto(url);pg.wait_for_selector('#sk');pg.click('#sk');pg.wait_for_selector('#em');pg.click('[data-m=signup]');pg.fill('#em','p1@example.test');pg.fill('#pw','Pass123456');pg.click('#go');pg.wait_for_selector('#n1, [data-s]');pg.locator('[data-s]').first.click() if pg.locator('[data-s]').count() else None;pg.wait_for_selector('#n1');pg.wait_for_timeout(700)
         pg.fill('#n1','دولة الاختبار');pg.fill('#n2','الصقر');pg.fill('#n3','الملك');pg.click('#nx');pg.wait_for_selector('#st .sc');pg.click('#st [data-v=military]');pg.wait_for_selector('#fb');pg.click('#nx')
         pg.wait_for_selector('#mp canvas');pg.wait_for_function("window.__exv2.S.fnd.sug&&window.__exv2.S.fnd.sug.length>1");pg.wait_for_timeout(800)

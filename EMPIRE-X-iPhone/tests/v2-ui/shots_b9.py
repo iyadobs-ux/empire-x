@@ -27,7 +27,7 @@ def main():
         b=pw.chromium.launch(executable_path='/usr/bin/google-chrome',args=['--no-sandbox'])
         for vi,(w,h) in enumerate(VPS):
             d=f'{OUT}/{w}x{h}';os.makedirs(d,exist_ok=True)
-            ctx=b.new_context(viewport={'width':w,'height':h},locale='ar',**({'record_video_dir':os.environ['VIDEO'],'record_video_size':{'width':w,'height':h}} if os.environ.get('VIDEO') else {}));pg=ctx.new_page()
+            ctx=b.new_context(viewport={'width':w,'height':h},locale='ar',**({'record_video_dir':os.environ['VIDEO'],'record_video_size':{'width':w,'height':h}} if os.environ.get('VIDEO') else {}));ctx.add_init_script("try{localStorage.setItem('exv2.advintro.v1','1')}catch(e){}");pg=ctx.new_page()
             pg.goto(url);pg.wait_for_selector('#sk');pg.shot=lambda n,pg=pg,d=d:pg.screenshot(path=f'{d}/{n}.png')
             pg.click('#sk');pg.wait_for_selector('#em');pg.click('[data-m=signup]');pg.fill('#em',f'b9v{os.environ.get("VP",vi)}@example.test');pg.fill('#pw','Pass123456')
             pg.shot('01_login')
