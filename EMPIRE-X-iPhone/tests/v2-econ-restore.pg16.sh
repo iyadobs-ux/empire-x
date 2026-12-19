@@ -22,11 +22,18 @@ V "update empire_resources set amount=35000 where res_code='iron' and empire_id=
 # معاينة لا تغيّر شيئًا
 run -v ledger_csv=1 | grep -q "معاينة فقط"; ok "$?" 0 "المعاينة تعمل"; ok "$(V "select count(*) from v2_econ_state")" 0 "المعاينة لا تغيّر"
 out=$(run -v ledger_csv=1); echo "$out" | grep -E "ledger_csv|older_than_window|iron_above_baseline|ledger_db" | tr '\n' ' ' | sed 's/^/MEASURE /'; echo
+ok "$(echo "$out" | grep -c 'iron_above_baseline')" 1 "المعاينة تعرض الحالة غير المؤكدة في تقرير المراجعة"
+ok "$(V "select to_regclass('public.v2_restore_review') is null")" t "المعاينة لا تُنشئ جدول المراجعة"
 run -v apply=1 -v ledger_csv=1 >/dev/null
 ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$N'")" 1 "N (حديد > الخط الأساسي) وُسم"
 ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$O'")" 1 "O (أقدم من النافذة) وُسم"
 ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$F'")" 1 "F (دفتر خارجي رغم حديد أساسي) وُسم"
-ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$X'")" 1 "X (حديد 31000 > 25000، ليس في الدفتر) وُسم بالقاعدة الاحتياطية"
+ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$X'")" 0 "X (حديد 31000 > 25000 بلا دليل قوي): لا يُوسَم أبدًا بالرصيد وحده"
+ok "$(V "select count(*) from v2_restore_review where empire_id='$X' and reason='iron_above_baseline' and resolved_at is null")" 1 "X سُجّل للمراجعة اليدوية"
+ok "$(V "select count(*) from v2_restore_review")" 1 "المراجعة: حالة واحدة فقط (X)"
+ok "$(IR $X iron)" 31000 "X لم يُمَس رصيده (لا عقوبة)"
+ok "$(psql -X -q -d $DB -v mode=review -f $T 2>/dev/null | wc -l)" 2 "تصدير CSV للمراجعة: رأس + سطر"
+ok "$(psql -X -qtA -d $DB -c "set role authenticated" -c "select count(*) from v2_restore_review" 2>&1 | grep -c 'permission denied')" 1 "جدول المراجعة غير مقروء للاعبين"
 ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null and empire_id='$L'")" 0 "L جديد لم يستلم: لا يُوسم (يحتفظ بحقه)"
 ok "$(IR $N iron)" 35000 "المصالحة لا تغيّر أي رصيد"
 for e in $N $O $F; do V "select v2_settle_at('$e', now())" >/dev/null; done
@@ -34,7 +41,11 @@ ok "$(IR $N iron)" 35000 "لا إعادة منح لـN بعد المصالحة";
 ok "$(IR $O iron)" 25000 "لا منح متأخر لـO"
 V "select v2_settle_at('$L', now())" >/dev/null; ok "$(IR $L iron)" 35000 "L الذي لم يستلم يستلم مرة واحدة"
 # idempotent
-run -v apply=1 -v ledger_csv=1 >/dev/null; ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null")" 5 "تطبيق مكرر: لا تغيير (N,O,F,X)"
+run -v apply=1 -v ledger_csv=1 >/dev/null; ok "$(V "select count(*) from v2_econ_state where starter_granted_at is not null")" 4 "تطبيق مكرر: لا تغيير (N,O,F,L؛ X غير موسوم)"
+ok "$(V "select count(*) from v2_restore_review")" 1 "تطبيق مكرر لا يكرّر صف المراجعة"
+# X (غير مؤكد) لا يُحرَم: يستلم الحزمة مرة واحدة عند أول تسوية ويبقى لا فقدان
+V "select v2_settle_at('$X', now())" >/dev/null; ge(){ if [ "${1%.*}" -ge "$2" ] 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want >= $2)"; fi; }
+ge "$(IR $X iron)" 31000 "X لم يُحرم: رصيده لم ينقص بعد التسوية"; ok "$(V "select count(*) from v2_econ_state where empire_id='$X' and starter_granted_at is not null")" 1 "X وُسم بعد استلامه فعليًا فقط (لا بدليل رصيد)"
 # ما وُسم سابقًا لا يُمَسّ
 V "update v2_econ_state set starter_granted_at='2020-01-01' where empire_id='$N'" >/dev/null; run -v apply=1 >/dev/null; ok "$(V "select to_char(starter_granted_at,'YYYY') from v2_econ_state where empire_id='$N'")" 2020 "وسم قائم لا يُستبدل"
 # بدون تركيب الدفتر (قاعدة بلا v2_reward_ledger) تعمل المصالحة

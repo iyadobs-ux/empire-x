@@ -1,14 +1,19 @@
--- مصالحة سجل المكافآت بعد أي استعادة (0140/0141). محلي/يدوي: يُشغَّل بـ psql على القاعدة المستعادة بعد موافقة المالك. لا يحذف شيئًا ولا يمنح موارد أبدًا.
+-- مصالحة سجل المكافآت بعد أي استعادة (0140/0141). محلي/يدوي: يُشغَّل بـ psql على القاعدة المستعادة بعد موافقة المالك. لا يحذف شيئًا ولا يمنح موارد ولا يحرم لاعبًا أبدًا.
+-- قاعدة الأدلة: رصيد الحديد فوق 25000 وحده ليس دليلًا على استلام الحزمة ولا يؤدي أبدًا إلى وسم/حرمان. الحالات غير المؤكدة تُسجَّل فقط للمراجعة اليدوية (جدول v2_restore_review + تقرير)
+--   بلا وسم starter_granted_at وبلا أي عقوبة. الوسم (منع إعادة المنح) يتم فقط بدليل قوي: صف في الدفتر الخارجي CSV أو الداخلي، أو إمبراطورية أقدم من نافذة الحزمة (لن تستلمها أصلًا).
 -- الاستخدام (psql 16):
 --   تركيب دفتر المكافآت الإلحاقي + المشغّل (مرة واحدة):  psql -v mode=install -f econ_restore_reconcile.sql
 --   تصدير الدفتر خارج القاعدة (دوري، ثم sha256sum للملف): psql -q -v mode=export -f econ_restore_reconcile.sql > /safe/ledger.csv
 --   معاينة المصالحة (افتراضي، لا تغيير):                   psql [-v ledger_csv=1 < /safe/ledger.csv] -f econ_restore_reconcile.sql   # الدفتر الخارجي عبر stdin
 --   تطبيق المصالحة:                                       psql -v apply=1 [-v ledger_csv=1 < ledger.csv] -f econ_restore_reconcile.sql
--- القاعدة الوحيدة: الإجراء يؤدي فقط إلى «وسم» starter_granted_at (يمنع إعادة المنح) ولا يغيّر أي رصيد.
+--   تصدير قائمة المراجعة اليدوية CSV:                      psql -q -v mode=review -f econ_restore_reconcile.sql > review.csv
+-- بعد المراجعة اليدوية: لإقرار منح سابق ضع الوسم يدويًا (insert into v2_econ_state(empire_id,starter_granted_at) values (...) on conflict (empire_id) do update set starter_granted_at=excluded.starter_granted_at)
+--   ثم update v2_restore_review set resolved_at=now(), note='...' where empire_id=...  (الإجراء لا يفعل ذلك آليًا).
+-- الإجراء يؤدي فقط إلى «وسم» الحالات القوية، ولا يغيّر أي رصيد.
 \if :{?mode} \else \set mode reconcile \endif
 \set ON_ERROR_STOP on
 
-SELECT (:'mode' = 'install') AS m_install, (:'mode' = 'export') AS m_export \gset
+SELECT (:'mode' = 'install') AS m_install, (:'mode' = 'export') AS m_export, (:'mode' = 'review') AS m_review \gset
 \if :m_install
 begin;
 create table if not exists public.v2_econ_state (empire_id uuid primary key references public.empires(id) on delete cascade, iron_settled_at timestamptz not null default now(), starter_granted_at timestamptz, iron_paid numeric not null default 0);
@@ -35,6 +40,10 @@ commit;
 \copy (select empire_id, kind, granted_at from public.v2_reward_ledger order by id) to pstdout csv header
 \quit
 \endif
+\if :m_review
+\copy (select empire_id, reason, iron, logged_at, resolved_at, note from public.v2_restore_review order by id) to pstdout csv header
+\quit
+\endif
 
 -- ===== مصالحة =====
 begin;
@@ -45,26 +54,39 @@ create temp table _rc_ledger (empire_id uuid, kind text, granted_at timestamptz)
 \endif
 create temp table _rc_dbl (empire_id uuid) on commit drop;
 do $f$ begin if to_regclass('public.v2_reward_ledger') is not null then execute $q$insert into _rc_dbl select empire_id from public.v2_reward_ledger where kind = 'starter'$q$; end if; end $f$;
--- المرشحون: (1) في الدفتر الخارجي/الداخلي  (2) أقدم من نافذة الحزمة  (3) حديدهم أعلى من حديد البداية (دليل منح أو إنتاج)
+-- الأدلة القوية فقط تُوسَم: (1) في الدفتر الخارجي/الداخلي  (2) أقدم من نافذة الحزمة (لن تستلمها أصلًا)
 create temp table _rc_targets on commit drop as
 select e.id as empire_id,
   case when exists (select 1 from _rc_ledger l where l.empire_id = e.id and l.kind = 'starter') then 'ledger_csv'
        when exists (select 1 from _rc_dbl l where l.empire_id = e.id) then 'ledger_db'
        when now() > e.created_at + make_interval(days => coalesce((select (value #>> '{}')::numeric from public.game_settings where key = 'v2.econ_starter_days'), 14)::int) then 'older_than_window'
-       when coalesce((select r.amount from public.empire_resources r where r.empire_id = e.id and r.res_code = 'iron'), 0) > (select d.start_amount from public.resource_defs d where d.code = 'iron') then 'iron_above_baseline'
   end as reason,
   (select min(l.granted_at) from _rc_ledger l where l.empire_id = e.id and l.kind = 'starter') as ledger_ts
 from public.empires e
 left join public.v2_econ_state s on s.empire_id = e.id
 where s.starter_granted_at is null;
 delete from _rc_targets where reason is null;
-\echo === معاينة: إمبراطوريات ستُوسَم (لن تتلقى حزمة البداية مجددًا) حسب السبب ===
+-- غير مؤكد: حديد أعلى من حديد البداية بلا دليل قوي => مراجعة يدوية فقط (لا وسم، لا حرمان، لا تغيير رصيد)
+create temp table _rc_review on commit drop as
+select e.id as empire_id, 'iron_above_baseline'::text as reason, r.amount as iron
+from public.empires e
+join public.empire_resources r on r.empire_id = e.id and r.res_code = 'iron'
+left join public.v2_econ_state s on s.empire_id = e.id
+where s.starter_granted_at is null
+  and r.amount > (select d.start_amount from public.resource_defs d where d.code = 'iron')
+  and not exists (select 1 from _rc_targets t where t.empire_id = e.id);
+\echo === معاينة: إمبراطوريات ستُوسَم بدليل قوي (لن تتلقى حزمة البداية مجددًا) حسب السبب ===
 select reason, count(*) from _rc_targets group by 1 order by 1;
+\echo === تقرير المراجعة اليدوية (غير مؤكد؛ لا وسم ولا عقوبة؛ تُسجَّل في v2_restore_review عند التطبيق) ===
+select reason, count(*) as n, min(iron) as min_iron, max(iron) as max_iron from _rc_review group by 1;
 \if :{?apply}
 insert into public.v2_econ_state (empire_id, starter_granted_at)
   select empire_id, coalesce(ledger_ts, now()) from _rc_targets
   on conflict (empire_id) do update set starter_granted_at = excluded.starter_granted_at where public.v2_econ_state.starter_granted_at is null;
-\echo === تم التطبيق ===
+create table if not exists public.v2_restore_review (id bigserial primary key, empire_id uuid not null, reason text not null, iron numeric, logged_at timestamptz not null default now(), resolved_at timestamptz, note text, unique (empire_id, reason));
+alter table public.v2_restore_review enable row level security; revoke all on public.v2_restore_review from public, anon, authenticated;
+insert into public.v2_restore_review (empire_id, reason, iron) select empire_id, reason, iron from _rc_review on conflict (empire_id, reason) do nothing;
+\echo === تم التطبيق (وُسمت الأدلة القوية فقط؛ وسُجّلت الحالات غير المؤكدة للمراجعة اليدوية دون أي أثر على اللاعبين) ===
 commit;
 \else
 \echo === معاينة فقط: لم يتغيّر شيء (أضف -v apply=1 للتطبيق) ===

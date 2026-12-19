@@ -111,8 +111,13 @@ R; V "insert into v2_trade_offers(server_id,seller,res,n,price_gold) select serv
 OID=$(V "select max(id) from v2_trade_offers"); ok "$(as $UA1 "select v2_trade_buy($OID)" | code)" GUARD_PRICE_BAND "buy: عرض قديم بسعر شاذ مرفوض"
 ok "$(V "select status from v2_trade_offers where id=$OID")" open "العرض بقي مفتوحًا"
 # مرجع الوسيط: 5 صفقات مباعة بـ1.3 للغذاء => الوسيط يُقيَّد بحدود 1.34 ويتبع السوق
-R; ALLON; for i in 1 2 3 4 5; do V "insert into v2_trade_offers(server_id,seller,res,n,price_gold,status,buyer,closed_at) select server_id,'$EM1','food',1000,1300,'sold','$EM2',now() from empires where id='$EM1'" >/dev/null; done
-ok "$(V "select round(v2_guard_ref_price('food'),2)")" 1.30 "المرجع = وسيط الصفقات"
+R; ALLON; V "delete from v2_alliance_members; delete from v2_alliances; update empires set created_at=now()-interval '30 days' where id in (select eid from sim_bots order by uid limit 12)" >/dev/null
+mapfile -t G < <(psql -X -qtA -d $DB -c "select eid from sim_bots order by uid offset 6 limit 6")
+for i in 0 1 2 3 4 5; do V "insert into v2_trade_offers(server_id,seller,res,n,price_gold,status,buyer,closed_at) select server_id,'${G[$i]}','food',1000,1300,'sold','${G[$(((i+1)%6))]}',now() from empires where id='${G[$i]}'" >/dev/null; done
+ok "$(V "select round(v2_guard_ref_price('food'),2)")" 1.30 "المرجع = وسيط صفقات نظيفة من 6 حسابات ناضجة غير متحالفة"
+V "update v2_trade_offers set seller='$EM1', buyer='$EM2'" >/dev/null; ok "$(V "select round(v2_guard_ref_price('food'),2)")" 1.00 "حسابان فقط (لا 6 أطراف): يعود المرجع للثابت"
+V "delete from v2_trade_offers; update v2_econ_state set iron_paid=iron_paid" >/dev/null
+for i in 0 1 2 3 4 5; do V "insert into v2_trade_offers(server_id,seller,res,n,price_gold,status,buyer,closed_at) select server_id,'${G[$i]}','food',1000,1300,'sold','${G[$(((i+1)%6))]}',now() from empires where id='${G[$i]}'" >/dev/null; done
 ok "$(as $UM1 "select v2_trade_post('food',1000,1950)" | grep -c '"id"')" 1 "1.95 ضمن [0.87, 1.95]"
 ok "$(as $UM1 "select v2_trade_post('food',1000,1960)" | code)" GUARD_PRICE_BAND "1.96 خارج النطاق حول الوسيط"
 # 3c) مساعدة التحالف
@@ -240,7 +245,7 @@ ALLON; ok "$(as $UA1 "select v2_aid_send('$EM1','food',5000)" | code)" GUARD_DAI
 ok "$(ap $RB)" 0 "تراجع 0141 (2)"; ok "$(ap $RB0)" 0 "تراجع 0140"
 ok "$(ap $M)" 0 "0141 يُطبَّق بدون 0140 (يعتمد على v2_econ_state فقط)"; ok "$(ap $M0)" 0 "0140 فوق 0141"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core')")" 2 "0140 فوق 0141: الهجوم سليم"
-ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%'")" 15 "15 إعدادًا للحارس"
+ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%'")" 16 "16 إعدادًا للحارس"
 fresh gC; ok "$(ap $M gC)" 0 "0141 على قاعدة نظيفة بلا 0140"; ok "$(q "select count(*) from pg_proc where proname='v2_trade_post_core'" gC)" 1 "نواة موجودة"; dropdb gC
 
 echo "== النتيجة: نجح $pass، فشل $fail =="; [ $fail -eq 0 ]

@@ -10,7 +10,8 @@ insert into public.game_settings (key,value) values
  ('v2.econ_defeat_cap_on','0'),('v2.econ_defeat_cap_n','2'),('v2.econ_defeat_cap_h','72'),
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
- ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14')
+ ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
+ ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14')   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
 on conflict (key) do nothing;
 
 create table if not exists public.v2_econ_state (
@@ -23,7 +24,7 @@ alter table public.v2_econ_state enable row level security;
 revoke all on public.v2_econ_state from public, anon, authenticated;
 
 -- حديد الصيانة + حزمة البداية. لا أثر البتة عندما يكون العلمان 0 (لا إنشاء صفوف ولا قراءة موارد).
-create or replace function public.v2_econ_settle(p_empire uuid) returns void language plpgsql security definer set search_path = public as $$
+create or replace function public.v2_econ_settle(p_empire uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare st v2_econ_state; born timestamptz; tot int; u numeric := 0; t jsonb; h int; start_at timestamptz; hrs int; cost numeric; have numeric; pk numeric;
 begin
   if v2_num('v2.econ_iron_on',0) <> 1 and v2_num('v2.econ_starter_on',0) <> 1 then return; end if;
@@ -61,7 +62,7 @@ revoke all on function public.v2_econ_settle(uuid) from public, anon, authentica
 
 -- نفس جسم v2_settle_at (0126) + استدعاء v2_econ_settle في النهاية
 create or replace function public.v2_settle_at(p_empire uuid, p_now timestamptz) returns void
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   perform v2_settle_core(p_empire, p_now);
   perform v2_ind_settle(p_empire);
@@ -73,7 +74,7 @@ end $$;
 revoke all on function public.v2_settle_at(uuid, timestamptz) from public, anon, authenticated;
 
 -- عدد الهزائم المؤثرة (فوز مع غنيمة فعلية) على المدافع خلال النافذة، من كل المهاجمين (تحالفات/تناوب مهاجمين لا يتجاوزان السقف)
-create or replace function public.v2_econ_defeats_recent(p_emp uuid) returns int language sql stable security definer set search_path = public as $$
+create or replace function public.v2_econ_defeats_recent(p_emp uuid) returns int language sql stable security definer set search_path = public, pg_temp as $$
   select count(*)::int from v2_battles b where b.defender = p_emp and b.win and b.loot <> '{}'::jsonb
     and b.at > now() - make_interval(hours => v2_num('v2.econ_defeat_cap_h',72)::int) $$;
 revoke all on function public.v2_econ_defeats_recent(uuid) from public, anon, authenticated;
@@ -85,9 +86,15 @@ do $$ begin
 end $$;
 revoke all on function public.v2_attack_core(uuid,jsonb,text) from public, anon, authenticated;
 
-create or replace function public.v2_attack(p_target uuid, p_troops jsonb, p_idem text) returns jsonb language plpgsql security definer set search_path = public as $$
+create or replace function public.v2_attack(p_target uuid, p_troops jsonb, p_idem text) returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
 declare uid uuid := auth.uid(); eid uuid := v2_my_empire();
 begin
+  -- الغنائم لا تمر عبر سجل 0141: الهدف الأصغر من N يومًا (حتى لو أنهى حمايته مبكرًا) لا يُهاجَم، فلا يُستخدم النهب لتمرير موارد الحسابات الحديثة
+  if v2_num('v2.econ_young_target_on',0) = 1 and p_target is not null and p_target <> coalesce(eid, '00000000-0000-0000-0000-000000000000'::uuid)
+     and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
+     and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.econ_young_target_days',14)::int)) then
+    raise exception 'TARGET_YOUNG';
+  end if;
   if v2_num('v2.econ_defeat_cap_on',0) = 1 and uid is not null and eid is not null and p_target is not null and p_target <> eid
      and p_idem is not null and length(p_idem) >= 8
      and not exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem) then

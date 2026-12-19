@@ -15,7 +15,7 @@ setup(){ V "update empire_state set protection_state='ended'; delete from v2_bat
 T=$(E 1)
 # ===== 1) تطبيق =====
 psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $M >/dev/null 2>&1; ok "$?" 0 "تطبيق 0140"
-ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 9 "9 إعدادات"
+ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 11 "11 إعدادًا (9 + علمي حماية الأهداف الحديثة)"
 ok "$(V "select count(*) from game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_iron_on','v2.econ_starter_on') and value='0'::jsonb")" 3 "الأعلام الثلاثة الافتراضية 0"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core','v2_econ_settle','v2_econ_defeats_recent')")" 4 "الدوال موجودة"
 ok "$(V "select value from game_settings where key='econ_enforce_shares'")" 0 "econ_enforce_shares لم يُمَسّ"
