@@ -30,6 +30,10 @@ if not (u and k):
 r=ref(u)
 if VE in('preview','development') and r==PRODREF:
     raise SystemExit('ERROR: بيئة %s تشير إلى قاعدة الإنتاج (%s…). اضبط متغيرات Vercel لهذه البيئة على مشروع Staging.'%(VE,PRODREF[:4]))
+if VE in('preview','development') and u and (r!=STGREF or not re.match(r'^https://'+STGREF+r'\.supabase\.co/?$',u)):
+    raise SystemExit('ERROR: بيئة %s لا تقبل إلا مشروع Staging (%s) بالتطابق التام؛ وُجد ref=%r'%(VE,STGREF,r))
+if PRODREF in (u or '') and VE!='production':
+    raise SystemExit('ERROR: رابط يحتوي مرجع الإنتاج خارج بيئة Production')
 if VE=='production' and r and r!=PRODREF:
     raise SystemExit('ERROR: بيئة Production تشير إلى مشروع غير الإنتاج (%s…). صحّح متغيرات Production.'%r[:4])
 out=os.path.join(HERE,'public','config.js')
