@@ -99,10 +99,10 @@ ok "$(IR $EA1 iron)" 0 "المخزون كله (35000) انتقل في يوم و�
 # (ب) الحزمة مُنحت متأخرًا (يوم 13) => قفل حتى يوم 27
 R; ALLON; ally $UA1; V "update empires set created_at=now()-interval '13 days' where id='$EA1'; update empire_resources set amount=25000 where empire_id='$EA1' and res_code='iron'" >/dev/null
 V "select v2_settle_at('$EA1', now())" >/dev/null; ok "$(V "select count(*) from v2_econ_state where empire_id='$EA1' and starter_granted_at is not null")" 1 "حزمة متأخرة (يوم 13) مُنحت"
-ON v2.guard_young_days 14; V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'; update v2_econ_state set starter_granted_at=now()-interval '1 day' where empire_id='$EA1'" >/dev/null
+ON v2.young_days 14; V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'; update v2_econ_state set starter_granted_at=now()-interval '1 day' where empire_id='$EA1'" >/dev/null
 ok "$(as $UA1 "select v2_trade_post('iron',25001,50002)" | code)" GUARD_STARTER_LOCK "حزمة منحت يوم 13: القفل يمتد بعد انتهاء الحداثة (حتى يوم 27)"
 as $UA1 "select v2_trade_post('iron',25000,50000)" | grep -q '"id"'; ok "$?" 0 "ما فوق الحزمة (25000) يُباع"
-ON v2.guard_young_days 28
+ON v2.young_days 28
 # (ج) إعفاء الصيانة: الحديد يُصرف بعد 14د (التكلفة تُخصم من رصيد alt)
 R; V "update game_settings set value='1'::jsonb where key='v2.econ_iron_on'; update empires set created_at=now()-interval '14 days 5 hours' where id='$EA1'; update v2_econ_state set iron_settled_at=now()-interval '5 hours'" >/dev/null
 V "insert into v2_econ_state(empire_id,iron_settled_at) values ('$EA1',now()-interval '5 hours') on conflict (empire_id) do update set iron_settled_at=excluded.iron_settled_at" >/dev/null

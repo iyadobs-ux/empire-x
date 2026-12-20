@@ -26,4 +26,5 @@ drop function if exists public.v2_guard_ref(text);
 drop table if exists public.v2_guard_msgs;
 -- v2_guard_flow_ro (دالة المشغّل الإلحاقي) تبقى مع الجدول.
 delete from public.game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally\_cooldown%';  -- أعلام التبريد تخص 0140
+delete from public.game_settings where key = 'v2.young_days' and to_regprocedure('public.v2_attack_core(uuid,jsonb,text)') is null;
 commit;

@@ -48,10 +48,11 @@ R; ALLON; V "delete from v2_ally_history" >/dev/null
 ok "$(V "select count(*) from game_settings where key in ('v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h') and value in ('0'::jsonb,'72'::jsonb)")" 2 "العلم 0 والساعات 72 افتراضيًا"
 AL=$(newally $UM1 $EM1); as $UA1 "select v2_ally_join('$AL')" >/dev/null
 as $UM1 "select v2_ally_leave()" >/dev/null
-ok "$(V "select count(*) from v2_ally_history where empire_id='$EM1'")" 1 "المغادرة سُجّلت (left_at) حتى مع العلم مغلقًا"
+ok "$(V "select count(*) from v2_ally_history where empire_id='$EM1'")" 0 "العلم مغلق: المغادرة لا تُسجَّل (بلا أثر جانبي)"
 ok "$(hit 0 3 | grep -c battle_id)" 1 "العلم مغلق: لا تبريد (السلوك السابق)"
 cancelshield 0 3; V "delete from v2_battles" >/dev/null
-CD
+as $UA1 "select v2_ally_leave()" >/dev/null; CD; AL=$(newally $UM1 $EM1); as $UA1 "select v2_ally_join('$AL')" >/dev/null; as $UM1 "select v2_ally_leave()" >/dev/null
+ok "$(V "select count(*) from v2_ally_history where empire_id='$EM1'")" 1 "العلم مفعّل: المغادرة تُسجَّل"
 ok "$(hit 0 3 | code)" GUARD_ALLY_COOLDOWN "العلم مفعّل: الهجوم على حليف سابق مرفوض"; ok "$(bat)" 0 "لا معركة ولا خصم قوات"
 ok "$(V "select count(*) from game_settings where key='v2.guard_ally_cooldown_h'")" 1 "ساعات التبريد قابلة للضبط"
 agehist '71 hours'; HH=$(hit 0 3); ok "$(echo "$HH" | code)" GUARD_ALLY_COOLDOWN "بعد 71س: ما زال محظورًا"
@@ -192,8 +193,8 @@ ok "$(V "select count(*) from v2_trade_offers where status in ('sold','cancelled
 
 echo "## D) TARGET_YOUNG (علم young_target مفعّل)"
 R; ALLON; ON v2.econ_young_target_on 1
-V "update empires set created_at=now()-interval '13 days 23 hours' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | code)" TARGET_YOUNG "هدف عمره 13د23س مرفوض"; ok "$(bat)" 0 "لا معركة"
-V "update empires set created_at=now()-interval '14 days 1 minute' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | grep -c battle_id)" 1 "هدف 14د+1د يُهاجَم"
+V "update empires set created_at=now()-interval '27 days 23 hours' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | code)" TARGET_YOUNG "هدف عمره 27د23س مرفوض (v2.young_days=28)"; ok "$(bat)" 0 "لا معركة"
+V "update empires set created_at=now()-interval '28 days 1 minute' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | grep -c battle_id)" 1 "هدف 28د+1د يُهاجَم"
 R; ALLON; V "update empires set created_at=now()-interval '3 days' where id='$EA1'" >/dev/null; ok "$(hit 0 3 | grep -c battle_id)" 1 "العلم مغلق: الثغرة موجودة (السلوك السابق)"
 R; ALLON; ON v2.econ_young_target_on 1; ok "$(as $UA1 "select v2_attack('$EA1','{\"infantry\":1}','self-atk-0001')" | code)" "" "(لا تحقق عن الذات هنا)" 2>/dev/null || true
 

@@ -15,7 +15,7 @@ setup(){ V "update empire_state set protection_state='ended'; delete from v2_bat
 T=$(E 1)
 # ===== 1) تطبيق =====
 psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $M >/dev/null 2>&1; ok "$?" 0 "تطبيق 0140"
-ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 11 "11 إعدادًا (9 + علمي حماية الأهداف الحديثة)"
+ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 10 "10 إعدادات econ_ (v2.young_days موحّد خارج البادئة)"
 ok "$(V "select count(*) from game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_iron_on','v2.econ_starter_on') and value='0'::jsonb")" 3 "الأعلام الثلاثة الافتراضية 0"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core','v2_econ_settle','v2_econ_defeats_recent')")" 4 "الدوال موجودة"
 ok "$(V "select value from game_settings where key='econ_enforce_shares'")" 0 "econ_enforce_shares لم يُمَسّ"
@@ -78,7 +78,7 @@ V "update empire_resources set amount=50 where empire_id='$X' and res_code='iron
 ok "$(V "select amount from empire_resources where empire_id='$X' and res_code='iron'")" 0 "الحديد لا يصبح سالبًا"
 # سقف 12 ساعة لكل تسوية
 V "update v2_econ_state set iron_settled_at=now()-interval '30 hours' where empire_id='$X'" >/dev/null; V "select v2_econ_settle('$X')" >/dev/null
-ok "$(V "select (iron_settled_at > now()-interval '19 hours' and iron_settled_at < now()-interval '17 hours')::int from v2_econ_state where empire_id='$X'")" 1 "تسوية 12 ساعة كحد أقصى"
+ok "$(V "select (iron_settled_at > now()-interval '1 hour')::int from v2_econ_state where empire_id='$X'")" 1 "غياب 30س: دفع 12س كحد أقصى والمؤشر يقفز للحاضر (الزائد يُعفى)"
 # إعفاء 14 يومًا
 V "update empires set created_at=now()-interval '5 days' where id='$X'; update empire_resources set amount=100000 where empire_id='$X' and res_code='iron'; update v2_econ_state set iron_settled_at=now()-interval '5 hours' where empire_id='$X'" >/dev/null; V "select v2_econ_settle('$X')" >/dev/null
 ok "$(V "select amount from empire_resources where empire_id='$X' and res_code='iron'")" 100000 "ضمن 14 يومًا: لا صيانة"

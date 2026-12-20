@@ -11,7 +11,7 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
- ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14'),   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.econ_young_target_on','0'),('v2.young_days','28'),   -- مفتاح واحد لنافذة «الحساب الحديث» (حارس 0141 + TARGET_YOUNG)؛ نوافذ الحزمة/الإعفاء/القفل (14) منفصلة عمدًا. سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
  ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
@@ -19,14 +19,16 @@ create table if not exists public.v2_econ_state (
   empire_id uuid primary key references public.empires(id) on delete cascade,
   iron_settled_at timestamptz not null default now(),
   starter_granted_at timestamptz,
-  iron_paid numeric not null default 0
+  iron_paid numeric not null default 0,
+  starter_iron_granted numeric not null default 0   -- الحديد الممنوح فعليًا (بعد سقف المخزن) — أساس قفل حديد الحزمة
 );
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;
 alter table public.v2_econ_state enable row level security;
 revoke all on public.v2_econ_state from public, anon, authenticated;
 
 -- حديد الصيانة + حزمة البداية. لا أثر البتة عندما يكون العلمان 0 (لا إنشاء صفوف ولا قراءة موارد).
 create or replace function public.v2_econ_settle(p_empire uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
-declare st v2_econ_state; born timestamptz; tot int; u numeric := 0; t jsonb; h int; start_at timestamptz; hrs int; cost numeric; have numeric; pk numeric;
+declare st v2_econ_state; born timestamptz; tot int; u numeric := 0; t jsonb; h int; start_at timestamptz; hrs int; cost numeric; have numeric; pk numeric; eh int; h2 timestamptz; old_amt numeric; new_amt numeric; gr numeric := 0;
 begin
   if v2_num('v2.econ_iron_on',0) <> 1 and v2_num('v2.econ_starter_on',0) <> 1 then return; end if;
   select created_at into born from empires where id = p_empire; if born is null then return; end if;
@@ -35,15 +37,22 @@ begin
   -- حزمة البداية: مرة واحدة، خلال النافذة، بسقف سعة المخزن
   if v2_num('v2.econ_starter_on',0) = 1 and st.starter_granted_at is null then
     if now() <= born + make_interval(days => v2_num('v2.econ_starter_days',14)::int) then
-      update empire_resources set amount = greatest(amount, least(v2_cap(p_empire,'iron'), amount + v2_num('v2.econ_starter_iron',10000))) where empire_id = p_empire and res_code = 'iron';
+      select amount into old_amt from empire_resources where empire_id = p_empire and res_code = 'iron' for update;
+      if old_amt is not null then
+        new_amt := greatest(old_amt, least(v2_cap(p_empire,'iron'), old_amt + greatest(0, v2_num('v2.econ_starter_iron',10000))));   -- لا نقص أبدًا؛ المخزن الممتلئ = 0 ممنوح
+        update empire_resources set amount = new_amt where empire_id = p_empire and res_code = 'iron';
+        gr := new_amt - old_amt;
+      end if;
     end if;
-    update v2_econ_state set starter_granted_at = now() where empire_id = p_empire;   -- تُسجَّل حتى لو انقضت النافذة (لا منح متأخر)
+    update v2_econ_state set starter_granted_at = now(), starter_iron_granted = gr where empire_id = p_empire;   -- تُسجَّل حتى لو انقضت النافذة (لا منح متأخر)
   end if;
   if v2_num('v2.econ_iron_on',0) = 1 then
-    h := least(12, floor(extract(epoch from (now() - st.iron_settled_at)) / 3600)::int);
-    if h >= 1 then
-      start_at := greatest(st.iron_settled_at, born + make_interval(days => v2_num('v2.econ_iron_exempt_days',14)::int));
-      hrs := greatest(0, least(h, floor(extract(epoch from (st.iron_settled_at + make_interval(hours => h) - start_at)) / 3600)::int));
+    eh := floor(extract(epoch from (now() - st.iron_settled_at)) / 3600)::int;
+    if eh >= 1 then
+      -- سقف 12 ساعة لكل تسوية: ما زاد عن 12س من غياب طويل يُعفى (لا دين متراكم يُستنزف لاحقًا). المؤشر يتقدم لكل الساعات الكاملة المنقضية.
+      h := least(12, eh); h2 := st.iron_settled_at + make_interval(hours => eh);
+      start_at := greatest(h2 - make_interval(hours => h), born + make_interval(days => v2_num('v2.econ_iron_exempt_days',14)::int));
+      hrs := greatest(0, least(h, floor(extract(epoch from (h2 - start_at)) / 3600)::int));
       if hrs > 0 then
         select coalesce(sum(level),0) into tot from buildings where empire_id = p_empire;
         t := coalesce((select value from game_settings where key = 'v2.econ_iron_tiers'), '[[1000000,175]]'::jsonb);
@@ -55,20 +64,23 @@ begin
         if pk > 0 then update empire_resources set amount = amount - pk where empire_id = p_empire and res_code = 'iron'; end if;
         update v2_econ_state set iron_paid = iron_paid + pk where empire_id = p_empire;
       end if;
-      update v2_econ_state set iron_settled_at = st.iron_settled_at + make_interval(hours => h) where empire_id = p_empire;
+      update v2_econ_state set iron_settled_at = h2 where empire_id = p_empire;
     end if;
   end if;
 end $$;
 revoke all on function public.v2_econ_settle(uuid) from public, anon, authenticated;
 
--- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا كي لا يعطّل حذف الإمبراطوريات). يُسجَّل دائمًا (مستقل عن العلم) كي يكون التاريخ جاهزًا عند التفعيل.
+-- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا). يُسجَّل فقط عندما يكون v2.guard_ally_cooldown_on = 1 (أعلام مغلقة = بلا أي أثر جانبي؛ التاريخ يبدأ من لحظة التفعيل).
 create table if not exists public.v2_ally_history (
   id bigserial primary key, empire_id uuid not null, alliance_id uuid not null, joined_at timestamptz not null, left_at timestamptz not null default now());
 create index if not exists v2_ally_history_emp on public.v2_ally_history (empire_id, left_at desc);
 alter table public.v2_ally_history enable row level security;
 revoke all on public.v2_ally_history from public, anon, authenticated;
 create or replace function public.v2_ally_history_trg() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-begin insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); return old; end $$;
+begin
+  if v2_num('v2.guard_ally_cooldown_on',0) = 1 then insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); end if;
+  return old;
+end $$;
 revoke all on function public.v2_ally_history_trg() from public, anon, authenticated;
 drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
 create trigger v2_ally_history_trg after delete on public.v2_alliance_members for each row execute function public.v2_ally_history_trg();
@@ -114,7 +126,7 @@ begin
   -- الغنائم لا تمر عبر سجل 0141: الهدف الأصغر من N يومًا (حتى لو أنهى حمايته مبكرًا) لا يُهاجَم، فلا يُستخدم النهب لتمرير موارد الحسابات الحديثة
   if v2_num('v2.econ_young_target_on',0) = 1 and p_target is not null and p_target <> coalesce(eid, '00000000-0000-0000-0000-000000000000'::uuid)
      and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
-     and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.econ_young_target_days',14)::int)) then
+     and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.young_days',28)::int)) then
     raise exception 'TARGET_YOUNG';
   end if;
   if v2_num('v2.guard_ally_cooldown_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid

@@ -86,7 +86,7 @@ ok "$(IR $EA1 iron)" 35000 "مخزون alt لم يتغير بعد الرفض"
 ON v2.guard_young_daily_cap 100000; ON v2.guard_young_total_cap 1000000
 ok "$(as $UA1 "select v2_trade_post('iron',20000,40000)" | code)" GUARD_OFFER_SIZE "حجم العرض > 30% من مخزون الحديث"
 ON v2.guard_young_offer_pct 1
-V "insert into v2_econ_state(empire_id,starter_granted_at,iron_paid) values ('$EA1',now(),0)" >/dev/null
+V "insert into v2_econ_state(empire_id,starter_granted_at,iron_paid,starter_iron_granted) values ('$EA1',now(),0,10000)" >/dev/null
 ok "$(as $UA1 "select v2_trade_post('iron',25001,50002)" | code)" GUARD_STARTER_LOCK "حديد الحزمة (10000) مقفل: لا يخرج"
 ok "$(as $UA1 "select v2_trade_post('iron',25000,50000)" | grep -c '"id"')" 1 "الحديد فوق الحزمة (25000) قابل للبيع"
 ok "$(IR $EA1 iron)" 10000 "بقي حديد الحزمة"
@@ -130,7 +130,7 @@ ok "$(as $UA1 "select v2_aid_send('$EM1','food',100)" | code)" GUARD_YOUNG_ACCOU
 ok "$(as $UM1 "select v2_aid_send('$EA3','food',100)" | code)" GUARD_PROTECTED "ناضج → محمي: مرفوض أيضًا عند سقف 0"
 ON v2.guard_young_daily_cap 1000
 ok "$(as $UM1 "select v2_aid_send('$EA1','food',500)" | grep -c '"ok"')" 1 "دعم ناضج → حديث ضمن السقف (250 قيمة)"
-V "insert into v2_econ_state(empire_id,starter_granted_at,iron_paid) values ('$EA1',now(),0) on conflict do nothing; update empire_resources set amount=10500 where empire_id='$EA1' and res_code='iron'" >/dev/null
+V "insert into v2_econ_state(empire_id,starter_granted_at,iron_paid,starter_iron_granted) values ('$EA1',now(),0,10000) on conflict do nothing; update empire_resources set amount=10500 where empire_id='$EA1' and res_code='iron'" >/dev/null
 ok "$(as $UA1 "select v2_aid_send('$EM1','iron',600)" | code)" GUARD_STARTER_LOCK "aid: لا يتجاوز حديد الحزمة"
 ok "$(as $UA1 "select v2_aid_send('$EM1','iron',500)" | grep -c '"ok"')" 1 "aid 500 حديد من فوق الحزمة (500 فائض) مسموح"
 # 3d) إجمالي الحد الكلي طوال فترة الحداثة: أقصى ما يخرج من alt
@@ -184,7 +184,7 @@ ok "$(as $UA1 "select v2_trade_post('iron',30000,60000)" | grep -c '"id"')" 1 "a
 R; ON v2.guard_trade_on 1
 ok "$(as $UA1 "select v2_trade_post('iron',30000,60000)" | code)" GUARD_DAILY_CAP "trade وحده يقيد التجارة"
 ok "$(as $UA1 "select v2_aid_send('$EM1','food',5000)" | grep -c '"ok"')" 1 "trade وحده: المساعدة حرة"
-R; ON v2.guard_starter_lock_on 1; V "insert into v2_econ_state(empire_id,starter_granted_at) values ('$EA1',now())" >/dev/null
+R; ON v2.guard_starter_lock_on 1; V "insert into v2_econ_state(empire_id,starter_granted_at,starter_iron_granted) values ('$EA1',now(),10000)" >/dev/null
 ok "$(as $UA1 "select v2_aid_send('$EM1','iron',30000)" | code)" GUARD_STARTER_LOCK "lock وحده يعمل"
 ok "$(as $UA1 "select v2_aid_send('$EM1','food',5000)" | grep -c '"ok"')" 1 "lock وحده: لا سقوف قيمة"
 # 3h) توافق مع 0140 مفعّل: حزمة البداية تُمنح ثم تُقفل
@@ -245,7 +245,7 @@ ALLON; ok "$(as $UA1 "select v2_aid_send('$EM1','food',5000)" | code)" GUARD_DAI
 ok "$(ap $RB)" 0 "تراجع 0141 (2)"; ok "$(ap $RB0)" 0 "تراجع 0140"
 ok "$(ap $M)" 0 "0141 يُطبَّق بدون 0140 (يعتمد على v2_econ_state فقط)"; ok "$(ap $M0)" 0 "0140 فوق 0141"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core')")" 2 "0140 فوق 0141: الهجوم سليم"
-ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally%'")" 17 "17 إعدادًا للحارس"
+ok "$(V "select count(*) from game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally%'")" 16 "16 إعدادًا للحارس"
 fresh gC; ok "$(ap $M gC)" 0 "0141 على قاعدة نظيفة بلا 0140"; ok "$(q "select count(*) from pg_proc where proname='v2_trade_post_core'" gC)" 1 "نواة موجودة"; dropdb gC
 
 echo "== النتيجة: نجح $pass، فشل $fail =="; [ $fail -eq 0 ]

@@ -17,6 +17,7 @@ SELECT (:'mode' = 'install') AS m_install, (:'mode' = 'export') AS m_export, (:'
 \if :m_install
 begin;
 create table if not exists public.v2_econ_state (empire_id uuid primary key references public.empires(id) on delete cascade, iron_settled_at timestamptz not null default now(), starter_granted_at timestamptz, iron_paid numeric not null default 0);
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;   -- الممنوح فعليًا (موسوم مصالحة = 0 => لا قفل ولا حرمان)
 create table if not exists public.v2_reward_ledger (id bigserial primary key, empire_id uuid not null, kind text not null, granted_at timestamptz not null, recorded_at timestamptz not null default now(), unique (empire_id, kind));
 alter table public.v2_reward_ledger enable row level security; revoke all on public.v2_reward_ledger from public, anon, authenticated;
 create or replace function public.v2_reward_ledger_ro() returns trigger language plpgsql as $f$ begin raise exception 'REWARD_LEDGER_APPEND_ONLY'; end $f$;
@@ -48,6 +49,7 @@ commit;
 -- ===== مصالحة =====
 begin;
 create table if not exists public.v2_econ_state (empire_id uuid primary key references public.empires(id) on delete cascade, iron_settled_at timestamptz not null default now(), starter_granted_at timestamptz, iron_paid numeric not null default 0);
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;   -- الممنوح فعليًا (موسوم مصالحة = 0 => لا قفل ولا حرمان)
 create temp table _rc_ledger (empire_id uuid, kind text, granted_at timestamptz) on commit drop;
 \if :{?ledger_csv}
 \copy _rc_ledger from pstdin csv header

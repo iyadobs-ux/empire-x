@@ -1,8 +1,8 @@
-# نصوص 0140 و0141 والتراجع والمصالحة — كاملة (الجولة 2: تبريد الحلفاء السابقين، سقف تأثير الحساب في الوسيط، إجراء إلغاء العروض المفتوحة، young=28 يومًا؛ غير مطبقة)
+# نصوص 0140 و0141 والتراجع والمصالحة — كاملة (الإغلاق النهائي: starter_iron_granted، تسوية الغياب ≤12س، سجل التحالفات بعلم، v2.young_days موحّد؛ غير مطبقة)
 
 ## 0140 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0140_v2_econ_closure_DRAFT.sql`  
-SHA-256: `43489712e4a13b2f9221b51ed4a7d70b3c3d2a3aa6d203baf50fb107cabdeecf`
+SHA-256: `6fbd923ccaf70383dc8c0204abb35a83de36a652f2da49934c46aebd7519b509`
 ```sql
 -- 0140 (مسودة محلية — لا تُطبَّق على Staging/Production دون موافقة المالك الصريحة)
 -- إغلاق الاقتصاد (الدفعة 13): (1) سقف هزائم مؤثرة لكل مدافع خلال 72س، (2) حديد صيانة متدرج حسب مجموع المستويات،
@@ -17,7 +17,7 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_on','0'),('v2.econ_iron_exempt_days','14'),
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
- ('v2.econ_young_target_on','0'),('v2.econ_young_target_days','14'),   -- سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
+ ('v2.econ_young_target_on','0'),('v2.young_days','28'),   -- مفتاح واحد لنافذة «الحساب الحديث» (حارس 0141 + TARGET_YOUNG)؛ نوافذ الحزمة/الإعفاء/القفل (14) منفصلة عمدًا. سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
  ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
@@ -25,14 +25,16 @@ create table if not exists public.v2_econ_state (
   empire_id uuid primary key references public.empires(id) on delete cascade,
   iron_settled_at timestamptz not null default now(),
   starter_granted_at timestamptz,
-  iron_paid numeric not null default 0
+  iron_paid numeric not null default 0,
+  starter_iron_granted numeric not null default 0   -- الحديد الممنوح فعليًا (بعد سقف المخزن) — أساس قفل حديد الحزمة
 );
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;
 alter table public.v2_econ_state enable row level security;
 revoke all on public.v2_econ_state from public, anon, authenticated;
 
 -- حديد الصيانة + حزمة البداية. لا أثر البتة عندما يكون العلمان 0 (لا إنشاء صفوف ولا قراءة موارد).
 create or replace function public.v2_econ_settle(p_empire uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
-declare st v2_econ_state; born timestamptz; tot int; u numeric := 0; t jsonb; h int; start_at timestamptz; hrs int; cost numeric; have numeric; pk numeric;
+declare st v2_econ_state; born timestamptz; tot int; u numeric := 0; t jsonb; h int; start_at timestamptz; hrs int; cost numeric; have numeric; pk numeric; eh int; h2 timestamptz; old_amt numeric; new_amt numeric; gr numeric := 0;
 begin
   if v2_num('v2.econ_iron_on',0) <> 1 and v2_num('v2.econ_starter_on',0) <> 1 then return; end if;
   select created_at into born from empires where id = p_empire; if born is null then return; end if;
@@ -41,15 +43,22 @@ begin
   -- حزمة البداية: مرة واحدة، خلال النافذة، بسقف سعة المخزن
   if v2_num('v2.econ_starter_on',0) = 1 and st.starter_granted_at is null then
     if now() <= born + make_interval(days => v2_num('v2.econ_starter_days',14)::int) then
-      update empire_resources set amount = greatest(amount, least(v2_cap(p_empire,'iron'), amount + v2_num('v2.econ_starter_iron',10000))) where empire_id = p_empire and res_code = 'iron';
+      select amount into old_amt from empire_resources where empire_id = p_empire and res_code = 'iron' for update;
+      if old_amt is not null then
+        new_amt := greatest(old_amt, least(v2_cap(p_empire,'iron'), old_amt + greatest(0, v2_num('v2.econ_starter_iron',10000))));   -- لا نقص أبدًا؛ المخزن الممتلئ = 0 ممنوح
+        update empire_resources set amount = new_amt where empire_id = p_empire and res_code = 'iron';
+        gr := new_amt - old_amt;
+      end if;
     end if;
-    update v2_econ_state set starter_granted_at = now() where empire_id = p_empire;   -- تُسجَّل حتى لو انقضت النافذة (لا منح متأخر)
+    update v2_econ_state set starter_granted_at = now(), starter_iron_granted = gr where empire_id = p_empire;   -- تُسجَّل حتى لو انقضت النافذة (لا منح متأخر)
   end if;
   if v2_num('v2.econ_iron_on',0) = 1 then
-    h := least(12, floor(extract(epoch from (now() - st.iron_settled_at)) / 3600)::int);
-    if h >= 1 then
-      start_at := greatest(st.iron_settled_at, born + make_interval(days => v2_num('v2.econ_iron_exempt_days',14)::int));
-      hrs := greatest(0, least(h, floor(extract(epoch from (st.iron_settled_at + make_interval(hours => h) - start_at)) / 3600)::int));
+    eh := floor(extract(epoch from (now() - st.iron_settled_at)) / 3600)::int;
+    if eh >= 1 then
+      -- سقف 12 ساعة لكل تسوية: ما زاد عن 12س من غياب طويل يُعفى (لا دين متراكم يُستنزف لاحقًا). المؤشر يتقدم لكل الساعات الكاملة المنقضية.
+      h := least(12, eh); h2 := st.iron_settled_at + make_interval(hours => eh);
+      start_at := greatest(h2 - make_interval(hours => h), born + make_interval(days => v2_num('v2.econ_iron_exempt_days',14)::int));
+      hrs := greatest(0, least(h, floor(extract(epoch from (h2 - start_at)) / 3600)::int));
       if hrs > 0 then
         select coalesce(sum(level),0) into tot from buildings where empire_id = p_empire;
         t := coalesce((select value from game_settings where key = 'v2.econ_iron_tiers'), '[[1000000,175]]'::jsonb);
@@ -61,20 +70,23 @@ begin
         if pk > 0 then update empire_resources set amount = amount - pk where empire_id = p_empire and res_code = 'iron'; end if;
         update v2_econ_state set iron_paid = iron_paid + pk where empire_id = p_empire;
       end if;
-      update v2_econ_state set iron_settled_at = st.iron_settled_at + make_interval(hours => h) where empire_id = p_empire;
+      update v2_econ_state set iron_settled_at = h2 where empire_id = p_empire;
     end if;
   end if;
 end $$;
 revoke all on function public.v2_econ_settle(uuid) from public, anon, authenticated;
 
--- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا كي لا يعطّل حذف الإمبراطوريات). يُسجَّل دائمًا (مستقل عن العلم) كي يكون التاريخ جاهزًا عند التفعيل.
+-- سجل مغادرة التحالفات (إلحاقي، بلا FK عمدًا). يُسجَّل فقط عندما يكون v2.guard_ally_cooldown_on = 1 (أعلام مغلقة = بلا أي أثر جانبي؛ التاريخ يبدأ من لحظة التفعيل).
 create table if not exists public.v2_ally_history (
   id bigserial primary key, empire_id uuid not null, alliance_id uuid not null, joined_at timestamptz not null, left_at timestamptz not null default now());
 create index if not exists v2_ally_history_emp on public.v2_ally_history (empire_id, left_at desc);
 alter table public.v2_ally_history enable row level security;
 revoke all on public.v2_ally_history from public, anon, authenticated;
 create or replace function public.v2_ally_history_trg() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
-begin insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); return old; end $$;
+begin
+  if v2_num('v2.guard_ally_cooldown_on',0) = 1 then insert into v2_ally_history (empire_id, alliance_id, joined_at) values (old.empire_id, old.alliance_id, old.joined_at); end if;
+  return old;
+end $$;
 revoke all on function public.v2_ally_history_trg() from public, anon, authenticated;
 drop trigger if exists v2_ally_history_trg on public.v2_alliance_members;
 create trigger v2_ally_history_trg after delete on public.v2_alliance_members for each row execute function public.v2_ally_history_trg();
@@ -120,7 +132,7 @@ begin
   -- الغنائم لا تمر عبر سجل 0141: الهدف الأصغر من N يومًا (حتى لو أنهى حمايته مبكرًا) لا يُهاجَم، فلا يُستخدم النهب لتمرير موارد الحسابات الحديثة
   if v2_num('v2.econ_young_target_on',0) = 1 and p_target is not null and p_target <> coalesce(eid, '00000000-0000-0000-0000-000000000000'::uuid)
      and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
-     and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.econ_young_target_days',14)::int)) then
+     and exists (select 1 from empires e where e.id = p_target and now() < e.created_at + make_interval(days => v2_num('v2.young_days',28)::int)) then
     raise exception 'TARGET_YOUNG';
   end if;
   if v2_num('v2.guard_ally_cooldown_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid
@@ -140,10 +152,9 @@ end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
 commit;
 ```
-
 ## rollback 0140
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0140.sql`  
-SHA-256: `90335b84faf2cc1ba09bc68e69a7f7f90c9692cf7c9bd3e388ecf8ee5ea23553`
+SHA-256: `df4f594f3ddb259714fdb8289c39de8642a5b29811f9b4090fd33c5108d2f8a5`
 ```sql
 -- تراجع 0140: يعيد v2_attack الأصلية (0131) وv2_settle_at (0126) ويزيل الأعلام والحالة. صارم: أي فشل يُلغي المعاملة.
 begin;
@@ -170,13 +181,14 @@ end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
 -- v2_ally_history (سجل مغادرة إلحاقي) تبقى أيضًا عمدًا؛ المشغّل يُزال فيتوقف التسجيل حتى إعادة التطبيق.
 -- v2_econ_state تبقى عمدًا (محمية بـRLS وبلا صلاحيات): تمنع إعادة منح حزمة البداية بعد تراجع ثم إعادة تطبيق. إزالتها يدويًا فقط بقرار المالك.
-delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.econ_young_target_days','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h');
+delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h');
+-- v2.young_days مشترك مع 0141: يُحذف فقط إن لم يبقَ 0141 مطبّقًا (الافتراضي في الكود 28 على أي حال).
+delete from public.game_settings where key = 'v2.young_days' and to_regprocedure('public.v2_guard_young(uuid)') is null;
 commit;
 ```
-
 ## 0141 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0141_v2_econ_exploit_guard_DRAFT.sql`  
-SHA-256: `68ffdcfcef5eb1af1ef0078884bafbd28d4af1afbeb9d376a5b137c15ecf46b7`
+SHA-256: `fd1a823aeb73ec90b4fd001a5f77c02954e3947a444ffbe7f58e70ec0089921d`
 ```sql
 -- 0141 (مسودة محلية — لا تُطبَّق على Staging/Production دون موافقة المالك الصريحة)
 -- حارس استغلال الاقتصاد (الدفعة 13): يسدّ ثغرة نقل القيمة من حسابات جديدة (alt) إلى حساب رئيسي عبر التجارة والمساعدة (انظر BATCH13_MULTIACCOUNT_AUDIT.md).
@@ -188,7 +200,7 @@ SHA-256: `68ffdcfcef5eb1af1ef0078884bafbd28d4af1afbeb9d376a5b137c15ecf46b7`
 begin;
 insert into public.game_settings (key,value) values
  ('v2.guard_trade_on','0'),('v2.guard_aid_on','0'),('v2.guard_price_on','0'),('v2.guard_relay_on','0'),('v2.guard_starter_lock_on','0'),
- ('v2.guard_young_days','28'),            -- «حديث» = عمر الإمبراطورية أقل من هذا (أو تحت الحماية). 28 يومًا بموافقة المالك (اختبار محلي)
+ ('v2.young_days','28'),                  -- «حديث» = عمر الإمبراطورية أقل من هذا (أو تحت الحماية). مفتاح موحّد مع TARGET_YOUNG في 0140. نوافذ 14 (الحزمة/الإعفاء/القفل) منفصلة
  ('v2.guard_young_daily_cap','1000'),     -- سقف قيمة تجارة+مساعدة/24س لكل طرف حديث (0 = حظر كامل)
  ('v2.guard_young_total_cap','5000'),     -- سقف إجمالي طوال فترة الحداثة
  ('v2.guard_young_offer_pct','0.3'),      -- أقصى حجم عرض للبائع الحديث كنسبة من مخزونه
@@ -204,8 +216,10 @@ create table if not exists public.v2_econ_state (
   empire_id uuid primary key references public.empires(id) on delete cascade,
   iron_settled_at timestamptz not null default now(),
   starter_granted_at timestamptz,
-  iron_paid numeric not null default 0
+  iron_paid numeric not null default 0,
+  starter_iron_granted numeric not null default 0
 );
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;
 alter table public.v2_econ_state enable row level security;
 revoke all on public.v2_econ_state from public, anon, authenticated;
 
@@ -245,7 +259,7 @@ create or replace function public.v2_guard_ref(p_res text) returns numeric langu
 -- 'protected' | 'young' | null
 create or replace function public.v2_guard_young(p_e uuid) returns text language sql stable security definer set search_path = public, pg_temp as $$
   select case when es.protection_state = 'active' then 'protected'
-              when now() < e.created_at + make_interval(days => v2_num('v2.guard_young_days',28)::int) then 'young' end
+              when now() < e.created_at + make_interval(days => v2_num('v2.young_days',28)::int) then 'young' end
   from empires e left join empire_state es on es.empire_id = e.id where e.id = p_e $$;
 create or replace function public.v2_guard_lock(p_xor uuid, p_yor uuid) returns void language plpgsql security definer set search_path = public, pg_temp as $$
 declare a uuid := least(p_xor, p_yor); b uuid := greatest(p_xor, p_yor);
@@ -273,10 +287,10 @@ begin
      and (select coalesce(sum(out_val),0) from v2_guard_flow where party = p_e and at > now() - make_interval(hours => v2_num('v2.guard_relay_h',48)::int)) + p_val > v2_num('v2.guard_relay_free',1500)
   then raise exception 'GUARD_RELAY'; end if;
 end $$;
--- حديد الحزمة المقفل = حجم الحزمة − ما استُهلك من الصيانة، خلال guard_lock_days من المنح.
+-- حديد الحزمة المقفل = الممنوح فعليًا (starter_iron_granted بعد سقف المخزن) − ما استُهلك من الصيانة، خلال guard_lock_days من المنح.
 -- لا قفل إلا لحزمة مُنحت فعلًا: 0140 يسجّل starter_granted_at أيضًا للقدامى/المتأخرين دون منح (لا منح بعد النافذة)، وتلك الوسوم تأتي بعد نهاية النافذة (created_at + starter_days) فتُستثنى.
 create or replace function public.v2_guard_locked_iron(p_e uuid) returns numeric language sql stable security definer set search_path = public, pg_temp as $$
-  select coalesce((select greatest(0, v2_num('v2.econ_starter_iron',10000) - s.iron_paid) from v2_econ_state s join empires e on e.id = s.empire_id
+  select coalesce((select greatest(0, s.starter_iron_granted - s.iron_paid) from v2_econ_state s join empires e on e.id = s.empire_id
     where s.empire_id = p_e and s.starter_granted_at is not null
       and s.starter_granted_at <= e.created_at + make_interval(days => v2_num('v2.econ_starter_days',14)::int)
       and now() < s.starter_granted_at + make_interval(days => v2_num('v2.guard_lock_days',14)::int)), 0) $$;
@@ -284,7 +298,7 @@ create or replace function public.v2_guard_locked_iron(p_e uuid) returns numeric
 -- الصفقة النظيفة (ضد التلاعب بالوسيط): الطرفان ناضجان وقت الإغلاق، ليسا حليفين، ولا يشتركان في جهاز. ويُشترط ≥ guard_price_min_parties حسابًا مختلفًا (بائعًا+مشتريًا) بين العيّنات.
 -- سقف تأثير الحساب: كل حساب يساهم بعيّنتين كحدٍّ أقصى (كبائع وكمشترٍ) فلا تُغرق حلقةٌ صغيرة نافذة الـ25. (حسابان متواطئان أو حلقة صغيرة أو حسابات حديثة لا تحرّك المرجع؛ حلقة ≥6 حسابات ناضجة تحرّكه حتى الحد 1.34 فقط، وهم غير مقيّدين أصلًا.)
 create or replace function public.v2_guard_ref_price(p_res text) returns numeric language plpgsql stable security definer set search_path = public, pg_temp as $$
-declare r numeric := v2_guard_ref(p_res); m numeric; c int; np int; yd interval := make_interval(days => v2_num('v2.guard_young_days',28)::int);
+declare r numeric := v2_guard_ref(p_res); m numeric; c int; np int; yd interval := make_interval(days => v2_num('v2.young_days',28)::int);
 begin
   with c as (
     select o.price_gold, o.n, o.seller, o.buyer, o.closed_at from (
@@ -403,10 +417,9 @@ revoke all on function public.v2_trade_post(text,bigint,bigint), public.v2_trade
 grant execute on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) to authenticated, service_role;
 commit;
 ```
-
 ## rollback 0141
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0141.sql`  
-SHA-256: `18da822217033f31b55b8d078378446b76efa947857570abd56d8e5531b9f751`
+SHA-256: `e8cd59513be150e03b208d112b81279249780b20f58c31e4951464ae59eb9bcd`
 ```sql
 -- تراجع 0141: يعيد v2_trade_post/v2_trade_buy/v2_aid_send الأصلية، ويزيل الأعلام والمساعدات والرسائل. صارم: أي فشل يُلغي المعاملة.
 -- v2_guard_flow (سجل إلحاقي) تبقى عمدًا: إعادة التطبيق تستأنف السقوف دون «تصفير» تاريخ التدفقات. إزالتها يدويًا بقرار المالك.
@@ -436,12 +449,12 @@ drop function if exists public.v2_guard_ref(text);
 drop table if exists public.v2_guard_msgs;
 -- v2_guard_flow_ro (دالة المشغّل الإلحاقي) تبقى مع الجدول.
 delete from public.game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally\_cooldown%';  -- أعلام التبريد تخص 0140
+delete from public.game_settings where key = 'v2.young_days' and to_regprocedure('public.v2_attack_core(uuid,jsonb,text)') is null;
 commit;
 ```
-
 ## مصالحة الاستعادة
 `docs/v2/tools/econ_restore_reconcile.sql`  
-SHA-256: `79530f12af75fd1904fee5ca2a2fd129345597111d1ef7e5df7809724710e58b`
+SHA-256: `2f607c2cdeb6265288a32c39fc8fc86ee824a8d068eab145a3b12dce3ed9add7`
 ```sql
 -- مصالحة سجل المكافآت بعد أي استعادة (0140/0141). محلي/يدوي: يُشغَّل بـ psql على القاعدة المستعادة بعد موافقة المالك. لا يحذف شيئًا ولا يمنح موارد ولا يحرم لاعبًا أبدًا.
 -- قاعدة الأدلة: رصيد الحديد فوق 25000 وحده ليس دليلًا على استلام الحزمة ولا يؤدي أبدًا إلى وسم/حرمان. الحالات غير المؤكدة تُسجَّل فقط للمراجعة اليدوية (جدول v2_restore_review + تقرير)
@@ -462,6 +475,7 @@ SELECT (:'mode' = 'install') AS m_install, (:'mode' = 'export') AS m_export, (:'
 \if :m_install
 begin;
 create table if not exists public.v2_econ_state (empire_id uuid primary key references public.empires(id) on delete cascade, iron_settled_at timestamptz not null default now(), starter_granted_at timestamptz, iron_paid numeric not null default 0);
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;   -- الممنوح فعليًا (موسوم مصالحة = 0 => لا قفل ولا حرمان)
 create table if not exists public.v2_reward_ledger (id bigserial primary key, empire_id uuid not null, kind text not null, granted_at timestamptz not null, recorded_at timestamptz not null default now(), unique (empire_id, kind));
 alter table public.v2_reward_ledger enable row level security; revoke all on public.v2_reward_ledger from public, anon, authenticated;
 create or replace function public.v2_reward_ledger_ro() returns trigger language plpgsql as $f$ begin raise exception 'REWARD_LEDGER_APPEND_ONLY'; end $f$;
@@ -493,6 +507,7 @@ commit;
 -- ===== مصالحة =====
 begin;
 create table if not exists public.v2_econ_state (empire_id uuid primary key references public.empires(id) on delete cascade, iron_settled_at timestamptz not null default now(), starter_granted_at timestamptz, iron_paid numeric not null default 0);
+alter table public.v2_econ_state add column if not exists starter_iron_granted numeric not null default 0;   -- الممنوح فعليًا (موسوم مصالحة = 0 => لا قفل ولا حرمان)
 create temp table _rc_ledger (empire_id uuid, kind text, granted_at timestamptz) on commit drop;
 \if :{?ledger_csv}
 \copy _rc_ledger from pstdin csv header
