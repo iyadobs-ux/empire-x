@@ -27,6 +27,10 @@ def main():
             pg.click('#ent');pg.wait_for_selector('#nav');pg.wait_for_timeout(1500)
             for t in ['city','state','def','world','more','city']:
                 stage[0]='tab-'+t;pg.evaluate("(t)=>{var b=document.querySelector('#nav [data-t='+t+']');b&&b.click()}",t);pg.wait_for_timeout(500);cyc(3)
+            # فحص حتمي لخطأ reading 'flag': لقطة بلا empire يجب ألا تنهار أي شاشة (قبل الإصلاح تنهار paintTop/vState/vWorld/openProfile)
+            stage[0]='nullprobe'
+            pg.evaluate("(()=>{var S=window.__exv2.S,e=S.snap.empire;S.snap.empire=null;['state','world','city','def'].forEach(function(t){var b=document.querySelector('#nav [data-t='+t+']');b&&b.click()});try{window.__exv2.openProfile()}catch(x){window.__probeerr=String(x)}setTimeout(function(){S.snap.empire=e},300)})()");pg.wait_for_timeout(900)
+            print('probe_err',pg.evaluate("window.__probeerr||null"))
         try:journey()
         except Exception as ex:
             print('STOPPED at',stage[0],str(ex)[:100]);print(pg.evaluate('document.body.innerText.slice(0,300)'));print(pg.evaluate('JSON.stringify(window.__exv2.S.snap&&Object.keys(window.__exv2.S.snap))'), pg.evaluate('window.__exv2.API.rpc("v2_snapshot").then(function(x){return JSON.stringify(Object.keys(x||{}))}).catch(function(e){return "ERR "+e.message})'))

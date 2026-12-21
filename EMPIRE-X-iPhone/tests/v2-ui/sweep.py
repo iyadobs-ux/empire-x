@@ -108,7 +108,7 @@ def main():
                         h0=chash();pg.wait_for_timeout(250);hd=chash();drift=(h0!=hd);n0=reqc['n'];h0=hd
                         loc.click(timeout=6000,no_wait_after=True);pg.wait_for_timeout(450);stats['buttons']+=1
                         h1=chash()
-                        if h1==h0 and reqc['n']==n0 and not drift and x['id'] not in ('zi','zo','zr','cs','sg') and not (screen=='more:ml'):add('dead-button','«%s» %s'%(x['t'],x['id']))
+                        if h1==h0 and reqc['n']==n0 and not drift and x['id'] not in ('zi','zo','zr','cs','sg','shf_all') and not (screen=='more:ml'):add('dead-button','«%s» %s'%(x['t'],x['id']))
                         # أغلق التراكبات الزائدة / أعد فتح الشاشة إن أُغلقت
                         base_ov=1
                         cnt=pg.evaluate("document.querySelectorAll('.ov').length")

@@ -41,7 +41,10 @@ def govtest(pg):
     pg.locator('[data-hire=fin]').first.click();pg.wait_for_function("document.querySelectorAll('[data-hire]').length==24");pg.wait_for_timeout(500)
     ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_cabinet where ministry='fin' and sal>0\"").stdout.strip()=='1','gov: hire persisted server-side')
     ck(sh("psql -X -qtA -d v2ui -c \"select count(*) from v2_effect_instances where source='cab:fin'\"").stdout.strip()=='1','gov: minister effect applied')
-    pg.click('#gt [data-g=par]');pg.wait_for_selector('[data-law]');ck(pg.locator('[data-law]').count()==8,'gov: 8 laws')
+    pg.click('#gt [data-g=par]');pg.wait_for_selector('[data-law]');
+    try:pg.wait_for_function("document.querySelectorAll('[data-law]').length===8",timeout=10000)
+    except Exception:pass
+    ck(pg.locator('[data-law]').count()==8,'gov: 8 laws')
     sh("psql -X -q -d v2ui -c \"update v2_gov set par_sup=100; update empire_state set stability=100\"")
     for i in range(25):
         sh("psql -X -q -d v2ui -c \"update v2_gov set par_last=null\"");pg.locator('[data-law=inv]').click();pg.wait_for_timeout(400)

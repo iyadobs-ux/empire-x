@@ -66,3 +66,6 @@ td.num,th{white-space:nowrap}td{overflow-wrap:anywhere}tr.click{cursor:pointer}t
 /* عناوين أقسام لوحة المؤشرات */
 .sec-h{font-size:14px;font-weight:700;margin:16px 0 8px;color:var(--gold)}
 .grid.acct .kpi .v{font-size:26px}
+/* B13: فلتر الإعدادات + مؤشر موضع القيمة ضمن الحدود */
+.sfilter{width:100%;max-width:420px;margin:6px 0 10px;min-height:44px;padding:0 12px;border-radius:10px}
+.rng{display:inline-block;width:70px;height:6px;border-radius:3px;background:rgba(127,127,127,.3);overflow:hidden;margin:0 8px;vertical-align:middle}.rng u{display:block;height:100%;background:#3b82f6}
