@@ -7,6 +7,9 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 create role anon nologin; create role authenticated nologin; create role service_role nologin; grant usage on schema public,auth to anon,authenticated,service_role;create publication supabase_realtime;`);
 for(const f of['0001_init','0002_infra_checks','0003_social','0004_hardening','0005_server_capacity','0006_economy_guard','0007_stock_performance','0008_security_hardening','0009_trade_input_validation','0010_admin_rbac','0011_admin_ops','0012_live_content','0013_admin_business','0014_admin_fixes','0015_admin_live','0016_signup_notifications'])await db.exec(fs.readFileSync(`../supabase/migrations/${f}.sql`,'utf8'));
 const as=async(u,sql,p)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{return{r:(await db.query(sql,p||[])).rows}}catch(e){return{e:e.message}}finally{await db.exec('reset role')}};
+// ملاحظة (0142/F4): admin_set_setting صارت بثلاثة وسائط (مفتاح، قيمة، سبب≥3 أحرف) ومفاتيحها من قائمة معتمدة (KEY_NOT_ALLOWED بدل UNKNOWN_SETTING).
+// هذا الاختبار يعمل على مخطط قديم (pglite) لا يضم 0142؛ لذلك الدالة المساعدة تكتشف عدد الوسائط وتنادي العقد المناسب. العقد اللاحق مغطّى كاملًا في tests/v2-sec-hardening.pg16.sh.
+const setSql=async(k,v)=>{const n=(await db.query("select coalesce(max(pronargs),2)::int n from pg_proc where proname='admin_set_setting'")).rows[0].n;return n>=3?`select public.admin_set_setting('${k}','${v}'::jsonb,'اختبار آلي')`:`select public.admin_set_setting('${k}','${v}'::jsonb)`};
 const mk=async(email,name)=>(await db.query(`insert into auth.users(email,raw_user_meta_data) values($1,$2) returning id`,[email,JSON.stringify({name})])).rows[0].id;
 const ADM=await mk('admin@x.com','م');await db.exec(`update public.profiles set is_admin=true where id='${ADM}'`);
 await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
@@ -94,11 +97,11 @@ await db.exec(`update public.game_settings set value='1000' where key='stock_dai
 r=await as(B,`select public.trade_stock('${SV}','op-day-0001','fr',100,'buy')`);ok(r.e&&/DAILY_LIMIT/.test(r.e),'الحد اليومي لحجم الشراء');
 await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
 // ---- إعدادات المالك: الحد اليومي قابل للتعديل بحدود وتسجيل
-r=await as(A,`select public.admin_set_setting('stock_daily_vol','300000'::jsonb)`);ok(r.e,'غير المدير لا يعدّل الإعدادات');
-r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','300000'::jsonb)`);ok(!r.e&&Number((await db.query(`select value#>>'{}' v from public.game_settings where key='stock_daily_vol'`)).rows[0].v)==300000,'المدير يعدّل الحد اليومي '+r.e);
-r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','5'::jsonb)`);ok(r.e&&/OUT_OF_RANGE/.test(r.e),'قيمة خارج الحدود مرفوضة');
-r=await as(ADM,`select public.admin_set_setting('stock_daily_vol','"abc"'::jsonb)`);ok(r.e&&/BAD_VALUE/.test(r.e),'قيمة غير رقمية مرفوضة');
-r=await as(ADM,`select public.admin_set_setting('no_such_key','1'::jsonb)`);ok(r.e&&/UNKNOWN_SETTING/.test(r.e),'مفتاح غير معروف مرفوض');
+r=await as(A,await setSql('stock_daily_vol','300000'));ok(r.e,'غير المدير لا يعدّل الإعدادات');
+r=await as(ADM,await setSql('stock_daily_vol','300000'));ok(!r.e&&Number((await db.query(`select value#>>'{}' v from public.game_settings where key='stock_daily_vol'`)).rows[0].v)==300000,'المدير يعدّل الحد اليومي '+r.e);
+r=await as(ADM,await setSql('stock_daily_vol','5'));ok(r.e&&/OUT_OF_RANGE/.test(r.e),'قيمة خارج الحدود مرفوضة');
+r=await as(ADM,await setSql('stock_daily_vol','"abc"'));ok(r.e&&/BAD_VALUE/.test(r.e),'قيمة غير رقمية مرفوضة');
+r=await as(ADM,await setSql('no_such_key','1'));ok(r.e&&/UNKNOWN_SETTING|KEY_NOT_ALLOWED/.test(r.e),'مفتاح غير معروف مرفوض');
 ok((await db.query(`select count(*)::int c from public.audit_log where action='set_setting' and detail ? 'before' and detail->>'key'='stock_daily_vol'`)).rows[0].c==1,'تعديل الإعداد مسجل before/after');
 await db.exec(`update public.game_settings set value='50000000' where key='stock_daily_vol'`);
 // ---- صلاحيات الدفتر

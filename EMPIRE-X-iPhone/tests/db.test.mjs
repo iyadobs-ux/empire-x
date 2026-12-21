@@ -12,6 +12,9 @@ const U=[];for(const e of['a@x.com','b@x.com','c@x.com','admin@x.com']){const r=
 await db.exec(`update public.profiles set is_admin=true where id='${U[3]}'`);
 const as=async(u,sql,params)=>{await db.exec(`reset role; set role authenticated; select set_config('request.jwt.claim.sub','${u}',false)`);try{const r=await db.query(sql,params);await db.exec('reset role');return{r:r.rows}}catch(e){await db.exec('reset role');return{e:e.message}}};
 const anon=async(sql)=>{await db.exec(`reset role; set role anon; select set_config('request.jwt.claim.sub','',false)`);try{const r=await db.query(sql);await db.exec('reset role');return{r:r.rows}}catch(e){await db.exec('reset role');return{e:e.message}}};
+// ملاحظة (0142/F4): admin_set_setting صارت بثلاثة وسائط (مفتاح، قيمة، سبب≥3 أحرف) ومفاتيحها من قائمة معتمدة (KEY_NOT_ALLOWED بدل UNKNOWN_SETTING).
+// هذا الاختبار يعمل على مخطط قديم (pglite) لا يضم 0142؛ لذلك الدالة المساعدة تكتشف عدد الوسائط وتنادي العقد المناسب. العقد اللاحق مغطّى كاملًا في tests/v2-sec-hardening.pg16.sh.
+const setSql=async(k,v)=>{const n=(await db.query("select coalesce(max(pronargs),2)::int n from pg_proc where proname='admin_set_setting'")).rows[0].n;return n>=3?`select public.admin_set_setting('${k}','${v}'::jsonb,'اختبار آلي')`:`select public.admin_set_setting('${k}','${v}'::jsonb)`};
 // profiles created by trigger
 ok((await db.query('select count(*)::int c from public.profiles')).rows[0].c==4,'trigger profiles');
 // join & uniqueness
@@ -80,7 +83,7 @@ r=await as(U[3],`select admin_post_feed($1,'اختبار')`,[S1]);ok(!r.e,'feed'
 r=await as(U[0],`select * from server_feed where server_id='${S1}'`);ok(r.r.length>=3,'member sees feed '+r.r.length);
 r=await as(U[2],`select * from server_feed where server_id='${S1}'`);ok(r.r.length==0,'non-member no feed');
 r=await as(U[3],`select admin_create_event($1,'مهرجان',null,24)`,[S1]);ok(!r.e,'event');
-r=await as(U[3],`select admin_set_setting('res_max_hourly','1'::jsonb)`);ok(!r.e,'setting');
+r=await as(U[3],await setSql('res_max_hourly','1'));ok(!r.e,'setting');
 r=await as(U[3],`select * from admin_logs('audit')`);ok(r.r.length>=5,'audit entries '+r.r.length);
 r=await as(U[3],`select * from admin_players('')`);ok(r.r.length==4,'players list');
 r=await as(U[0],`select get_roster($1)`,[S1]);ok(!r.e,'roster '+r.e);
