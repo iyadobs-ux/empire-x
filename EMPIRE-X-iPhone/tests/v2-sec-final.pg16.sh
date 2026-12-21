@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # تدقيق أمني نهائي (الدفعة 13) على PG16 محلي: v2b8 + 0127..0141 + مسودة 0142. بيانات اصطناعية فقط. لا اتصال خارجي.
 # التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-sec-final.pg16.sh
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2sf
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2sf_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 q(){ psql -X -qtA -d ${2:-$DB} -c "$1" 2>&1 | tail -1; }; V(){ q "$1" $DB; }

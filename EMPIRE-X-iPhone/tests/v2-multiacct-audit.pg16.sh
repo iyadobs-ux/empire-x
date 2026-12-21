@@ -2,7 +2,7 @@
 # تدقيق الدفعة 13: هل تستغل الحسابات المتعددة حزمة الحديد (0140) لنقل القيمة من حساب فرعي (alt) إلى رئيسي (main)؟
 # محلي فقط على PG16 (نسخة من v2b8 → v2mal)، بيانات اصطناعية. لا نظام مضاد جديد؛ قياس فقط.
 # التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-multiacct-audit.pg16.sh
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2mal
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2mal_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 ge(){ if [ "${1%.*}" -ge "$2" ] 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want >= $2)"; fi; }

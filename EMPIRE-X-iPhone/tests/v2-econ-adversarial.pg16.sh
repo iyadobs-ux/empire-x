@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # اختبار خصومي لـ0140+0141 (محلي PG16، بيانات اصطناعية، بلا اتصال خارجي): تلاعب بوسيط الأسعار، ما بعد 14 يومًا، الغنائم، سلاسل التمرير، الصلاحيات، التزامن، التراجع.
 # التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-econ-adversarial.pg16.sh   (يُنشئ قاعدة v2adv من v2b8)
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2adv
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2adv_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 le(){ if [ "${1%.*}" -le "$2" ] 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want <= $2)"; fi; }
@@ -266,23 +266,23 @@ echo "## 7) rollback integrity"
 fresh(){ dropdb --if-exists $1 2>/dev/null; createdb -T $SRC $1; }
 FPQ="select md5(string_agg(pg_get_functiondef(p.oid) || coalesce((select string_agg(x,',' order by x) from unnest(p.proacl::text[]) x),'') || coalesce(p.proconfig::text,''), '|' order by p.oid::regprocedure::text)) from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.proname <> 'v2_guard_flow_ro'"
 NFQ="select count(*) from pg_proc p where p.pronamespace='public'::regnamespace"
-fresh adv0; FP0=$(q "$FPQ" adv0); NF0=$(q "$NFQ" adv0)
+fresh adv0_$$; FP0=$(q "$FPQ" adv0_$$); NF0=$(q "$NFQ" adv0_$$)
 for order in "A B B A" "A B A B" "B A B A"; do set -- $order
-  fresh adv1; for x in $1 $2; do [ $x = A ] && ap $M0 adv1 >/dev/null || ap $M adv1 >/dev/null; done
-  FPA=$(q "$FPQ" adv1)
-  r1=$(ap $( [ $3 = A ] && echo $RB0 || echo $RB ) adv1); r2=$(ap $( [ $4 = A ] && echo $RB0 || echo $RB ) adv1)
+  fresh adv1_$$; for x in $1 $2; do [ $x = A ] && ap $M0 adv1_$$ >/dev/null || ap $M adv1_$$ >/dev/null; done
+  FPA=$(q "$FPQ" adv1_$$)
+  r1=$(ap $( [ $3 = A ] && echo $RB0 || echo $RB ) adv1_$$); r2=$(ap $( [ $4 = A ] && echo $RB0 || echo $RB ) adv1_$$)
   ok "$r1$r2" 00 "ترتيب [$order]: التراجعان ينجحان"
-  ok "$(q "$FPQ" adv1)" "$FP0" "ترتيب [$order]: بصمة كل دوال المخطط (تعريف+ACL+config) = ما قبل 0140/0141"
-  ok "$(q "$NFQ" adv1)" "$((NF0+1))" "ترتيب [$order]: عدد الدوال = الأصل + مشغّل السجل الإلحاقي"
-  for x in $1 $2; do [ $x = A ] && ap $M0 adv1 >/dev/null || ap $M adv1 >/dev/null; done
-  ok "$(q "$FPQ" adv1)" "$FPA" "ترتيب [$order]: إعادة التطبيق بعد التراجع تعيد نفس البصمة"
-  ok "$(q "select count(*) from game_settings where key in ($FL,'v2.econ_defeat_cap_on','v2.econ_starter_on','v2.econ_young_target_on') and value<>'0'::jsonb" adv1)" 0 "ترتيب [$order]: كل الأعلام 0 بعد إعادة التطبيق"
+  ok "$(q "$FPQ" adv1_$$)" "$FP0" "ترتيب [$order]: بصمة كل دوال المخطط (تعريف+ACL+config) = ما قبل 0140/0141"
+  ok "$(q "$NFQ" adv1_$$)" "$((NF0+1))" "ترتيب [$order]: عدد الدوال = الأصل + مشغّل السجل الإلحاقي"
+  for x in $1 $2; do [ $x = A ] && ap $M0 adv1_$$ >/dev/null || ap $M adv1_$$ >/dev/null; done
+  ok "$(q "$FPQ" adv1_$$)" "$FPA" "ترتيب [$order]: إعادة التطبيق بعد التراجع تعيد نفس البصمة"
+  ok "$(q "select count(*) from game_settings where key in ($FL,'v2.econ_defeat_cap_on','v2.econ_starter_on','v2.econ_young_target_on') and value<>'0'::jsonb" adv1_$$)" 0 "ترتيب [$order]: كل الأعلام 0 بعد إعادة التطبيق"
 done
 # بيانات تبقى عمدًا + الفرق الوحيد
-fresh adv1; ap $M0 adv1 >/dev/null; ap $M adv1 >/dev/null
-q "insert into v2_econ_state(empire_id,starter_granted_at) select empire_id,now() from empire_state limit 2" adv1 >/dev/null
-ap $RB adv1 >/dev/null; ap $RB0 adv1 >/dev/null
-ok "$(q "select count(*) from v2_econ_state" adv1)" 2 "v2_econ_state تبقى بعد التراجع (لا إعادة منح)"
-ap $M0 adv1 >/dev/null; ap $M adv1 >/dev/null; ok "$(q "select count(*) from v2_econ_state where starter_granted_at is not null" adv1)" 2 "الوسوم قائمة بعد إعادة التطبيق"
-dropdb adv0; dropdb adv1
+fresh adv1_$$; ap $M0 adv1_$$ >/dev/null; ap $M adv1_$$ >/dev/null
+q "insert into v2_econ_state(empire_id,starter_granted_at) select empire_id,now() from empire_state limit 2" adv1_$$ >/dev/null
+ap $RB adv1_$$ >/dev/null; ap $RB0 adv1_$$ >/dev/null
+ok "$(q "select count(*) from v2_econ_state" adv1_$$)" 2 "v2_econ_state تبقى بعد التراجع (لا إعادة منح)"
+ap $M0 adv1_$$ >/dev/null; ap $M adv1_$$ >/dev/null; ok "$(q "select count(*) from v2_econ_state where starter_granted_at is not null" adv1_$$)" 2 "الوسوم قائمة بعد إعادة التطبيق"
+dropdb adv0_$$; dropdb adv1_$$
 echo "== النتيجة: نجح $pass، فشل $fail =="; [ $fail -eq 0 ]

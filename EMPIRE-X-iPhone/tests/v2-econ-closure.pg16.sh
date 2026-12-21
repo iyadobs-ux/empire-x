@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # اختبار 0140 (مسودة إغلاق الاقتصاد) على PG16 محلي: نسخة من v2b8 → v2econ. بيانات اصطناعية فقط، بلا أي اتصال خارجي.
 # التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-econ-closure.pg16.sh
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2econ
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2econ_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }
@@ -15,7 +15,7 @@ setup(){ V "update empire_state set protection_state='ended'; delete from v2_bat
 T=$(E 1)
 # ===== 1) تطبيق =====
 psql -X -q -v ON_ERROR_STOP=1 -d $DB -f $M >/dev/null 2>&1; ok "$?" 0 "تطبيق 0140"
-ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 10 "10 إعدادات econ_ (v2.young_days موحّد خارج البادئة)"
+ok "$(V "select count(*) from game_settings where key like 'v2.econ_%'")" 12 "12 إعدادات econ_ (v2.young_days موحّد خارج البادئة)"
 ok "$(V "select count(*) from game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_iron_on','v2.econ_starter_on') and value='0'::jsonb")" 3 "الأعلام الثلاثة الافتراضية 0"
 ok "$(V "select count(*) from pg_proc where proname in ('v2_attack','v2_attack_core','v2_econ_settle','v2_econ_defeats_recent')")" 4 "الدوال موجودة"
 ok "$(V "select value from game_settings where key='econ_enforce_shares'")" 0 "econ_enforce_shares لم يُمَسّ"

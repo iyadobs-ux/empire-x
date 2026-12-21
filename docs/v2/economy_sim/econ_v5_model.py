@@ -16,7 +16,7 @@ BASE=dict(N=600,days=365,seed=51,iron=175,atk=.08,spd_cap=180,whale_share=.03,wh
   refund=0,        # (ح) نسبة الغنيمة المُعادة للمهزوم تدريجيًا (تعافٍ)
   gcl=0,           # (أ) نمو التكلفة بعد المستوى 12 (0=الحالي 1.45): منحنى تكلفة أخف يمدّد التقدم دون إطالة الأوقات
   sink_days=0,     # عتبة الهيبة بدل 85% من السعة: فائض فوق (sink_days × دخل اليوم) يُصرف
-  focus=5,iron_b=None,pshield=0,iron_t=None,start_pack=0,start_days=0,vsink=0,vs_days=15,vs_boost=.05,cap72=0,catch=0,insure=0,ally=0,trade=0,quit_on=1,cos=.05,arch=None,arch_lg=6,split=0,fseed=0)         # [ف] المهاجم يختار أفضل من focus مرشحين (غني/ضعيف) => استهداف متكرر واقعي
+  focus=5,iron_b=None,pshield=0,iron_t=None,start_pack=0,start_days=0,vsink=0,vs_days=15,vs_boost=.05,cap72=0,pair_decay=1.0,catch=0,insure=0,ally=0,trade=0,quit_on=1,cos=.05,arch=None,arch_lg=6,split=0,fseed=0)         # [ف] المهاجم يختار أفضل من focus مرشحين (غني/ضعيف) => استهداف متكرر واقعي
 def run(**kw):
     c=dict(BASE,**kw);N=c['N'];days=c['days'];R=random.Random(c['seed']);R0=None;P=[]
     lvcap=lambda d:30+5*min(c['ext'],d//60) if c['ext'] else 30
@@ -157,11 +157,12 @@ def run(**kw):
                 pt=100*(t['lv']['barracks']+1)*(1+.1*t['lv']['hq'])+50
                 bat+=1;a['att']+=1
                 if d-a['hit'].get(id(t),-99)<7:rep+=1
+                prior_rep=1 if d-a['hit'].get(id(t),-99)<7 else 0
                 a['hit'][id(t)]=d;a['pairs'][id(t)]=a['pairs'].get(id(t),0)+1;g_=gw.setdefault((a['grp'],t['grp']),[0,0]);g_[0]+=1
                 if R.random()<pa/(pa+pt):
                     a['wins']+=1;g_[1]+=1;t['losses']+=1;t['shield']=h+c['shield']*((1+min(t['losses']-1,4)) if c['pshield'] else 1);t['lossh']=h;ins=(1-c['insure']) if sum(1 for y in t['lt'] if h-y<72)>=1 else 1;t['lt'].append(h);t['max72']=max(t['max72'],sum(1 for y in t['lt'] if h-y<72))
                     if c['catch']:t['catchd']=d+3
-                    lf=min(1,pt/max(pa,1));stolen={}
+                    lf=min(1,pt/max(pa,1))*(c['pair_decay'] if prior_rep else 1);stolen={}
                     for k in('gold','wood','stone','iron'):
                         amt=min(t['res'][k]*c['war_loot']*lf*ins,t['res'][k]*.30);t['res'][k]-=amt;a['res'][k]=min(a['cap'][k],a['res'][k]+amt);stolen[k]=amt*c['refund']
                         if k=='gold':lootT+=amt

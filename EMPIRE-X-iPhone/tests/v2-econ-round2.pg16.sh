@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # الجولة 2 (الدفعة 13): تبريد الحلفاء السابقين، تلاعب الوسيط بحلقات >6، إلغاء العروض المفتوحة عند التفعيل، TARGET_YOUNG. محلي PG16، بيانات اصطناعية.
 # التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-econ-round2.pg16.sh
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2r2
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2r2_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 le(){ if [ "${1%.*}" -le "$2" ] 2>/dev/null; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want <= $2)"; fi; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # اختبار مصالحة الاستعادة (docs/v2/tools/econ_restore_reconcile.sql) على PG16 محلي. بيانات اصطناعية فقط.
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2rcn
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2rcn_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 T=../docs/v2/tools/econ_restore_reconcile.sql; M0=supabase/migrations/0140_v2_econ_closure_DRAFT.sql; CSV=/tmp/v2rcn_ledger.csv
 pass=0; fail=0; ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }; IR(){ V "select floor(amount) from empire_resources where empire_id='$1' and res_code='iron'"; }

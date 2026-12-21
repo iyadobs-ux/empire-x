@@ -1,0 +1,166 @@
+{
+ "cap180": {
+  "30": {
+   "free_low": 30.0,
+   "free_mid": 75.3,
+   "free_active": 119.0,
+   "paid_low": 109.3,
+   "paid_mid": 114.5,
+   "paid_high": 119.0,
+   "whale": 119.3,
+   "all": 75.0
+  },
+  "90": {
+   "free_low": 91.7,
+   "free_mid": 159.8,
+   "free_active": 175.0,
+   "paid_low": 166.0,
+   "paid_mid": 167.0,
+   "paid_high": 173.7,
+   "whale": 175.0,
+   "all": 159.0
+  },
+  "180": {
+   "free_low": 155.8,
+   "free_mid": 197.7,
+   "free_active": 210.7,
+   "paid_low": 203.2,
+   "paid_mid": 203.3,
+   "paid_high": 209.8,
+   "whale": 208.2,
+   "all": 194.7
+  },
+  "365": {
+   "free_low": 194.0,
+   "free_mid": 235.0,
+   "free_active": 239.7,
+   "paid_low": 229.8,
+   "paid_mid": 239.5,
+   "paid_high": 246.0,
+   "whale": 225.7,
+   "all": 203.2
+  }
+ },
+ "cap60": {
+  "30": {
+   "free_low": 30.0,
+   "free_mid": 75.5,
+   "free_active": 119.0,
+   "paid_low": 105.7,
+   "paid_mid": 102.0,
+   "paid_high": 118.7,
+   "whale": 119.2,
+   "all": 75.2
+  },
+  "90": {
+   "free_low": 89.7,
+   "free_mid": 160.0,
+   "free_active": 175.0,
+   "paid_low": 166.3,
+   "paid_mid": 165.7,
+   "paid_high": 168.5,
+   "whale": 174.8,
+   "all": 159.2
+  },
+  "180": {
+   "free_low": 155.7,
+   "free_mid": 197.7,
+   "free_active": 211.0,
+   "paid_low": 203.7,
+   "paid_mid": 195.2,
+   "paid_high": 197.5,
+   "whale": 210.5,
+   "all": 193.8
+  },
+  "365": {
+   "free_low": 195.2,
+   "free_mid": 233.7,
+   "free_active": 243.7,
+   "paid_low": 240.0,
+   "paid_mid": 211.8,
+   "paid_high": 221.8,
+   "whale": 245.7,
+   "all": 202.7
+  }
+ },
+ "nocap": {
+  "30": {
+   "free_low": 30.3,
+   "free_mid": 75.3,
+   "free_active": 119.0,
+   "paid_low": 111.0,
+   "paid_mid": 114.5,
+   "paid_high": 119.5,
+   "whale": 119.8,
+   "all": 75.0
+  },
+  "90": {
+   "free_low": 93.7,
+   "free_mid": 159.3,
+   "free_active": 175.0,
+   "paid_low": 165.7,
+   "paid_mid": 167.7,
+   "paid_high": 174.7,
+   "whale": 175.3,
+   "all": 158.7
+  },
+  "180": {
+   "free_low": 156.7,
+   "free_mid": 197.7,
+   "free_active": 211.0,
+   "paid_low": 199.2,
+   "paid_mid": 204.0,
+   "paid_high": 211.2,
+   "whale": 208.3,
+   "all": 193.3
+  },
+  "365": {
+   "free_low": 194.2,
+   "free_mid": 235.0,
+   "free_active": 239.3,
+   "paid_low": 211.5,
+   "paid_mid": 236.8,
+   "paid_high": 241.7,
+   "whale": 233.7,
+   "all": 203.0
+  }
+ },
+ "cap180_nowhale": {
+  "30": {
+   "free_low": 29.7,
+   "free_mid": 75.3,
+   "free_active": 119.0,
+   "paid_low": 108.0,
+   "paid_mid": 114.0,
+   "paid_high": 119.0,
+   "all": 74.5
+  },
+  "90": {
+   "free_low": 89.5,
+   "free_mid": 159.7,
+   "free_active": 175.0,
+   "paid_low": 166.0,
+   "paid_mid": 166.8,
+   "paid_high": 173.3,
+   "all": 158.8
+  },
+  "180": {
+   "free_low": 155.7,
+   "free_mid": 197.5,
+   "free_active": 211.0,
+   "paid_low": 201.3,
+   "paid_mid": 203.7,
+   "paid_high": 209.8,
+   "all": 190.8
+  },
+  "365": {
+   "free_low": 195.5,
+   "free_mid": 235.3,
+   "free_active": 240.3,
+   "paid_low": 219.3,
+   "paid_mid": 225.7,
+   "paid_high": 246.3,
+   "all": 202.0
+  }
+ }
+}

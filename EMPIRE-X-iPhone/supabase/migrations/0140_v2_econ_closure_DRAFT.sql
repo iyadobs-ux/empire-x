@@ -12,7 +12,8 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
  ('v2.econ_young_target_on','0'),('v2.young_days','28'),   -- مفتاح واحد لنافذة «الحساب الحديث» (حارس 0141 + TARGET_YOUNG)؛ نوافذ الحزمة/الإعفاء/القفل (14) منفصلة عمدًا. سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
- ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
+ ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72'),
+ ('v2.econ_repeat_cd_on','0'),('v2.econ_repeat_cd_h','48')   -- [جولة 4] تبريد تكرار استهداف نفس المدافع من نفس المهاجم (علم مغلق افتراضيًا)   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
 create table if not exists public.v2_econ_state (
@@ -133,6 +134,13 @@ begin
      and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem))
      and v2_ally_cooldown(eid, p_target) then
     raise exception 'GUARD_ALLY_COOLDOWN';
+  end if;
+  -- [جولة 4] تبريد تكرار الاستهداف: نفس المهاجم لا يضرب نفس المدافع قبل H ساعة من آخر هجوم ناجح عليه (يحدّ نهب الحسابات المتعددة المتكرر دون منع الحرب مع الآخرين)
+  if v2_num('v2.econ_repeat_cd_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid
+     and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem)) then
+    perform 1 from empire_state where empire_id in (eid, p_target) order by empire_id for update;   -- تسلسل الطلبات المتزامنة (نفس ترتيب النواة)
+    if exists (select 1 from v2_battles b where b.attacker = eid and b.defender = p_target and b.win
+               and b.at > now() - make_interval(hours => v2_num('v2.econ_repeat_cd_h',48)::int)) then raise exception 'TARGET_REPEAT_COOLDOWN'; end if;
   end if;
   if v2_num('v2.econ_defeat_cap_on',0) = 1 and uid is not null and eid is not null and p_target is not null and p_target <> eid
      and p_idem is not null and length(p_idem) >= 8

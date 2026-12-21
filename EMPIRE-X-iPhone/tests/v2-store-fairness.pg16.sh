@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # تدقيق عدالة المتجر (الدفعة 13): الدفع لا يشتري قوة قتالية/موارد خارج الحدود. PG16 محلي، Sandbox فقط، بلا 0140/0141.
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2sf
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2sf_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }

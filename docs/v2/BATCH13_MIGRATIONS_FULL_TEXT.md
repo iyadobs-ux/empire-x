@@ -1,8 +1,20 @@
-# نصوص 0140 و0141 والتراجع والمصالحة — كاملة (الإغلاق النهائي: starter_iron_granted، تسوية الغياب ≤12س، سجل التحالفات بعلم، v2.young_days موحّد؛ غير مطبقة)
+# نصوص 0140 و0141 و0142 والتراجع والمصالحة — كاملة (مُولَّدة آليًا)
+
+> كلها مسودات محلية غير مطبّقة. لا تطبيق على Staging/Production دون موافقة صريحة مستقلة لكل ترحيل وبأعلام مغلقة. الترتيب: 0140 ← تحقق ← 0141 ← تحقق ← 0142. التراجع بعكس الترتيب.
+
+## البصمات الكاملة SHA-256
+
+- `EMPIRE-X-iPhone/supabase/migrations/0140_v2_econ_closure_DRAFT.sql` — `a00a8ac4caab5857c20fdc182060c07efda93394bc8bb485780664433c8f6164`
+- `EMPIRE-X-iPhone/supabase/rollback/rollback_0140.sql` — `358fda084362d088d6caa1dbe8d28a8d51fb2553465d6b260f458d5a6b1f7561`
+- `EMPIRE-X-iPhone/supabase/migrations/0141_v2_econ_exploit_guard_DRAFT.sql` — `fd1a823aeb73ec90b4fd001a5f77c02954e3947a444ffbe7f58e70ec0089921d`
+- `EMPIRE-X-iPhone/supabase/rollback/rollback_0141.sql` — `e8cd59513be150e03b208d112b81279249780b20f58c31e4951464ae59eb9bcd`
+- `EMPIRE-X-iPhone/supabase/migrations/0142_v2_security_hardening_DRAFT.sql` — `0c1124d37dfc60a527c28dad02ac0add65db99235be1fd51526ebeabadfb8e13`
+- `EMPIRE-X-iPhone/supabase/rollback/rollback_0142.sql` — `2c7471da69b5c8d0ba7792b0af43a4972cb1427948f01b348af7b858828fdb1f`
+- `docs/v2/tools/econ_restore_reconcile.sql` — `2f607c2cdeb6265288a32c39fc8fc86ee824a8d068eab145a3b12dce3ed9add7`
 
 ## 0140 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0140_v2_econ_closure_DRAFT.sql`  
-SHA-256: `6fbd923ccaf70383dc8c0204abb35a83de36a652f2da49934c46aebd7519b509`
+SHA-256: `a00a8ac4caab5857c20fdc182060c07efda93394bc8bb485780664433c8f6164`
 ```sql
 -- 0140 (مسودة محلية — لا تُطبَّق على Staging/Production دون موافقة المالك الصريحة)
 -- إغلاق الاقتصاد (الدفعة 13): (1) سقف هزائم مؤثرة لكل مدافع خلال 72س، (2) حديد صيانة متدرج حسب مجموع المستويات،
@@ -18,7 +30,8 @@ insert into public.game_settings (key,value) values
  ('v2.econ_iron_tiers','[[60,40],[120,100],[180,160],[240,220],[1000000,280]]'::jsonb),   -- [أقصى مجموع مستويات, حديد/مستوى/يوم]
  ('v2.econ_starter_on','0'),('v2.econ_starter_iron','10000'),('v2.econ_starter_days','14'),
  ('v2.econ_young_target_on','0'),('v2.young_days','28'),   -- مفتاح واحد لنافذة «الحساب الحديث» (حارس 0141 + TARGET_YOUNG)؛ نوافذ الحزمة/الإعفاء/القفل (14) منفصلة عمدًا. سدّ ثغرة نهب الحسابات الحديثة التي أنهت حمايتها مبكرًا (انظر BATCH13_SECURITY_AUDIT_0140_0141.md)
- ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72')   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
+ ('v2.guard_ally_cooldown_on','0'),('v2.guard_ally_cooldown_h','72'),
+ ('v2.econ_repeat_cd_on','0'),('v2.econ_repeat_cd_h','48')   -- [جولة 4] تبريد تكرار استهداف نفس المدافع من نفس المهاجم (علم مغلق افتراضيًا)   -- تبريد الهجوم على أعضاء تحالف سابقين (خيانة الحلفاء)
 on conflict (key) do nothing;
 
 create table if not exists public.v2_econ_state (
@@ -140,6 +153,13 @@ begin
      and v2_ally_cooldown(eid, p_target) then
     raise exception 'GUARD_ALLY_COOLDOWN';
   end if;
+  -- [جولة 4] تبريد تكرار الاستهداف: نفس المهاجم لا يضرب نفس المدافع قبل H ساعة من آخر هجوم ناجح عليه (يحدّ نهب الحسابات المتعددة المتكرر دون منع الحرب مع الآخرين)
+  if v2_num('v2.econ_repeat_cd_on',0) = 1 and eid is not null and p_target is not null and p_target <> eid
+     and not (uid is not null and p_idem is not null and exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem)) then
+    perform 1 from empire_state where empire_id in (eid, p_target) order by empire_id for update;   -- تسلسل الطلبات المتزامنة (نفس ترتيب النواة)
+    if exists (select 1 from v2_battles b where b.attacker = eid and b.defender = p_target and b.win
+               and b.at > now() - make_interval(hours => v2_num('v2.econ_repeat_cd_h',48)::int)) then raise exception 'TARGET_REPEAT_COOLDOWN'; end if;
+  end if;
   if v2_num('v2.econ_defeat_cap_on',0) = 1 and uid is not null and eid is not null and p_target is not null and p_target <> eid
      and p_idem is not null and length(p_idem) >= 8
      and not exists (select 1 from v2_idem where user_id = uid and fn = 'attack' and key = p_idem) then
@@ -151,10 +171,12 @@ begin
 end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
 commit;
+
 ```
-## rollback 0140
+
+## rollback_0140
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0140.sql`  
-SHA-256: `df4f594f3ddb259714fdb8289c39de8642a5b29811f9b4090fd33c5108d2f8a5`
+SHA-256: `358fda084362d088d6caa1dbe8d28a8d51fb2553465d6b260f458d5a6b1f7561`
 ```sql
 -- تراجع 0140: يعيد v2_attack الأصلية (0131) وv2_settle_at (0126) ويزيل الأعلام والحالة. صارم: أي فشل يُلغي المعاملة.
 begin;
@@ -181,11 +203,13 @@ end $$;
 revoke all on function public.v2_attack(uuid,jsonb,text) from public, anon; grant execute on function public.v2_attack(uuid,jsonb,text) to authenticated;
 -- v2_ally_history (سجل مغادرة إلحاقي) تبقى أيضًا عمدًا؛ المشغّل يُزال فيتوقف التسجيل حتى إعادة التطبيق.
 -- v2_econ_state تبقى عمدًا (محمية بـRLS وبلا صلاحيات): تمنع إعادة منح حزمة البداية بعد تراجع ثم إعادة تطبيق. إزالتها يدويًا فقط بقرار المالك.
-delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h');
+delete from public.game_settings where key in ('v2.econ_defeat_cap_on','v2.econ_defeat_cap_n','v2.econ_defeat_cap_h','v2.econ_iron_on','v2.econ_iron_exempt_days','v2.econ_iron_tiers','v2.econ_starter_on','v2.econ_starter_iron','v2.econ_starter_days','v2.econ_young_target_on','v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h','v2.econ_repeat_cd_on','v2.econ_repeat_cd_h');
 -- v2.young_days مشترك مع 0141: يُحذف فقط إن لم يبقَ 0141 مطبّقًا (الافتراضي في الكود 28 على أي حال).
 delete from public.game_settings where key = 'v2.young_days' and to_regprocedure('public.v2_guard_young(uuid)') is null;
 commit;
+
 ```
+
 ## 0141 (ترحيل)
 `EMPIRE-X-iPhone/supabase/migrations/0141_v2_econ_exploit_guard_DRAFT.sql`  
 SHA-256: `fd1a823aeb73ec90b4fd001a5f77c02954e3947a444ffbe7f58e70ec0089921d`
@@ -416,8 +440,10 @@ end $$;
 revoke all on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) from public, anon;
 grant execute on function public.v2_trade_post(text,bigint,bigint), public.v2_trade_buy(bigint), public.v2_aid_send(uuid,text,bigint) to authenticated, service_role;
 commit;
+
 ```
-## rollback 0141
+
+## rollback_0141
 `EMPIRE-X-iPhone/supabase/rollback/rollback_0141.sql`  
 SHA-256: `e8cd59513be150e03b208d112b81279249780b20f58c31e4951464ae59eb9bcd`
 ```sql
@@ -451,8 +477,255 @@ drop table if exists public.v2_guard_msgs;
 delete from public.game_settings where key like 'v2.guard\_%' and key not like 'v2.guard\_ally\_cooldown%';  -- أعلام التبريد تخص 0140
 delete from public.game_settings where key = 'v2.young_days' and to_regprocedure('public.v2_attack_core(uuid,jsonb,text)') is null;
 commit;
+
 ```
-## مصالحة الاستعادة
+
+## 0142 (ترحيل أمني)
+`EMPIRE-X-iPhone/supabase/migrations/0142_v2_security_hardening_DRAFT.sql`  
+SHA-256: `0c1124d37dfc60a527c28dad02ac0add65db99235be1fd51526ebeabadfb8e13`
+```sql
+-- 0142_v2_security_hardening_DRAFT — مسودة (غير مطبّقة). لا تُطبَّق دون موافقة المالك. تُنفَّذ كمعاملة واحدة.
+-- يجب تطبيقها بعد 0140 و0141 (تغليف تحديد المعدل يُتخطّى بإشعار إن لم تكونا مطبّقتين؛ أعد التطبيق بعدهما — idempotent).
+-- كل الأعلام الجديدة معطّلة افتراضيًا: v2.rl_on=0, v2.sandbox_confirm_ok=0.
+begin;
+-- (1) anon: لا وصول لأي جدول/تسلسل (سياسة servers تستدعي is_admin() المسحوبة من anon أصلًا فالقراءة كانت تفشل) — على Staging تمنح الصلاحيات الافتراضية anon=SELECT على الجداول (RLS تحجبها، لكنها طبقة دفاع ناقصة)
+do $$ declare r record; begin
+  for r in select c.oid::regclass as t, c.relkind k from pg_class c where c.relnamespace='public'::regnamespace and c.relkind in ('r','p','v','m','S') loop
+    if r.k='S' then execute format('revoke all on sequence %s from anon', r.t);
+    else execute format('revoke all on table %s from anon', r.t); end if;
+  end loop;
+end $$;
+-- (2) صلاحيات افتراضية للكائنات المستقبلية التي ينشئها postgres
+alter default privileges for role postgres in schema public revoke all on tables from anon;
+alter default privileges for role postgres in schema public revoke all on sequences from anon;
+alter default privileges for role postgres in schema public revoke all on functions from anon;
+-- (3) الدوال: لا تنفيذ لـanon إلا game_status
+do $$ declare r record; begin
+  for r in select p.oid::regprocedure f from pg_proc p where p.pronamespace='public'::regnamespace and p.prokind='f' and p.proname<>'game_status' loop
+    execute format('revoke execute on function %s from anon, public', r.f); end loop; end $$;
+-- (3ب) النوى الداخلية (*_core): service_role كان يحتفظ بالتنفيذ على v2_attack_core وv2_settle_core و_trade_stock_core — تُستدعى من دوال DEFINER فقط
+do $$ declare r record; begin
+  for r in select p.oid::regprocedure f from pg_proc p where p.pronamespace='public'::regnamespace and p.proname ~ '_core$' loop
+    execute format('revoke all on function %s from public, anon, authenticated, service_role', r.f); end loop; end $$;
+-- (4) F4: إعدادات اللوحة القديمة — قائمة مفاتيح معتمدة بحدود مستقلة لكل مفتاح، سبب إلزامي، تدقيق غير قابل للتعديل
+insert into public.v2_setting_bounds (key, lo, hi, grp, note) values
+ ('stock_daily_vol',10000,5000000,'legacy',null),('stock_max_hold',100,50000,'legacy',null),('stock_max_qty',1,5000,'legacy',null),('stock_slip',0.005,0.2,'legacy',null),
+ ('stock_halt',0.1,0.9,'legacy',null),('perf_step',0.01,0.15,'legacy',null),('stock_min_hold_sec',0,3600,'legacy',null),('stock_refresh_sec',60,3600,'legacy',null),
+ ('stock_depth',1000,10000000,'legacy',null),('first_save_res_max',1000,50000,'legacy',null),('res_max_hourly',1,1000000,'legacy',null),('res_burst',1,1000000,'legacy',null),
+ ('dia_free_daily',0,100000,'legacy',null),('max_state_bytes',100000,10000000,'legacy',null),('max_clock_skew_sec',10,86400,'legacy',null),
+ ('gift_cap_each',0,100000,'legacy',null),('gift_cap_daily',0,500000,'legacy',null),('gift_min_age_hours',0,720,'legacy',null),('msg_rate_10s',1,100,'legacy',null),
+ ('notify_marketing_weekly',0,14,'legacy',null),('notify_player_daily',0,50,'legacy',null),('offer_hours',1,168,'legacy',null),
+ ('admin_balance_max',0,1000000,'legacy',null),('admin_rate_sensitive_hour',1,1000,'legacy',null),
+ ('v2.rl_on',0,1,'security','تحديد معدل RPC الاقتصاد (0=معطّل)'),('v2.rl_max_attack',1,1000,'security',null),('v2.rl_max_trade_post',1,1000,'security',null),('v2.rl_max_trade_buy',1,1000,'security',null),
+ ('v2.rl_max_aid_send',1,1000,'security',null),('v2.rl_max_purchase_start',1,1000,'security',null),('v2.rl_max_purchase_confirm',1,1000,'security',null),('v2.rl_max_gems_speedup',1,1000,'security',null),('v2.rl_max_treaty',1,1000,'security',null)
+ on conflict (key) do nothing;
+-- مفاتيح غير مدرجة عمدًا (لا تُعدَّل من أي لوحة): econ_enforce_shares, admin_require_mfa, legacy_admin_flag, last_backup_at, v2.sandbox_payments, v2.real_payments, v2.sandbox_confirm_ok
+insert into public.game_settings (key, value) values ('v2.rl_on','0'),('v2.sandbox_confirm_ok','0'),('v2.rl_max_attack','20'),('v2.rl_max_trade_post','30'),('v2.rl_max_trade_buy','30'),('v2.rl_max_aid_send','30'),
+ ('v2.rl_max_purchase_start','10'),('v2.rl_max_purchase_confirm','20'),('v2.rl_max_gems_speedup','20'),('v2.rl_max_treaty','20') on conflict (key) do nothing;
+-- النسخة ذات الوسيطين لم تعد تعدّل شيئًا (تفشل بوضوح لأي عميل قديم)
+CREATE OR REPLACE FUNCTION public.admin_set_setting(p_key text, p_value jsonb) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
+begin perform public.admin_guard(); raise exception 'REASON_REQUIRED'; end $f$;
+CREATE OR REPLACE FUNCTION public.admin_set_setting(p_key text, p_value jsonb, p_reason text) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
+declare v numeric; b public.v2_setting_bounds; old jsonb; why text;
+begin perform public.admin_guard(); why := public._admin_reason(p_reason);
+  select * into b from public.v2_setting_bounds where key = p_key; if not found then raise exception 'KEY_NOT_ALLOWED'; end if;
+  select value into old from public.game_settings where key = p_key; if old is null then raise exception 'UNKNOWN_SETTING'; end if;
+  if jsonb_typeof(p_value) is distinct from 'number' then raise exception 'BAD_VALUE'; end if;
+  v := (p_value#>>'{}')::numeric;
+  if v is null or v = 'NaN'::numeric or v < b.lo or v > b.hi then raise exception 'OUT_OF_RANGE:%..%', b.lo, b.hi; end if;
+  update public.game_settings set value = to_jsonb(v) where key = p_key;
+  perform public._admin_audit('legacy.setting.set','setting',p_key,old,to_jsonb(v),why);
+  insert into public.audit_log(actor,action,detail) values(auth.uid(),'set_setting',jsonb_build_object('key',p_key,'before',old,'after',to_jsonb(v),'reason',why));
+end $f$;
+-- قراءة للوحة القديمة: القيمة + الحدود + هل هي قابلة للتعديل
+CREATE OR REPLACE FUNCTION public.admin_settings_bounded() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
+begin perform public.admin_guard();
+ return coalesce((select jsonb_agg(jsonb_build_object('key',g.key,'value',g.value,'lo',b.lo,'hi',b.hi,'editable',b.key is not null) order by g.key) from public.game_settings g left join public.v2_setting_bounds b on b.key=g.key),'[]'); end $f$;
+revoke all on function public.admin_set_setting(text,jsonb), public.admin_set_setting(text,jsonb,text), public.admin_settings_bounded() from public, anon;
+grant execute on function public.admin_set_setting(text,jsonb), public.admin_set_setting(text,jsonb,text), public.admin_settings_bounded() to authenticated;
+
+-- (5) F2: التأكيد الذاتي بإيصال العميل — Sandbox فقط + اشتراك صريح (v2.sandbox_confirm_ok=1 لا يُعدَّل من أي لوحة)، قائمة بيضاء لمفاتيح المنح، إيصالات غير قابلة للتخمين
+create or replace function public.v2_grant_ok(p_grants jsonb) returns boolean language sql immutable set search_path to 'public' as $f$
+ select p_grants is not null and jsonb_typeof(p_grants)='object' and not exists (
+  select 1 from jsonb_each(p_grants) e where not (
+   (e.key in ('skin','pass') and jsonb_typeof(e.value)='string' and length(e.value#>>'{}') between 1 and 40)
+   or (e.key in ('vip_days','royal_days','advisor_days') and jsonb_typeof(e.value)='number' and (e.value#>>'{}')::numeric between 1 and 365)
+   or (e.key='gems' and jsonb_typeof(e.value)='number' and (e.value#>>'{}')::numeric between 1 and 100000)
+   or (e.key='speedup_min' and jsonb_typeof(e.value)='number' and (e.value#>>'{}')::numeric between 1 and 1440))) $f$;
+create or replace function public.v2_shop_defs_chk() returns trigger language plpgsql set search_path to 'public' as $f$
+begin if not public.v2_grant_ok(new.grants) then raise exception 'GRANT_KEY_FORBIDDEN'; end if; return new; end $f$;
+drop trigger if exists v2_shop_defs_chk on public.v2_shop_defs;
+create trigger v2_shop_defs_chk before insert or update of grants on public.v2_shop_defs for each row execute function public.v2_shop_defs_chk();
+create or replace function public.v2_purchases_receipt() returns trigger language plpgsql set search_path to 'public' as $f$
+begin new.receipt := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', ''); return new; end $f$;
+drop trigger if exists v2_purchases_receipt on public.v2_purchases;
+create trigger v2_purchases_receipt before insert on public.v2_purchases for each row execute function public.v2_purchases_receipt();
+
+-- (6) تحديد معدل: نافذة منزلقة لكل (مستخدم، دلو). معطّل افتراضيًا (v2.rl_on=0). الطلبات الفاشلة تُعاد معاملتها فلا تُحتسب (حدّ صريح).
+create table if not exists public.v2_rl_hits (user_id uuid not null, bucket text not null, ts timestamptz not null default clock_timestamp());
+create index if not exists v2_rl_hits_idx on public.v2_rl_hits (user_id, bucket, ts);
+alter table public.v2_rl_hits enable row level security; revoke all on public.v2_rl_hits from public, anon, authenticated;
+create or replace function public.v2_rl_check(p_bucket text, p_default int default 30, p_win int default 60) returns void language plpgsql security definer set search_path to 'public','pg_temp' as $f$
+declare uid uuid := auth.uid(); mx int; n int;
+begin if uid is null or public.v2_num('v2.rl_on',0) <> 1 then return; end if;
+  mx := public.v2_num('v2.rl_max_'||p_bucket, p_default)::int;
+  perform pg_advisory_xact_lock(hashtext('rl'||uid::text||p_bucket));
+  delete from public.v2_rl_hits where user_id = uid and bucket = p_bucket and ts < clock_timestamp() - make_interval(secs => p_win);
+  select count(*) into n from public.v2_rl_hits where user_id = uid and bucket = p_bucket;
+  if n >= mx then raise exception 'RATE_LIMITED'; end if;
+  insert into public.v2_rl_hits (user_id, bucket) values (uid, p_bucket); end $f$;
+revoke all on function public.v2_rl_check(text,int,int) from public, anon, authenticated, service_role;
+
+CREATE OR REPLACE FUNCTION public.v2_purchase_confirm(p_id bigint, p_receipt text)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+declare uid uuid := auth.uid(); r v2_purchases; d v2_shop_defs; k text; v numeric; kd text; base timestamptz; fin timestamptz; mx int := v2_num('v2.sub_max_days', 365)::int; begin
+  if uid is null then raise exception 'AUTH_REQUIRED'; end if;
+  if v2_num('v2.sandbox_payments',1) <> 1 or v2_num('v2.real_payments',0) <> 0 or v2_num('v2.sandbox_confirm_ok',0) <> 1 then raise exception 'PAYMENTS_DISABLED'; end if;
+  perform public.v2_rl_check('purchase_confirm', 20, 60);
+  select * into r from v2_purchases where id = p_id and user_id = uid for update; if not found then raise exception 'PURCHASE_NOT_FOUND'; end if;
+  if r.status = 'paid' then return jsonb_build_object('ok', true, 'already', true); end if;
+  if r.status <> 'pending' or r.receipt is distinct from p_receipt or p_receipt is null or r.created_at < now() - interval '30 minutes' then raise exception 'RECEIPT_INVALID'; end if;
+  select * into d from v2_shop_defs where code = r.product;
+  if not found or not public.v2_grant_ok(d.grants) then raise exception 'GRANT_KEY_FORBIDDEN'; end if;
+  for k, v in select key, case when key in ('skin','pass') then 0 else value::numeric end from jsonb_each_text(d.grants) loop
+    if k in ('skin','pass') then
+      insert into v2_entitlements (empire_id, kind, code, purchase_id) values (r.empire_id, k, d.grants->>k, r.id) on conflict do nothing;
+    elsif k in ('vip_days','royal_days','advisor_days') then
+      kd := case k when 'vip_days' then 'vip' when 'advisor_days' then 'advisor' else 'royal' end; base := greatest(now(), coalesce((select ends_at from v2_subs where empire_id = r.empire_id and kind = kd), now()));
+      fin := least(base + make_interval(days => v::int), now() + make_interval(days => mx));
+      insert into v2_subs (empire_id, kind, ends_at) values (r.empire_id, kd, fin) on conflict (empire_id, kind) do update set ends_at = excluded.ends_at;
+      if kd = 'vip' then perform v2_fx_put(r.empire_id, 'mod.prod_mult', v2_num('v2.vip_prod_bonus',0.05), 'sub:vip', fin); end if;
+      if kd = 'royal' then perform v2_fx_put(r.empire_id, 'mod.prod_mult', v2_num('v2.royal_prod_bonus',0.10), 'sub:royal_p', fin); perform v2_fx_put(r.empire_id, 'mod.tax_mult', v2_num('v2.royal_tax_bonus',0.10), 'sub:royal_t', fin); end if;
+    else update empire_resources set amount = amount + v where empire_id = r.empire_id and res_code = k; end if;
+  end loop;
+  update v2_purchases set status = 'paid', paid_at = now() where id = r.id; return jsonb_build_object('ok', true); end $function$;
+revoke all on function public.v2_purchase_confirm(bigint,text) from public, anon; grant execute on function public.v2_purchase_confirm(bigint,text) to authenticated;
+
+-- (7) تغليف RPC الاقتصاد الحساسة بتحديد المعدل (يتطلب 0141). النواة تُعاد تسميتها *_rl_core وتُغلق عن كل الأدوار.
+do $$ declare t record; begin
+ if to_regprocedure('public.v2_trade_post_core(text,bigint,bigint)') is null or to_regprocedure('public.v2_attack_core(uuid,jsonb,text)') is null then
+   raise notice '0142: تغليف تحديد المعدل مُتخطّى (0140/0141 غير مطبّقتين) — أعد تطبيق 0142 بعدهما'; return; end if;
+ for t in select * from (values
+  ('v2_attack','uuid,jsonb,text','p_target uuid, p_troops jsonb, p_idem text','p_target, p_troops, p_idem','attack',20),
+  ('v2_trade_post','text,bigint,bigint','p_res text, p_n bigint, p_price bigint','p_res, p_n, p_price','trade_post',30),
+  ('v2_trade_buy','bigint','p_id bigint','p_id','trade_buy',30),
+  ('v2_aid_send','uuid,text,bigint','p_to uuid, p_res text, p_n bigint','p_to, p_res, p_n','aid_send',30),
+  ('v2_purchase_start','text,text','p_product text, p_idem text','p_product, p_idem','purchase_start',10),
+  ('v2_gems_speedup','integer','p_gems integer','p_gems','gems_speedup',20),
+  ('v2_treaty_propose','uuid','p_target uuid','p_target','treaty',20)) x(fn,types,args,call,bucket,def) loop
+  if to_regprocedure(format('public.%s_rl_core(%s)',t.fn,t.types)) is null then
+    execute format('alter function public.%s(%s) rename to %s_rl_core',t.fn,t.types,t.fn);
+    execute format('create function public.%s(%s) returns jsonb language plpgsql security definer set search_path to public, pg_temp as $b$ begin perform public.v2_rl_check(%L,%s,60); return public.%s_rl_core(%s); end $b$',t.fn,t.args,t.bucket,t.def,t.fn,t.call);
+    execute format('revoke all on function public.%s_rl_core(%s) from public, anon, authenticated, service_role',t.fn,t.types);
+    execute format('revoke all on function public.%s(%s) from public, anon',t.fn,t.types);
+    execute format('grant execute on function public.%s(%s) to authenticated',t.fn,t.types);
+  end if;
+ end loop; end $$;
+
+create index if not exists error_log_user_ts_idx on public.error_log (user_id, created_at);
+-- (8) log_error: سقف حجم السياق (4KB) + معدل: 20/دقيقة و200/ساعة و1000/يوم لكل مستخدم + سقف طول الرسالة
+CREATE OR REPLACE FUNCTION public.log_error(p_msg text, p_ctx jsonb DEFAULT NULL::jsonb)
+ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare uid uuid := auth.uid();
+begin
+  if uid is null or p_msg is null then return; end if;
+  if (select count(*) from public.error_log where user_id=uid and created_at>now()-interval '1 minute')>=20 then return; end if;
+  if (select count(*) from public.error_log where user_id=uid and created_at>now()-interval '1 hour')>=200 then return; end if;
+  if (select count(*) from public.error_log where user_id=uid and created_at>now()-interval '1 day')>=1000 then return; end if;
+  if p_ctx is not null and pg_column_size(p_ctx)>4096 then p_ctx:=jsonb_build_object('truncated',true); end if;
+  insert into public.error_log(user_id,message,context) values(uid,left(p_msg,500),p_ctx);
+end $function$;
+revoke all on function public.log_error(text,jsonb) from public, anon; grant execute on function public.log_error(text,jsonb) to authenticated;
+commit;
+
+```
+
+## rollback_0142
+`EMPIRE-X-iPhone/supabase/rollback/rollback_0142.sql`  
+SHA-256: `2c7471da69b5c8d0ba7792b0af43a4972cb1427948f01b348af7b858828fdb1f`
+```sql
+-- rollback_0142 — مسودة (غير مطبّقة). لا تُطبَّق دون موافقة المالك. تُنفَّذ كمعاملة واحدة. يجب تنفيذه قبل rollback_0141 وrollback_0140.
+begin;
+-- (أ) إزالة تغليف تحديد المعدل وإعادة الأسماء الأصلية
+do $$ declare t record; begin
+ for t in select * from (values ('v2_attack','uuid,jsonb,text'),('v2_trade_post','text,bigint,bigint'),('v2_trade_buy','bigint'),('v2_aid_send','uuid,text,bigint'),('v2_purchase_start','text,text'),('v2_gems_speedup','integer'),('v2_treaty_propose','uuid')) x(fn,types) loop
+  if to_regprocedure(format('public.%s_rl_core(%s)',t.fn,t.types)) is not null then
+    execute format('drop function public.%s(%s)',t.fn,t.types);
+    execute format('alter function public.%s_rl_core(%s) rename to %s',t.fn,t.types,t.fn);
+    execute format('revoke all on function public.%s(%s) from public, anon',t.fn,t.types);
+    execute format('grant execute on function public.%s(%s) to authenticated',t.fn,t.types);
+  end if; end loop; end $$;
+-- (ب) إزالة المحفزات والدوال المساعدة (جدول v2_rl_hits والإعدادات تبقى — بلا أثر والأعلام معطّلة)
+drop trigger if exists v2_shop_defs_chk on public.v2_shop_defs; drop trigger if exists v2_purchases_receipt on public.v2_purchases;
+drop function if exists public.v2_shop_defs_chk(); drop function if exists public.v2_purchases_receipt(); drop function if exists public.v2_grant_ok(jsonb);
+-- (ج) إعدادات اللوحة القديمة: إعادة النسخة السابقة من admin_set_setting(2 args) ؛ حذف الجديدة
+drop function if exists public.admin_set_setting(text,jsonb,text); drop function if exists public.admin_settings_bounded(); drop function if exists public.v2_rl_check(text,int,int);
+CREATE OR REPLACE FUNCTION public.admin_set_setting(p_key text, p_value jsonb) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public','pg_temp' AS $f$
+declare v numeric; lo numeric; hi numeric; old jsonb;
+begin perform public.admin_guard();
+  select value into old from public.game_settings where key=p_key;
+  if old is null then raise exception 'UNKNOWN_SETTING'; end if;
+  begin v:=(p_value#>>'{}')::numeric; exception when others then raise exception 'BAD_VALUE'; end;
+  select b[1],b[2] into lo,hi from (select case p_key
+    when 'stock_daily_vol' then array[10000,5000000] when 'stock_max_hold' then array[100,50000] when 'stock_max_qty' then array[1,5000]
+    when 'stock_slip' then array[0.005,0.2] when 'stock_halt' then array[0.1,0.9] when 'perf_step' then array[0.01,0.15]
+    when 'stock_min_hold_sec' then array[0,3600] when 'stock_refresh_sec' then array[60,3600] when 'first_save_res_max' then array[1000,50000]
+    when 'econ_enforce_shares' then array[0,1] when 'res_max_hourly' then array[1,1000000] when 'res_burst' then array[1,1000000]
+    when 'dia_free_daily' then array[0,100000] when 'max_state_bytes' then array[100000,10000000] when 'max_clock_skew_sec' then array[10,86400]
+    else array[0,1e12] end::numeric[] b) x;
+  if v<lo or v>hi then raise exception 'OUT_OF_RANGE:%..%',lo,hi; end if;
+  update public.game_settings set value=to_jsonb(v) where key=p_key;
+  insert into public.audit_log(actor,action,detail) values(auth.uid(),'set_setting',jsonb_build_object('key',p_key,'before',old,'after',to_jsonb(v)));
+end $f$;
+revoke all on function public.admin_set_setting(text,jsonb) from public, anon; grant execute on function public.admin_set_setting(text,jsonb) to authenticated;
+-- (د) الدوال المعدَّلة تعود لتعريفاتها السابقة (قبل 0142)
+CREATE OR REPLACE FUNCTION public.v2_purchase_confirm(p_id bigint, p_receipt text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare uid uuid := auth.uid(); r v2_purchases; d v2_shop_defs; k text; v numeric; kd text; base timestamptz; fin timestamptz; mx int := v2_num('v2.sub_max_days', 365)::int; begin
+  select * into r from v2_purchases where id = p_id and user_id = uid for update; if not found then raise exception 'PURCHASE_NOT_FOUND'; end if;
+  if r.status = 'paid' then return jsonb_build_object('ok', true, 'already', true); end if;
+  if r.status <> 'pending' or r.receipt <> p_receipt or r.created_at < now() - interval '30 minutes' then raise exception 'RECEIPT_INVALID'; end if;
+  select * into d from v2_shop_defs where code = r.product;
+  for k, v in select key, case when key in ('skin','pass') then 0 else value::numeric end from jsonb_each_text(d.grants) loop
+    if k in ('skin','pass') then
+      insert into v2_entitlements (empire_id, kind, code, purchase_id) values (r.empire_id, k, d.grants->>k, r.id) on conflict do nothing;
+    elsif k in ('vip_days','royal_days','advisor_days') then
+      kd := case k when 'vip_days' then 'vip' when 'advisor_days' then 'advisor' else 'royal' end; base := greatest(now(), coalesce((select ends_at from v2_subs where empire_id = r.empire_id and kind = kd), now()));
+      fin := least(base + make_interval(days => v::int), now() + make_interval(days => mx));
+      insert into v2_subs (empire_id, kind, ends_at) values (r.empire_id, kd, fin) on conflict (empire_id, kind) do update set ends_at = excluded.ends_at;
+      if kd = 'vip' then perform v2_fx_put(r.empire_id, 'mod.prod_mult', v2_num('v2.vip_prod_bonus',0.05), 'sub:vip', fin); end if;
+      if kd = 'royal' then perform v2_fx_put(r.empire_id, 'mod.prod_mult', v2_num('v2.royal_prod_bonus',0.10), 'sub:royal_p', fin); perform v2_fx_put(r.empire_id, 'mod.tax_mult', v2_num('v2.royal_tax_bonus',0.10), 'sub:royal_t', fin); end if;
+    else update empire_resources set amount = amount + v where empire_id = r.empire_id and res_code = k; end if;
+  end loop;
+  update v2_purchases set status = 'paid', paid_at = now() where id = r.id; return jsonb_build_object('ok', true); end $function$
+;
+CREATE OR REPLACE FUNCTION public.log_error(p_msg text, p_ctx jsonb DEFAULT NULL::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if auth.uid() is null then return; end if;
+  if (select count(*) from public.error_log where user_id=auth.uid() and created_at>now()-interval '1 minute')>20 then return; end if;
+  insert into public.error_log(user_id,message,context) values(auth.uid(),left(p_msg,500),p_ctx);
+end $function$
+;
+
+revoke all on function public.v2_purchase_confirm(bigint,text) from public, anon; grant execute on function public.v2_purchase_confirm(bigint,text) to authenticated;
+revoke all on function public.log_error(text,jsonb) from public, anon; grant execute on function public.log_error(text,jsonb) to authenticated;
+-- لا تُستعاد تلقائيًا (بقرار): (1) سحب صلاحيات anon من الجداول/التسلسلات/الدوال (2) الصلاحيات الافتراضية للكائنات المستقبلية (3) فهرس error_log_user_ts_idx (4) صفوف v2_setting_bounds المضافة وجدول v2_rl_hits والمفاتيح v2.rl_* وv2.sandbox_confirm_ok.
+commit;
+
+```
+
+## econ_restore_reconcile.sql (مصالحة الاستعادة، معاينة افتراضيًا)
 `docs/v2/tools/econ_restore_reconcile.sql`  
 SHA-256: `2f607c2cdeb6265288a32c39fc8fc86ee824a8d068eab145a3b12dce3ed9add7`
 ```sql
@@ -552,4 +825,5 @@ commit;
 \echo === معاينة فقط: لم يتغيّر شيء (أضف -v apply=1 للتطبيق) ===
 rollback;
 \endif
+
 ```

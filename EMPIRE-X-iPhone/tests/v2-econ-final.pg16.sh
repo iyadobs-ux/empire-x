@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # إغلاق الدفعة 13 النهائي: حزمة البداية الممنوحة فعليًا، تسوية الحديد/التزامن/الغياب الطويل، انعدام الأثر الجانبي بأعلام مغلقة، نافذة الحداثة الموحدة، ترتيبات التراجع.
 # PG16 محلي فقط. التشغيل: PGHOST=/tmp/pg5461 PGPORT=5461 PGUSER=postgres bash tests/v2-econ-final.pg16.sh
-cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2fin
+cd "$(dirname "$0")/.."; export PGHOST=${PGHOST:-/tmp/pg5461} PGPORT=${PGPORT:-5461} PGUSER=${PGUSER:-postgres}; SRC=${SRCDB:-v2b8}; DB=v2fin_$$; trap 'dropdb --if-exists $DB 2>/dev/null; rm -f /tmp/pgdb_$DB' EXIT
 pass=0; fail=0
 ok(){ if [ "$1" = "$2" ]; then pass=$((pass+1)); else fail=$((fail+1)); echo "FAIL $3 (got '$1' want '$2')"; fi; }
 V(){ psql -X -qtA -d $DB -c "$1" 2>&1 | tail -1; }
