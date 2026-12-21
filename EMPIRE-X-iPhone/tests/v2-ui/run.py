@@ -20,6 +20,10 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
     for f in ('0011_admin_ops.sql','0013_admin_business.sql','0133_v2_notifications_support.sql','0144_v2_ally_info_flag_DRAFT.sql'):
         pp=sh('psql -X -q -v ON_ERROR_STOP=1 -d v2ui -f '+R+'/supabase/migrations/'+f)
         if pp.returncode and (f.startswith('0133') or f.startswith('0144')):print(pp.stderr);sys.exit(2)  # الإشعارات الكاملة + التذاكر بعد RBAC (0010)
+    for f in [x for x in os.environ.get('EXTRA_MIG','').split(',') if x]:   # اختبار فوق الترحيلات المرشّحة (مثلًا 0140..0142) بالأعلام الافتراضية
+        pp=sh('psql -X -q -v ON_ERROR_STOP=1 -d v2ui -f '+R+'/supabase/migrations/'+f)
+        if pp.returncode:print(pp.stderr);sys.exit(2)
+    if os.environ.get('SBX_CONFIRM')=='1': sh("psql -X -q -d v2ui -c \"update game_settings set value='1'::jsonb where key='v2.sandbox_confirm_ok'\"")   # محلي فقط
     sh("""psql -X -q -d v2ui -c "insert into servers(id,name,max_players,status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa','سيرفر الاختبار',100,'open'); update servers set status='open'; select v2_seed_land(id,10) from servers;" """)
 P=F=0
 def ck(c,msg):
