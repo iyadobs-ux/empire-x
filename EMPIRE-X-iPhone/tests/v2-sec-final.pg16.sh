@@ -25,7 +25,7 @@ as $U0 "select log_error('t','$BIG'::jsonb)" >/dev/null; ok "$(V "select max(pg_
 ok "$(ap supabase/migrations/0142_v2_security_hardening_DRAFT.sql)" 0 "تطبيق 0142"; ok "$(ap supabase/migrations/0142_v2_security_hardening_DRAFT.sql)" 0 "إعادة تطبيق 0142"
 ok "$(V "select count(*) from pg_class c where relnamespace='public'::regnamespace and relkind in('r','v','S') and (has_table_privilege('anon',c.oid,'select,insert,update,delete') )")" 0 "بعد: anon بلا أي جدول"
 ok "$(V "select count(*) from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('anon',oid,'execute') and proname<>'game_status'")" 0 "anon بلا دوال"
-ok "$(V "select count(*) from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('authenticated',oid,'execute')")" "$AUTH_BEFORE" "قدرة authenticated على الدوال لم تتغير"
+ok "$(V "select count(*) from pg_proc where pronamespace='public'::regnamespace and has_function_privilege('authenticated',oid,'execute')")" "$((AUTH_BEFORE+2))" "قدرة authenticated: +2 فقط (admin_set_setting بسبب، admin_settings_bounded)"
 ok "$(V "select count(*) from pg_proc p where pronamespace='public'::regnamespace and prosecdef and not exists(select 1 from unnest(coalesce(proconfig,'{}')) c where c like 'search_path=%')")" 0 "كل SECURITY DEFINER لها search_path"
 ok "$(V "select count(*) from pg_proc p where pronamespace='public'::regnamespace and prosecdef and has_function_privilege('public',oid,'execute')")" 0 "لا تنفيذ PUBLIC لدوال DEFINER"
 ok "$(V "select count(*) from pg_class c where relnamespace='public'::regnamespace and relkind='r' and not relrowsecurity and relname not like 'sim\_%'")" 0 "RLS مفعّل على كل جدول (عدا أدوات المحاكاة المحلية)"
@@ -113,6 +113,8 @@ R=$(as $U0 "select v2_purchase_start((select code from v2_shop_defs where enable
 V "update game_settings set value='1' where key='v2.real_payments'" >/dev/null
 ok "$(as $U0 "select v2_purchase_confirm(${PID:-0},'$RC')" | grep -c PAYMENTS_DISABLED)" 1 "real_payments=1: التأكيد الذاتي مرفوض"
 V "update game_settings set value='0' where key='v2.real_payments'" >/dev/null
+ok "$(as $U0 "select v2_purchase_confirm(${PID:-0},'$RC')" | grep -c PAYMENTS_DISABLED)" 1 "Sandbox بلا اشتراك صريح (sandbox_confirm_ok=0): مرفوض"
+V "update game_settings set value='1' where key='v2.sandbox_confirm_ok'" >/dev/null
 ok "$(as $U0 "select v2_purchase_confirm(${PID:-0},'$RC')" | grep -c '"ok": true')" 1 "Sandbox: يعمل"
 ok "$(as $U1 "select v2_purchase_confirm(${PID:-0},'$RC')" | grep -c 'PURCHASE_NOT_FOUND')" 1 "لاعب آخر لا يؤكد شراء غيره"
 V "delete from error_log" >/dev/null; as $U0 "select log_error('t','$BIG'::jsonb)" >/dev/null; ok "$(V "select max(pg_column_size(context)) < 5000 from error_log")" t "log_error يقتطع السياق"

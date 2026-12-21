@@ -42,3 +42,13 @@
 3. F4 (قائمة بيضاء لـadmin_set_setting).
 4. `tests/v2-ui/run.py` لم يعمل في هذه الجلسة (مهلة انتظار `#cv`) حتى مع إلغاء تعديلي في api.js ⇒ ليس من التغيير؛ لم يُتحقق منه.
 5. صلاحيات الافتراضيات لمستخدم supabase_admin لا يمكن تعديلها من postgres؛ تُعالَج بسحب صريح عند كل ترحيل.
+
+## تحديث الإغلاق (0142 المحدَّث) — F1–F4 + تحديد المعدل
+- F1: سحب anon (جداول/تسلسلات/دوال) + سحب service_role من كل `*_core` (كانت v2_attack_core وv2_settle_core و_trade_stock_core تحتفظ به).
+- F2: التأكيد الذاتي يتطلب `sandbox_payments=1` و`real_payments=0` **و** `v2.sandbox_confirm_ok=1` (افتراضي 0، خارج كل قوائم اللوحات؛ يُضبط يدويًا على Staging فقط بموافقة). قائمة بيضاء لمفاتيح المنح (دالة + محفز على v2_shop_defs)، إيصال 64 hex من gen_random_uuid. **ثغرة جديدة F6 أُصلحت:** إيصال NULL كان يتجاوز مقارنة الإيصال (NULL<>x).
+- F3: log_error: سياق ≤4KB، رسالة ≤500، 20/د و200/س و1000/يوم لكل مستخدم + فهرس.
+- F4: admin_set_setting(3 وسائط): قائمة مفاتيح معتمدة (v2_setting_bounds) بحدود مستقلة، سبب ≥3 أحرف، تدقيق في admin_audit وaudit_log، رفض غير الرقمي/NaN؛ النسخة القديمة (وسيطان) تفشل REASON_REQUIRED. خارج القائمة: econ_enforce_shares, admin_require_mfa, legacy_admin_flag, last_backup_at, v2.sandbox_*, v2.real_payments. واجهتا اللوحة (القديمة والجديدة) تتحققان من الحدود والسبب.
+- تحديد المعدل: جدول v2_rl_hits (نافذة منزلقة 60ث، قفل استشاري)، أغلفة لـ7 RPC (attack, trade_post, trade_buy, aid_send, purchase_start, gems_speedup, treaty) + purchase_confirm، `v2.rl_on=0` افتراضيًا، حدود قابلة للضبط 1..1000. حد معروف: الطلب الفاشل يُتراجع معه سجله فلا يُحتسب. ترتيب التطبيق: بعد 0141؛ التراجع: 0142 ثم 0141 ثم 0140.
+- لا يُستعاد تلقائيًا عند rollback_0142: سحب anon، الصلاحيات الافتراضية، سحب service_role من النوى، فهرس error_log، صفوف الحدود/الإعدادات/جدول v2_rl_hits.
+- واجهة اللاعب: لم تُضف رسالة لخطأ RATE_LIMITED في app.js (خارج النطاق، يظهر الرمز الخام) — تُضاف قبل تفعيل rl_on.
+- الاختبارات: tests/v2-sec-hardening.pg16.sh (136) + v2-sec-final (50) + admin-ui (22).
