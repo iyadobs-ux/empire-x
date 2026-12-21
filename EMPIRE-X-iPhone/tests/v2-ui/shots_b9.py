@@ -21,6 +21,7 @@ root.querySelectorAll('button,.btn,a,[role=button],input,select').forEach(e=>{co
  if((b.height<36||b.width<36)&&!e.closest('canvas'))r.small.push(((e.id||e.className||e.tagName)+':'+Math.round(b.width)+'x'+Math.round(b.height)).toString().slice(0,32))});
 root.querySelectorAll('*').forEach(e=>{if(!e.classList.contains('srh')&&e.scrollWidth>e.clientWidth+2&&['hidden','clip'].includes(getComputedStyle(e).overflowX)&&e.clientWidth>0&&e.children.length===0&&e.textContent.trim())r.clip.push((e.className||e.tagName).toString().slice(0,24)+':'+e.textContent.trim().slice(0,14))});
 for(const k of['off','small','clip'])r[k]=[...new Set(r[k])].slice(0,8);return r}"""
+EXPECT={'b13_buy_skin_gold':('ok',),'b13_buy_season_pass_1':('ok',),'b13_rebuy':('ALREADY_OWNED',)}  # نتائج متوقعة (ليست أخطاء)
 def main():
     setup();srv=shim.start();url='http://127.0.0.1:%d/v2/'%srv.server_port;res={}
     with sync_playwright() as pw:
@@ -60,8 +61,8 @@ def main():
                     pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openNotes()");pg.wait_for_selector('.nitem');pg.wait_for_timeout(500);pg.shot('b13_notes');m['b13_notes']=pg.evaluate("[...document.querySelectorAll('.nitem')].map(function(x){return x.dataset.cat+':'+getComputedStyle(x).getPropertyValue('--nc')})")
                     try:
                         for pc in ('skin_gold','season_pass_1'):
-                            r=pg.evaluate("(c)=>window.__exv2.API.rpc('v2_purchase_start',{p_product:c,p_idem:window.__exv2.API.idem()}).then(function(r){return window.__exv2.API.rpc('v2_purchase_confirm',{p_id:r.id,p_receipt:r.receipt})}).then(function(){return 'ok'}).catch(function(e){return String(e.message||e)})",pc);m['b13_buy_'+pc]=r
-                        m['b13_rebuy']=pg.evaluate("window.__exv2.API.rpc('v2_purchase_start',{p_product:'skin_gold',p_idem:window.__exv2.API.idem()}).then(function(){return 'NO_ERROR'}).catch(function(e){return String(e.message||e)})")
+                            r=pg.evaluate("(c)=>window.__exv2.API.rpc('v2_purchase_start',{p_product:c,p_idem:window.__exv2.API.idem()}).then(function(r){return window.__exv2.API.rpc('v2_purchase_confirm',{p_id:r.id,p_receipt:r.receipt})}).then(function(){return 'ok'}).catch(function(e){return String(e.message||e)})",pc);m.setdefault('b13_store',{})['buy_'+pc]=r
+                        m.setdefault('b13_store',{})['rebuy']=pg.evaluate("window.__exv2.API.rpc('v2_purchase_start',{p_product:'skin_gold',p_idem:window.__exv2.API.idem()}).then(function(){return 'NO_ERROR'}).catch(function(e){return String(e.message||e)})")
                     except Exception as ex2:m['b13_buy_err']=str(ex2)[:100]
                     pg.evaluate("document.querySelectorAll('.ov').forEach(function(x){x.remove()})");pg.evaluate("window.__exv2.openShop()");pg.wait_for_selector('.pk');pg.wait_for_timeout(600)
                     m['b13_shop']=pg.evaluate("[...document.querySelectorAll('.pk')].map(function(x){return x.className+'|'+x.querySelector('b').textContent+'|'+x.querySelector('.pkg').textContent+'|'+x.querySelector('.pkp').textContent.trim()+'|'+x.querySelector('button').textContent})")
@@ -105,5 +106,5 @@ def main():
     json.dump(res,open(f'{OUT}/measure_{os.environ.get("VP","all")}.json','w'),ensure_ascii=False,indent=1)
     for vp,m in res.items():
         hs=[k for k,v in m.items() if isinstance(v,dict) and 'hscroll' in v and v['hscroll']>1];off=sum(len(v['off']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v);sm=sum(len(v['small']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v);cl=sum(len(v['clip']) for v in m.values() if isinstance(v,dict) and 'hscroll' in v)
-        print(vp,'screens',len(m),'hscroll:',hs,'offscreen:',off,'small:',sm,'clipped:',cl,'errs:',[k for k,v in m.items() if isinstance(v,str)])
+        print(vp,'screens',len(m),'hscroll:',hs,'offscreen:',off,'small:',sm,'clipped:',cl,'errs:',[k for k,v in m.items() if isinstance(v,str) and v not in EXPECT.get(k,())])
 main()
