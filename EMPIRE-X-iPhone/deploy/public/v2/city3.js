@@ -3,7 +3,7 @@
    للرجوع للقديمة: ?legacy=1 */
 (function(){
 if(/[?&]legacy=1/.test(location.search))return;
-var PW=1672,PH=941,IMG=new Image(),ready=false;IMG.onload=function(){ready=true};IMG.src='art/city_plate.webp';
+var PW=1672,PH=941,IMG=new Image(),ready=false;IMG.onload=function(){ready=true};window.__loadPlate=function(){if(!IMG.src)IMG.src='art/city_plate.webp'};setTimeout(window.__loadPlate,20000);
 var SL={hq:[830,376],treasury:[800,690],market:[430,545],farm:[240,605],lumberyard:[1480,545],quarry:[1590,610],mine:[1560,470],warehouse:[1330,650],barracks:[1275,560],energy_plant:[600,650],water_well:[700,560],pharmacy:[180,470]};
 var NAME={hq:['القصر','Palace'],treasury:['الخزينة','Treasury'],market:['السوق','Market'],farm:['المزرعة','Farm'],lumberyard:['الأخشاب','Lumber'],quarry:['المحجر','Quarry'],mine:['منجم الحديد','Iron Mine'],warehouse:['المستودع','Warehouse'],barracks:['الثكنة','Barracks'],energy_plant:['الطاقة','Power'],water_well:['بئر المياه','Well'],pharmacy:['الدواء','Pharmacy']};
 var C={lang:'ar',data:null,sel:null,hint:null,view:{s:1,x:0,y:0},parts:[],rings:[],t:0,low:false,dpr:1,dead:false,cin:0};

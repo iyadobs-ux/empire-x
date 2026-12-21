@@ -32,9 +32,12 @@ class H(BaseHTTPRequestHandler):
     def send(self,code,obj,ctype='application/json'):
         b=obj if isinstance(obj,bytes) else json.dumps(obj).encode();enc=None
         if not os.environ.get('SHIM_NOGZIP') and len(b)>1400 and 'gzip' in (self.headers.get('Accept-Encoding') or '') and (ctype.startswith('text/') or 'javascript' in ctype or 'svg' in ctype or 'json' in ctype):
-            import gzip;b=gzip.compress(b,6);enc=1  # يحاكي ضغط Vercel للنصوص (يقاس النقل المضغوط)
+            if os.environ.get('SHIM_BR') and 'br' in (self.headers.get('Accept-Encoding') or ''):
+                import brotli;b=brotli.compress(b,quality=5);enc='br'  # Vercel يقدّم brotli لـChrome (قياس إضافي اختياري)
+            else:
+                import gzip;b=gzip.compress(b,6);enc=1  # يحاكي ضغط Vercel للنصوص (يقاس النقل المضغوط)
         self.send_response(code);self.send_header('Content-Type',ctype)
-        if enc:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        if enc:self.send_header('Content-Encoding','br' if enc=='br' else 'gzip');self.send_header('Vary','Accept-Encoding')
         self.send_header('Content-Length',str(len(b)));self.send_header('Access-Control-Allow-Origin','*');self.send_header('Access-Control-Allow-Headers','*');self.send_header('Access-Control-Allow-Methods','*');self.end_headers();self.wfile.write(b)
     def body(self):
         n=int(self.headers.get('Content-Length') or 0);return json.loads(self.rfile.read(n) or b'{}') if n else {}
