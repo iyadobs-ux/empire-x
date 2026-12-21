@@ -3,7 +3,7 @@
 الدوال RPC وسياسات RLS تُنفَّذ فعليًا في القاعدة بدور authenticated؛ لا منطق لعبة هنا. لا يُنشر أبدًا."""
 import json,re,subprocess,base64,os,threading,uuid,time,urllib.parse
 from http.server import ThreadingHTTPServer,BaseHTTPRequestHandler
-PUB=os.path.normpath(os.path.join(os.path.dirname(__file__),'..','..','deploy','public'))
+PUB=os.environ.get('SHIM_PUB') or os.path.normpath(os.path.join(os.path.dirname(__file__),'..','..','deploy','public'))
 ENV=dict(os.environ,PGHOST=os.environ.get('PGHOST','localhost'),PGPORT=os.environ.get('PGPORT','5461'),PGUSER=os.environ.get('PGUSER','postgres'))
 DB=os.environ.get('UIDB','v2ui')
 def psql(sql):
@@ -30,8 +30,12 @@ def asu(uid,body):return "set role authenticated; select set_config('request.jwt
 class H(BaseHTTPRequestHandler):
     def log_message(self,*a):pass
     def send(self,code,obj,ctype='application/json'):
-        b=obj if isinstance(obj,bytes) else json.dumps(obj).encode()
-        self.send_response(code);self.send_header('Content-Type',ctype);self.send_header('Content-Length',str(len(b)));self.send_header('Access-Control-Allow-Origin','*');self.send_header('Access-Control-Allow-Headers','*');self.send_header('Access-Control-Allow-Methods','*');self.end_headers();self.wfile.write(b)
+        b=obj if isinstance(obj,bytes) else json.dumps(obj).encode();enc=None
+        if not os.environ.get('SHIM_NOGZIP') and len(b)>1400 and 'gzip' in (self.headers.get('Accept-Encoding') or '') and (ctype.startswith('text/') or 'javascript' in ctype or 'svg' in ctype or 'json' in ctype):
+            import gzip;b=gzip.compress(b,6);enc=1  # يحاكي ضغط Vercel للنصوص (يقاس النقل المضغوط)
+        self.send_response(code);self.send_header('Content-Type',ctype)
+        if enc:self.send_header('Content-Encoding','gzip');self.send_header('Vary','Accept-Encoding')
+        self.send_header('Content-Length',str(len(b)));self.send_header('Access-Control-Allow-Origin','*');self.send_header('Access-Control-Allow-Headers','*');self.send_header('Access-Control-Allow-Methods','*');self.end_headers();self.wfile.write(b)
     def body(self):
         n=int(self.headers.get('Content-Length') or 0);return json.loads(self.rfile.read(n) or b'{}') if n else {}
     def do_OPTIONS(self):self.send(204,b'')

@@ -77,7 +77,7 @@ def main():
             if lang=='en':
                 ar=re.findall(r'[\u0600-\u06FF][\u0600-\u06FF ،.:()\-/%0-9]*',r['txt'])
                 # تجاهل أسماء اللاعبين/الدول الاصطناعية
-                ar=[a.strip() for a in ar if not re.search(r'دولة|الصقر|الملك|الخصم|تحالف|سيرفر|إمبراطور',a)]
+                ar=[a.strip() for a in ar if not re.search(r'دولة|الصقر|الملك|الخصم|تحالف|سيرفر|إمبراطور|^عربي$',a)]
                 if ar:add('untranslated-ar',' / '.join(ar[:3]));ARALL.setdefault(cur['screen'],[]).extend(ar)
             if lang=='ar':
                 en=re.findall(r'\b[A-Za-z]{4,}(?: [A-Za-z]{3,})+\b',r['txt'])
