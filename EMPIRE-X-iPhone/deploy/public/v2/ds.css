@@ -200,3 +200,12 @@ input::placeholder,textarea::placeholder{color:#8fa0b6}
 .fch{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.fc{flex:0 0 auto;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px}.fc.on{background:#d9a441;color:#2a1c04;border-color:#d9a441;font-weight:700}
 .spm{margin:6px 0}.spm .gb{height:7px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:3px}
 .podium{display:flex;justify-content:center;align-items:flex-end;gap:10px;margin:8px 0}.pd{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;width:78px;border-radius:10px 10px 0 0;background:rgba(255,255,255,.07);padding:6px}.pd i{font-style:normal;font-size:26px}.pd small{opacity:.85}.pd.p1{height:96px;background:rgba(217,164,65,.25)}.pd.p2{height:76px}.pd.p3{height:62px}
+
+/* [B13 review] تبويبات اللوحات: صف واحد متساوٍ بدل التفاف زر وحيد في سطر ثانٍ (الحكم/البورصة/الاقتصاد) */
+.ov .tabs2{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(52px,1fr);flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.ov .tabs2 button{min-width:44px;min-height:44px;padding:6px 2px;font-size:11.5px;line-height:1.2;white-space:normal;overflow-wrap:anywhere}
+/* [B13 review] مفتاح الخريطة قابل للطي (مطوي افتراضيًا على الشاشات الضيقة كي لا يحجب الخريطة) */
+.wleg{cursor:pointer;min-height:32px}
+.wleg.c span{display:none}.wleg.c::before{content:attr(data-l);font-size:11px;font-weight:800;color:#e8dcb0}
+.wleg::before{content:attr(data-l);font-size:11px;font-weight:800;color:#f1d77a;display:block;margin-bottom:2px}
+.ov .tabs2:has(>button:nth-child(6)){display:flex;flex-wrap:wrap;overflow:visible}.ov .tabs2:has(>button:nth-child(6)) button{flex:1 1 72px}

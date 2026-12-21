@@ -84,6 +84,22 @@ def main():
         else:ck(True,'no targets in seed (deploy test skipped)')
         pg.evaluate("document.getElementById('adv')&&document.getElementById('adv').setAttribute('data-mood','alert')");ck(pg.evaluate("!document.getElementById('adv')||getComputedStyle(document.querySelector('#adv .exA')).display==='block'"),'advisor alert expression shown')
         sh("""psql -X -q -d v2ui -c "insert into v2_troops(empire_id,code,n) values ('%s','infantry',400) on conflict (empire_id,code) do update set n=400; insert into v2_alliances(id,server_id,name,tag,owner_empire) select '99999999-9999-9999-9999-999999999999',server_id,'تحالف','TT','%s' from empires where id='%s' on conflict do nothing; insert into v2_alliance_members(alliance_id,empire_id) values ('99999999-9999-9999-9999-999999999999','%s'),('99999999-9999-9999-9999-999999999999','%s') on conflict do nothing" """%(eid,eid,eid,eid,e2))
+        # عدادات المتجر من الخادم: شراء تجريبي ثم مطابقة العداد المعروض لقيم v2_purchase_history
+        sh("""psql -X -q -d v2ui -c "insert into game_settings(key,value) values ('v2.spend_cap_sar_daily','123') on conflict (key) do update set value=excluded.value" """)
+        pg.evaluate("window.__exv2.API.rpc('v2_purchase_start',{p_product:(window.__exv2.API.rpc('v2_shop_list').then(function(){return null})&&'gems_s'),p_idem:'ui-spend-0001'}).catch(function(){})")
+        pg.evaluate("window.__exv2.openShop()");pg.wait_for_selector('#spn',timeout=5000)
+        hh=pg.evaluate("window.__exv2.API.rpc('v2_purchase_history')");txt=pg.inner_text('#spn').replace('\u200e','').replace('\u200f','').replace(',','')
+        ck(str(int(hh['cap_day'])) in txt and '123' in txt,'shop: daily cap meter equals server setting (123)')
+        ck(str(int(hh['spent_day'])) in txt,'shop: spent meter equals server value');closeov(pg)
+        sh("""psql -X -q -d v2ui -c "delete from game_settings where key='v2.spend_cap_sar_daily'" """)
+        # إشعار مغادرة التحالف يعكس العلم الفعلي (بلا ادعاء حماية غير مفعّلة)
+        def lvtxt():
+            pg.evaluate("window.__exv2.openAlly()");pg.wait_for_selector('#lv',timeout=5000);pg.click('#lv');pg.wait_for_timeout(200);x=pg.inner_text('#lv');closeov(pg);return x
+        sh("""psql -X -q -d v2ui -c "delete from game_settings where key in ('v2.guard_ally_cooldown_on','v2.guard_ally_cooldown_h')" """)
+        x0=lvtxt();ck('72' not in x0,'ally leave notice: no 72h claim while flag off')
+        sh("""psql -X -q -d v2ui -c "insert into game_settings(key,value) values ('v2.guard_ally_cooldown_on','1'),('v2.guard_ally_cooldown_h','72') on conflict (key) do update set value=excluded.value" """)
+        x1=lvtxt();ck('72' in x1,'ally leave notice: shows 72h when flag on')
+        sh("""psql -X -q -d v2ui -c "update game_settings set value='0' where key='v2.guard_ally_cooldown_on'" """)
         opn(pg,'ma2','#px');pg.locator('[data-pl]').first.click();pg.wait_for_timeout(1000);ck(q("select count(*) from v2_joint")!='0','army: joint pledge persisted');pg.wait_for_selector('[data-wd]',timeout=5000);pg.locator('[data-wd]').first.click();pg.wait_for_timeout(900);ck(True,'army: withdraw clicked');closeov(pg)
         # ===== التصنيفات / السياحة / الدوري =====
         opn(pg,'mrk','#gt');ck(pg.locator('#gt button').count()==5,'rank: 5 categories');ck(pg.locator('.ov .pd,.ov .rkr,.ov .row').count()>=3,'rank: rows from server')
